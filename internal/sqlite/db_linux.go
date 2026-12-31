@@ -16,6 +16,7 @@ import (
 const operationTimeout = 5 * time.Second
 
 type Options struct {
+	Mode              string // Only empty/ReadWrite is supported by ordinary Foundation Open.
 	Name, Description string
 	Readers           int
 }
@@ -51,6 +52,9 @@ func Open(ctx context.Context, path string, o Options) (*DB, error) {
 func start(ctx context.Context, path string, o Options, create bool) (_ *DB, retErr error) {
 	if e := ctx.Err(); e != nil {
 		return nil, safeError(e)
+	}
+	if o.Mode != "" && o.Mode != "ReadWrite" {
+		return nil, fail("EDB_UNSUPPORTED_MODE")
 	}
 	if o.Readers == 0 {
 		o.Readers = 2

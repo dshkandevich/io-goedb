@@ -95,3 +95,37 @@ Regression uses channels and a killed child process after acknowledged commit
 and uncommitted marker. It proves process-crash recovery only, not OS/power loss.
 A focused native passive-checkpoint/write regression is included for the selected
 WAL integration; it is not the rare upstream WAL-reset fault reproducer.
+
+## Build, inspect and supported evidence (FDN G4)
+
+Run from the repository with normal private-module access configured:
+
+```sh
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test ./... -timeout 60s
+GOTOOLCHAIN=go1.27.5 GOWORK=off go vet ./...
+GOTOOLCHAIN=go1.27.5 GOWORK=off go mod verify
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=1 go test -race ./... -timeout 120s
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...
+```
+
+Cross-compile test binaries with `go test -c -o /absolute/owned/temp/directory/ ./...`
+for each target; remove them with the owning temporary-directory lifecycle.
+The report records actual cross-build and native/race evidence. Root package has
+no runtime database API/tests; the identity and internal engine suites are retained.
+Ordinary Open accepts only empty/ReadWrite Mode; other modes are explicitly
+unsupported. `internal/sqlite.Inspect` is offline, ownership-protected read-only
+catalog preflight; it does not create missing paths or change catalog/data. Native
+SQLite may create/update runtime SHM under ownership. It is not full verification
+and cannot inspect a live independently owned DB. Snapshot verification separately
+uses read-only integrity_check on its isolated copy.
+
+Filesystem admission currently accepts local ext-family, XFS, btrfs, tmpfs and
+overlayfs magic values, rejects other types (including NFS/CIFS/FUSE). This is a
+conservative admission policy, not production qualification of those filesystems.
+FDN runtime evidence is native Linux amd64, tmpfs fixtures and a repeated native
+engine regression on local ext-family /var/tmp. No arm64 native target was supplied;
+mandatory native arm64 verification remains QA-003. No emulation, OS/power crash,
+production-host, hardware-flush or performance qualification. tmpfs is not durable
+across reboot; process-crash tests and ext filesystem smoke do not certify power
+safety. Linux procfs and cooperative private ownership are required.

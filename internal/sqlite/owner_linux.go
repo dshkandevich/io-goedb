@@ -91,6 +91,17 @@ func own(path string, create bool) (*ownership, error) {
 		dir.Close()
 		return nil, safeError(e)
 	}
+	var fs syscall.Statfs_t
+	if e = syscall.Fstatfs(int(dir.Fd()), &fs); e != nil {
+		dir.Close()
+		return nil, safeError(e)
+	}
+	switch uint64(fs.Type) {
+	case 0xef53, 0x58465342, 0x9123683e, 0x01021994, 0x794c7630: // ext, XFS, btrfs, tmpfs, overlayfs.
+	default:
+		dir.Close()
+		return nil, fail("EDB_UNSUPPORTED_FILESYSTEM")
+	}
 	key := physicalID{uint64(st.Dev), st.Ino}
 	owners.Lock()
 	duplicate := owners.roots[key]

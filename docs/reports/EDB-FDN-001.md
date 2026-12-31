@@ -41,7 +41,7 @@ and its source SHA3-256; upstream WAL documentation identifies 3.51.3 as fixed
 lineage. Runtime source reconciliation belongs to G1. Licenses inspected: MIT
 (driver/generated module/IOErrors), SQLite public domain. No driver fork/custom VFS.
 
-G4–G5: NOT_RUN at this checkpoint. Each completed checkpoint will be committed,
+G5: NOT_RUN at this checkpoint. Each completed checkpoint will be committed,
 pushed and read back before the next, without intermediate Owner Acceptance.
 Own containing commit SHA is recorded after commit in the next report increment
 and final handoff; no self-referential SHA is invented.
@@ -136,3 +136,27 @@ silent reset. The negative fixture now also corrupts the closed test-owned WAL
 main bytes. The process-crash case separately keeps and uses valid native WAL.
 No physical-power/OS crash, ENOSPC injection, full backup artifact/cutover or
 production durability claim is made by this smoke.
+
+### G4 / FDN-C04 — PASS (conditional native arm64 NOT_RUN)
+
+G3 published/read back: `61c1f2afb893fd839fb3c472b4ac5748bec73a25`.
+AC-17–20/29: physical BLOB16 and exact byte order queried from actual catalog,
+read-only offline Inspect preserves main bytes/identity, missing paths not created,
+live owner not bypassed, unsupported Open modes explicitly rejected. Local FS
+admission whitelist added; no network FS silently accepted.
+
+All commands use official `GOTOOLCHAIN=go1.27.5 GOWORK=off`:
+
+- `CGO_ENABLED=0 go test ./... -timeout 60s`: PASS; identity 0.002s, engine 0.101s; helper-only functions skip in parent and execute in child-specific tests, not skipped feature coverage.
+- `go vet ./...`: PASS.
+- `go mod verify`: all modules verified.
+- `CGO_ENABLED=1 go test -race ./... -timeout 120s`: PASS; identity 1.016s, engine 2.397s; gcc available. CGO is race instrumentation only.
+- For each `GOOS=linux GOARCH=amd64` and `arm64`, `CGO_ENABLED=0 go build ./...` and `CGO_ENABLED=0 go test -c -o <owned-temp>/<arch>/ ./...`: PASS. `file` confirms statically linked x86-64 and ARM aarch64 ELF test executables. Python TemporaryDirectory owns and removes artifacts; no binaries in Git.
+- `go list -deps -f '{{.ImportPath}}' ./...`: 135 packages; only IOFabric package is canonical go-ioerrors; no driver alternatives, database/sql adapter, optional SDK/adapters, encryption VFS or custom VFS imported. Root go.mod contains only actual package-required indirect pins: generated SQLite v6.9.35500, julianday v1.0.0, x/sys v0.51.0. Upstream module graph also lists unused extension/tools requirements; not EDB feature implementations.
+- `gofmt -l` on all tracked/new Go source and `git diff --check`: clean.
+- Additional actual-storage evidence: Python TemporaryDirectory under `/var/tmp` sets TMPDIR only for `CGO_ENABLED=0 go test ./internal/sqlite -count=1 -timeout 60s`: PASS, 0.374s, including process crash/native backup. Default /tmp is tmpfs; /var/tmp/workspace/home report ext-family filesystem. This justified second run checks local file storage, not a benchmark or power-loss claim.
+
+Native Linux amd64 runtime: PASS. Native Linux arm64: **NOT_RUN**, no native
+second target provided and no provisioning authorized; QA-003 remains mandatory.
+Cross-build is not runtime PASS. This is the explicit AC-18 permitted limitation,
+not an FDN blocker. Race is executed, not skipped. No other mandatory G4 check skipped.
