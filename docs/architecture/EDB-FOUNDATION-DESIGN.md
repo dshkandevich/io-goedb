@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.5\
+**Версия:** 0.6\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System и Index Management; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management и Query Engine; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.5 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.6 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Query Engine (раздел 21), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Transactions / Concurrency / CAS / Batch (раздел 22), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -519,8 +519,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 2. Database / Namespace / Collection / Record — ACCEPTED (ADR-012–023).
 3. Schema & Type System — ACCEPTED (ADR-024–030, отдельный Schema Builder).
 4. Index Management — ACCEPTED (ADR-031–039, Multikey отдельно P1).
-5. Query Engine — PROPOSED (раздел 21).
-6. Transactions / concurrency / CAS / batch.
+5. Query Engine — ACCEPTED (ADR-040–049).
+6. Transactions / Concurrency / CAS / Batch — PROPOSED (раздел 22).
 7. TTL / expiration / cleanup (включая unique-reuse).
 8. RAM / disk / page cache / WAL / checkpoint.
 9. Watch / ChangeSet / notifications.
@@ -750,9 +750,9 @@ Reference: [SQLite expression indexes](https://www.sqlite.org/expridx.html), [pa
 
 Next: Query Engine / typed filters / sorting / pagination (раздел 21).
 
-## 21. Query Engine — архитектурное предложение
+## 21. Query Engine — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED. Не является разрешением на реализацию, PoC или спринты. Query Engine — безопасный типизированный документный API над SQLite, не собственный SQL parser, ORM, query optimizer, MongoDB compatibility layer или выполнение пользовательского SQL.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-040–049. Детали API, лимиты и физический формат подлежат квалификации. Не является разрешением на реализацию, PoC или спринты. Query Engine — безопасный типизированный документный API над SQLite, не собственный SQL parser, ORM, query optimizer, MongoDB compatibility layer или выполнение пользовательского SQL.
 
 ### 21.1. Architecture
 
@@ -875,23 +875,157 @@ Explain(query) returns safe diagnostics: eligible declared indexes, engine plan 
 - Injection adversarial tests including field names/path/predicate/cursor, no interpolation of user values, no secret logs, no query bypass of visibility.
 - Benchmarks 1k/10k/100k documents for indexed filters, combined sort/page, array scans, count and write contention; thresholds defined in EDB-FDN-001; no measured performance asserted.
 
-### 21.9. Proposed ADRs
+### 21.9. ADR register — решения владельца
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-040 | Typed Collection Query Builder + immutable validated AST; no arbitrary SQL/ORM | PROPOSED |
-| ADR-041 | Shared schema/path/type/SQL expression compiler and parameter binding; SQLite planner | PROPOSED |
-| ADR-042 | Explicit operator matrix and two-valued predicate semantics, missing/null distinct | PROPOSED |
-| ADR-043 | Mandatory visibility/TTL outside user AST; one collection scope per query | PROPOSED |
-| ADR-044 | Nested scalar + bounded array membership/correlated Any; Multikey acceleration P1 | PROPOSED |
-| ADR-045 | Deterministic sorting and ID tie-breaker; forward keyset pagination primary | PROPOSED |
-| ADR-046 | Versioned validated cursor; per-page snapshot by default; bounded explicit ReadTx for snapshot | PROPOSED |
-| ADR-047 | Bounded query execution, explicit scan policy, cancellation and safe diagnostics | PROPOSED |
-| ADR-048 | Typed Get/Find/FindFirst/FindOne/Exists/Count and bounded Iterate; no implicit count/bulk mutation | PROPOSED |
-| ADR-049 | Projection/aggregate/advanced search P1 by use case; no cross-DB joins/custom optimizer v0.1 | PROPOSED |
+| ADR-040 | Typed Collection Query Builder + immutable validated AST; no arbitrary SQL/ORM | ACCEPTED |
+| ADR-041 | Shared schema/path/type/SQL expression compiler and parameter binding; SQLite planner | ACCEPTED |
+| ADR-042 | Explicit operator matrix and two-valued predicate semantics, missing/null distinct | ACCEPTED |
+| ADR-043 | Mandatory visibility/TTL outside user AST; one collection scope per query | ACCEPTED |
+| ADR-044 | Nested scalar + bounded array membership/correlated Any; Multikey acceleration P1 | ACCEPTED |
+| ADR-045 | Deterministic sorting and ID tie-breaker; forward keyset pagination primary | ACCEPTED |
+| ADR-046 | Versioned validated cursor; per-page snapshot by default; bounded explicit ReadTx for snapshot | ACCEPTED |
+| ADR-047 | Bounded query execution, explicit scan policy, cancellation and safe diagnostics | ACCEPTED |
+| ADR-048 | Typed Get/Find/FindFirst/FindOne/Exists/Count and bounded Iterate; no implicit count/bulk mutation | ACCEPTED |
+| ADR-049 | Projection/aggregate/advanced search P1 by use case; no cross-DB joins/custom optimizer v0.1 | ACCEPTED |
 
 References: [SQLite row values](https://www.sqlite.org/rowvalue.html), [SELECT / ORDER BY](https://www.sqlite.org/lang_select.html), [SQLite JSON functions](https://www.sqlite.org/json1.html), [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html), [expression indexes](https://www.sqlite.org/expridx.html). Behavior verified against pinned modernc in future qualification.
 
-Next: approve Query Engine design, then Transactions / Concurrency / CAS / Batch.
+Next: Transactions / Concurrency / CAS / Batch (раздел 22).
+
+## 22. Transactions / Concurrency / CAS / Batch — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию/PoC/спринты. Основные инварианты из ADR-011–023, ADR-031–039 и ADR-040–049 сохраняются: SQLite — единственный authoritative engine; одна транзакция охватывает несколько коллекций/namespace одной Database; CAS и native unique constraints; mutation/metadata/index projection atomically. Не обещать транзакции между независимыми Database, внешними системами или RAM cache.
+
+### 22.1. Один writer, несколько readers
+
+```text
+Go goroutines
+  reads -> bounded read pool -> independent read snapshots
+  writes -> bounded, context-aware writer admission
+      -> one active write Tx, dedicated/pinned logical connection
+      -> SQLite WAL + native constraints
+  TTL cleanup / migration / maintenance -> same admission (bounded chunks/gates)
+```
+
+- Baseline qualification: persistent WAL with synchronous=FULL on correctly behaving local filesystem/storage, connection-scoped PRAGMAs verified on every appropriate connection, foreign_keys=ON when used, read_uncommitted=OFF. Separate logical pools/roles with bounded concurrency, one active writer per Database plus limited reader connections. No global process-wide writer mutex across independent Database.
+- P0 one owning process/one writable Database handle per physical database, explicit detection/protection against accidental duplicate owners/aliases (including symlinks, path variations; actual OS-lock/identity protocol to qualify). External raw writes/multiprocess writable access unsupported in P0. Read-only inspection only under explicitly safe documented procedure. SQLite locks remain authoritative; admission is not a replacement for them.
+- No async accepted-as-durable queue. Caller waits for commit result, admission supplies backpressure; FIFO-style fairness as policy candidate, not hard order guarantee; no unbounded goroutine/queue, context cancel while waiting must not enter callback after rejection. Pending/active/closing state, bounded admission capacity and wait limits; queue-full/timeout classified. Default capacity/read pool size set after Edge/server benchmark.
+- TTL/maintenance batches release writer between chunks; no unbounded background transaction or default priority inversion/starvation. Migrations use exclusive managed lifecycle and cannot interleave incompatible schema operations. Checkpoint policy defined separately; long read transactions can pin WAL.
+- BEGIN IMMEDIATE-equivalent for planned writes (verify modernc/database/sql behavior on pinned version, do not mix pooled calls and manual transaction SQL). ReadTx uses read-only connection/semantic guard; no escalation read -> write; attempting write fails. A write Tx can read and write on same pinned connection, sees own changes. SQLite WAL snapshots hide uncommitted changes from independent readers; new reads after confirmed commit see committed data absent later changes.
+
+### 22.2. Transaction API and lifecycle
+
+P0 callback-based transaction, automatic commit on successful callback + all guards, rollback on failure or panic. Conceptual API:
+```go
+err := db.WriteTx(ctx, func(tx *ioedb.WriteTx) error {
+    // Bind typed collections to this transaction; generic top-level function.
+    rulesTx, err := ioedb.Bind(tx, rules)
+    if err != nil { return err }
+    routesTx, err := ioedb.Bind(tx, routes)
+    if err != nil { return err }
+
+    old, err := rulesTx.Get(ctx, "rule-001")
+    if err != nil { return err }
+    old.Value.Enabled = false
+    if _, err := rulesTx.Update(ctx, old.ID, old.Revision, old.Value); err != nil {
+        return err
+    }
+    return routesTx.Delete(ctx, routeID, expectedRouteRevision)
+})
+```
+
+- ReadTx/WriteTx distinct capabilities; typed collection transaction view bound by Database identity, no foreign handles. Callback gets transaction-scoped context/handle; all queries, metadata/index changes and constraints use same pinned SQL Tx. No public raw sql.DB/Tx; single-record calls outside explicit Tx internally use same managed mutation pipeline.
+- Callback invoked once after successful acquisition. No automatic replay of callback. Do not call ordinary db/collection methods for same DB from inside Tx; use bound views. Do not open nested WriteTx/ReadTx or use Tx from parallel goroutines. Fail fast for detectable reentry/mismatched context; no promise of goroutine-local detection, deadline safeguards and documented discipline. No premature handle escape, use after closure fails. Bound Tx lifetime includes all cursors/rows; release even on errors/panic. Panic rollback then propagate panic according to Go convention, log safe diagnostics.
+- Unexpected engine/validation/mutation errors poison WriteTx (first failure retained); even if callback ignores mutation error and returns nil, commit forbidden. Expected read NotFound/Exists false may be handled without poisoning; other recoverable cases explicitly documented. No partial commit. Context cancellation before commit start => rollback/no new commit; while commit is in flight use actual driver outcome (known success must not be reported canceled/failed). Context + deadlines are cooperative, arbitrary Go callback cannot forcibly stop; no external I/O, sleep or unbounded processing in callback. Cleanup via bounded internal context, discard/quarantine connection if state unsafe.
+- Read snapshots established by first SQLite read, not merely creation of Go handle; capture a single visibility reference time at transaction/snapshot establishment as candidate for stable read semantics. Within WriteTx capture visibility reference and recheck time-sensitive guard when necessary; exact TTL semantics/security clock rollback/consume at commit in next block. Snapshot is not authorization freshness guarantee; security-sensitive services need current policy checks.
+- No public manual Begin/Commit/Rollback, nested Tx/Savepoint in P0; P1 if clear use case. Inner savepoint release not durable commit. No cross-database or external system transaction, no callback side effects; use app reconciliation/transactional outbox where required.
+
+### 22.3. Commit outcome and durability
+
+| Outcome | Meaning / caller contract |
+| --- | --- |
+| Committed | Driver confirms commit under qualified durability policy; only now publish result/revision/notifications |
+| RolledBack / NotApplied | Verified no mutation committed (including rejected before transaction); safe to decide retry based on business semantics |
+| UnknownCommitOutcome | Cannot prove committed vs rolled back; never auto-replay; reconcile/read-back using caller-known stable IDs, operation marker or application idempotency |
+| Conflict | CAS/unique/invariant rejection; transaction rolled back confirmed, reload and intentional retry where appropriate |
+| Unavailable/Corruption | Health state, controlled fail-closed; do not silently reset/fallback |
+
+- On error after COMMIT begins do not assume all errors imply rollback: classify using verified SQLite extended codes, tx state and modernc API behavior, not arbitrary strings. If COMMIT busy leaves engine transaction active, safe retry of the same COMMIT only if exact state and deadline verified; never rerun body. If cleanup/rollback unconfirmed, close/discard unsafe connection, degrade/block mutation admission when uncertainty/IO/corruption warrants. Return known success even if cancellation arrives after commit; distinguish no effect vs unknown. Crash between commit and caller receipt can leave durable change even without acknowledgement. No guarantee that unacknowledged writes are absent.
+- Persistent baseline WAL + synchronous=FULL; commit durable only subject to filesystem/OS/hardware honoring flush. NORMAL would weaken across-power-loss durability and requires separately named opt-in profile, not silently enabled. Checkpoint is not commit acknowledgement; committed WAL content is part of DB. Backup/recovery later. No automatic default write-behind/async success.
+- Write event published only after confirmed commit; local Watch non-durable, may be missed after crash. Transactional outbox application-specific; no exactly-once external side effects. Provisional results/tokens inside callback must not escape as committed; API may return typed committed result outside closure through carefully designed generic helper.
+
+### 22.4. CAS and revision token
+
+- All normal Update/Replace/Delete of an existing document require expected opaque Revision. Insert is create-only, unique ID checked in SQLite. Upsert only explicitly guarded (ExpectedAbsent or ExpectedRevision), no blind overwrite by default.
+- Compare revision and mutate under one Tx/one conditional SQL; new token generated on every successful mutation, including TTL change (no token reuse). Example conceptual:
+```sql
+UPDATE c_example
+SET payload = ?, revision_token = ?, updated_at = ?
+WHERE id = ? AND revision_token = ?
+  AND (expires_at IS NULL OR expires_at > ?);
+```
+0 affected rows classified NotFound/Expired vs Conflict using same transaction and policy; do not leak nonexistent/expired payload. Unique constraint failure -> conflict with safe details. Mutations never use unconditional update on unknown stale read.
+- Token candidate: cryptographically random opaque 128-bit-or-wider per mutation (bounded collision risk; no claim absolute collision impossibility), optionally storage incarnation/counter and restore-generation binding. Alternative monotonic generation allocator with non-reuse and incarnation; exact physical model qualify. Plain per-record integer restarted on recreate is unacceptable (ABA). Do not expose aborted provisional token as committed; prevent stale tokens matching after delete/reinsert/TTL reuse or supported restore (restore-generation design in recovery block). Separate storage revision from schema version and domain revision. No timestamp-based CAS.
+- Read-modify-write inside WriteTx protects cross-record invariants from concurrent writers; if record was obtained before Tx, expected CAS still required. Multiple records in Tx use per-record guards; no lost updates, no partial success. If mutation touches one record multiple times in one Tx, use current provisional revision internally, only commit result authoritative.
+- Optional application idempotency record with unique operation ID and payload digest can be written atomically along with app records for reconciliation. Built-in durable receipt/idempotency service postponed unless clear need; generated ID alone unavailable to caller after ambiguous return, so use caller-supplied ID or app marker for critical retry-sensitive operations. CAS is not exactly-once/idempotency by itself. After UnknownCommitOutcome, no blind retry or assuming compare conflict proves this operation committed.
+
+### 22.5. Mutation and Batch API
+
+| Operation | Semantics |
+| --- | --- |
+| Insert | Create-only, existing visible duplicate -> conflict; expired ID reuse governed by TTL policy |
+| Replace / Update | Replace typed payload, require expected Revision; preserve expiry unless explicitly modified |
+| Delete | Require expected Revision; no implicit missing-as-success, explicit idempotent variant later if needed |
+| ConditionalUpsert | Explicit ExpectedAbsent / ExpectedRevision; no last-write-wins default |
+| Batch | Ordered bounded set of mutations in one WriteTx; all or none |
+| Bulk import / maintenance | Dedicated explicitly authorized protocol with limits/atomicity contract |
+
+P0 Batch Builder candidate: immutable/prepared ordered operation set across collections of same Database using type-safe generic constructors, optional homogeneous InsertMany/UpdateMany helpers. Validate sizes, schema, target handles before admission; recheck guards and uniqueness inside Tx. Do not execute arbitrary SQL or split an atomic batch silently. Simplify P0 by rejecting ambiguous duplicate targets in declarative Batch unless explicit supported semantics; sequential operations with provisional revisions available through WriteTx. Batch result only after confirmed commit (ordered per-op results; failure reports operation ordinal and safe reason, no successful subset). Best-effort/non-atomic chunking separate explicit future mode with resumability/partial status, not default Batch. Require configured max operations, payload bytes, write duration, index expansion, WAL/space budgets. Dynamic SQL bind limits verified on pinned driver; internal statement chunking may still be one Tx if bounded. For large imports define separate migration/import policy; no unlimited write lock.
+
+Example:
+```go
+batch := ioedb.NewBatch().
+    Add(ioedb.InsertOp(routes, routeID, route)).
+    Add(ioedb.UpdateOp(rules, ruleID, expectedRevision, rule)).
+    Add(ioedb.DeleteOp(leases, leaseID, expectedLeaseRevision))
+result, err := db.ApplyBatch(ctx, batch)
+```
+API illustrative, no final signatures. No automatic combining concurrent independent write requests for throughput in P0; grouped commit only when application explicitly submits atomic Batch or separate future qualified accepted/durable split.
+
+### 22.6. State, errors, lifecycle and resource budgets
+
+- Database Open -> Closing -> Closed; optional Degraded/ReadOnly/Unavailable health states (state machine later). Close rejects new work, cancels or drains admitted operations according to explicit policy, bounds wait, never reports rollback for committed operation. A pending callback that ignores context cannot be killed by library; report shutdown timeout and prevent unsafe connection reuse. Do not force-close underneath active Tx without qualified behavior.
+- Error taxonomy candidate: TxClosed, WrongDatabase, ReadOnlyTx, NestedTx, WriteQueueFull, WriteQueueTimeout, Conflict, UniqueConflict, ValidationFailed, CanceledBeforeCommit, UnknownCommitOutcome, StorageFull, StorageIO, Corruption, Unavailable. Original SQLite extended error wrapped, safe metadata only; map to go-ioerrors after contract verification. Distinguish business conflict vs transient busy vs unknown commit. No retry loop on integrity/ENOSPC.
+- Metrics: queue depth/wait, write/read Tx durations, commit latency/outcome, rollback cause category, busy, cancellation, CAS conflicts, batch size, reader occupancy, WAL/checkpoint pressure. Avoid payload/index keys/secret labels. Expose read/write health and structured diagnostics. No hard performance numbers without benchmarks.
+- Budgets: max active readers, pending writers, max queue wait, max Tx duration, query/page limits, max batch operations/bytes, maintenance chunk/time budget, max WAL pressure; defaults determined by profiles. Prefer bounded caller admission and no custom scheduler until evidence. No guarantee of instantaneous cancellation while OS/driver/user callback blocks.
+
+### 22.7. Qualification / proposed acceptance
+
+- Conformance: concurrent ReadTx snapshots, no dirty read, own writes visible in WriteTx, cross-collection/namespace atomic commit and rollback; reject cross-Database/nested/read escalation, stale/closed handles, duplicate owner and path aliases.
+- CAS: N simultaneous expected-revision updates exactly one successful commit, update/delete races, ABA delete/recreate, expiration reuse, provisional token rollback, restore epoch; no blind overwrite or unique race. Verify semantic zero-row classification.
+- Batch: all-or-nothing on mid-operation validation/unique/CAS/IO errors, ignored error poison, callback error/panic, context cancel in queue/Tx/commit phases, no leaked connection or partial publish. Benchmark batch of 1/10/100 operations and separate vs batched commits with identical durability.
+- Crash/fault: process kill before/during/after commit and before acknowledgement, ENOSPC, IOERR, rollback failure, ambiguous commit/receipt; classify known/unknown outcomes and verify authoritative post-reopen state. Actual power-loss test separate from process kill. FULL/TX config on every connection. Verify WATCH publication only after commit and no external replay.
+- Resource: queue saturation and cancellation, fairness/starvation, foreground vs TTL maintenance, reader pool and long-reader/WAL pressure, shutdown with blocked callback, restart after errors. Measure median/p95/p99 wait/commit, throughput, RSS, WAL growth; budgets in EDB-FDN-001 before production gate. No test yet executed.
+
+### 22.8. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-050 | WAL baseline with single active writer per Database, bounded concurrent readers and explicit P0 owner contract | PROPOSED |
+| ADR-051 | Context-aware bounded writer admission and backpressure; shared maintenance admission | PROPOSED |
+| ADR-052 | ReadTx/WriteTx callback API; same pinned connection, transaction-bound collections, no nested/escalation P0 | PROPOSED |
+| ADR-053 | Atomic multi-collection/namespace mutations in one DB; rollback on failure/panic and poisoned Tx | PROPOSED |
+| ADR-054 | Durable acknowledgement after confirmed commit; explicit known rollback vs unknown outcome, no callback replay | PROPOSED |
+| ADR-055 | Mandatory guarded mutation (CAS / expected absence); opaque non-reused Revision, ABA/restore protection | PROPOSED |
+| ADR-056 | Atomic ordered bounded Batch; separate explicit non-atomic/import semantics | PROPOSED |
+| ADR-057 | Snapshot isolation and bounded read lifetime; no implicit long-lived snapshot cursor; TTL reference policy detailed next | PROPOSED |
+| ADR-058 | Explicit lifecycle/cancellation/error mapping and resource/health metrics | PROPOSED |
+| ADR-059 | After-commit notifications only, no exactly-once external effect; optional application idempotency/outbox | PROPOSED |
+
+References: [SQLite isolation](https://www.sqlite.org/isolation.html), [transactions](https://www.sqlite.org/lang_transaction.html), [WAL](https://www.sqlite.org/wal.html), [synchronous pragma](https://www.sqlite.org/pragma.html#pragma_synchronous), [savepoints](https://www.sqlite.org/lang_savepoint.html). Verify driver transaction/error/cancellation semantics on pinned modernc during qualification.
+
+Next: approve Transactions / Concurrency / CAS / Batch design, then TTL / Expiration / Cleanup.
 
 **End of document.**
