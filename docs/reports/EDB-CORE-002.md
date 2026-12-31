@@ -24,3 +24,26 @@ missing actual index, invalid path/collation/object key/partial operator. Immuta
 same-Tx guard retained from CORE-001 (extended matrix in G3).
 C002-AC-01–06 supporting G0 PASS; final full matrix at step exit.
 G1 query AST/oracle next. No query/bulk/TTL/P1 claim yet.
+
+## G1 — immutable query AST / independent oracle
+
+G0 published/readback `408bd0d78462f25507868fb881ccc5ba53d843d8`.
+Bounded immutable Filter, explicit All, typed snapshotted values, schema-controlled
+paths and bound SQL values. Scalar Eq/Ne/In/NotIn/comparison/Between, Boolean and
+presence operators, literal prefix/contains/suffix, correlated Any and scalar array
+membership. Two-valued missing/null semantics guard each scalar predicate; Ne is
+not Not(Eq). Array traversal bounded, nested Any rejected, no multikey claims.
+Execution/scan/result policy and visibility seam finalized in G2.
+
+`go test . -run TestQueryIndependentOracle -count=1 -timeout 60s` on pinned CGO0
+first FAIL: missing nullable property became null after catalog serialization.
+Cause: absent RawMessage Default encoded as null and decoded as an explicit null
+default. Fixed descriptor Default omitempty; no default remains absent, explicit
+static defaults unchanged. This corrects predecessor behavior; original CORE-001
+report preserved, later cumulative finding recorded here. No user DB migration.
+New assertion checks public Insert result presence against source fixture.
+Corrected `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestQueryIndependentOracle|TestPublic|TestSchema' -count=1 -timeout 60s`: exit0 PASS (0.023s).
+Independent Go predicates across 5 records / 17 cases cover nullable/missing/zero,
+false, Boolean complements, empty lists/And/Or, inclusive bounds, literal wildcard,
+injection values and correlated same-element arrays. Invalid paths/types/null
+operands/nested traversal rejected. C002-AC-08–11 PASS; AC-07 execution guards G2.

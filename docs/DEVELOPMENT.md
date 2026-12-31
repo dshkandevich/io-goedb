@@ -240,3 +240,13 @@ terms form a bounded deterministic conjunction; no SQL/time/provider expression.
 DDL and query share validated path generation; index IDs persist across reopen.
 Open rejects DDL/catalog drift and never rebuilds. Current Core format3 adds required
 indexes.v1; old experimental Core format2 requires a new synthetic database, no upgrade.
+
+### Query predicates (CORE-002 G1)
+
+Filters snapshot typed operands at construction; zero Filter invalid, All explicit.
+Eq/Ne/comparison apply only present non-null scalars; Not is total complement, Ne
+excludes null/missing. IsNull/IsMissing/ExistsField/IsNotNull are distinct. Empty And
+true, Or/In false, empty NotIn true only present non-null. Between inclusive.
+String StartsWith/Contains/EndsWith are literal BINARY operations (no wildcard/regex),
+Any uses same-element correlation, one array traversal only, no multikey acceleration.
+Schema paths validated; values bound, never public SQL. Limits depth12/nodes128/In64.

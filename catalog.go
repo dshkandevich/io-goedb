@@ -55,7 +55,7 @@ type fieldDescriptor struct {
 	Min, Max                      *int64
 	MinLength, MaxLength          int
 	Enum                          []string
-	Default                       json.RawMessage
+	Default                       json.RawMessage `json:",omitempty"`
 	Description                   string
 	Children                      []fieldDescriptor
 }
