@@ -78,3 +78,20 @@ ownership release. Timeout/BUSY preserves ownership; caller must retry Close aft
 releasing a blocked callback/statement. Arbitrary Go callbacks cannot be forcibly
 cancelled. Known commit/known rollback/unknown are distinct; no callback replay.
 Errors retain safe typed SQLite/OS/context classification, not raw SQL or paths.
+
+## Snapshot primitive (FDN G3)
+
+`DB.Snapshot(ctx, newDirectory)` is internal only. It acquires one bounded reader,
+establishes an explicit source read snapshot and uses ncruces BackupInit/Step(16)
+with context checks and finish. The destination must be absent; staging creates
+its own fresh lock (never copied from source), private main, read-only integrity
+inspection and file/directory sync. Returned metadata is captured source identity
+and generation. Errors never report a completed snapshot and may leave incomplete
+owned staging evidence. This is not a portable artifact bundle/publish protocol,
+writable restore activation, fresh restore generation or Backup Manager. The
+locally generated staging lock is not part of the backed-up database image.
+
+Regression uses channels and a killed child process after acknowledged commit
+and uncommitted marker. It proves process-crash recovery only, not OS/power loss.
+A focused native passive-checkpoint/write regression is included for the selected
+WAL integration; it is not the rare upstream WAL-reset fault reproducer.

@@ -17,7 +17,7 @@ Date 2026-12-31. Status: **DEVELOPMENT AUTHORIZED / EDB-FDN-001 IN PROGRESS / DO
 
 | Task | Scope / gate | Status |
 | --- | --- | --- |
-| [EDB-FDN-001](tasks/EDB-FDN-001.md) | Reusable module/internal ncruces integration, exact pins, format marker, minimal catalog with optional Database Description, UUIDv7 primitive, private managed directory and owner lock, explicit lifecycle/admission, WAL/FULL, minimal CRUD/Tx/concurrency/crash/backup smoke, CGO-free builds, Git/evidence — 6 checkpoints, 30 AC | IN PROGRESS — G2 complete; see [report](reports/EDB-FDN-001.md) |
+| [EDB-FDN-001](tasks/EDB-FDN-001.md) | Reusable module/internal ncruces integration, exact pins, format marker, minimal catalog with optional Database Description, UUIDv7 primitive, private managed directory and owner lock, explicit lifecycle/admission, WAL/FULL, minimal CRUD/Tx/concurrency/crash/backup smoke, CGO-free builds, Git/evidence — 6 checkpoints, 30 AC | IN PROGRESS — G3 complete; see [report](reports/EDB-FDN-001.md) |
 
 Historical EDB-POC-001, EDB-POC-002, EDB-POC-003, EDB-POC-004 and EDB-GATE-001: **CANCELLED / SUPERSEDED (never started)** per ADR-140. No execution, comparative harness or alternate driver fallback.
 

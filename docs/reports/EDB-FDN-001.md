@@ -41,7 +41,7 @@ and its source SHA3-256; upstream WAL documentation identifies 3.51.3 as fixed
 lineage. Runtime source reconciliation belongs to G1. Licenses inspected: MIT
 (driver/generated module/IOErrors), SQLite public domain. No driver fork/custom VFS.
 
-G3–G5: NOT_RUN at this checkpoint. Each completed checkpoint will be committed,
+G4–G5: NOT_RUN at this checkpoint. Each completed checkpoint will be committed,
 pushed and read back before the next, without intermediate Owner Acceptance.
 Own containing commit SHA is recorded after commit in the next report increment
 and final handoff; no self-referential SHA is invented.
@@ -105,3 +105,34 @@ root/main/lock/WAL/SHM. Directory/ancestor/main/lock symlinks, main/lock hardlin
 and insecure existing mode rejected; Create through linked ancestor touches no
 destination. Permanent owner.lock is retained. All fixtures use t.TempDir,
 bounded contexts and channels, not sleep as a correctness oracle.
+
+### G3 / FDN-C03 — PASS
+
+G2 published/read back: `9b79de3` (full commit in final provenance table).
+AC-13–16/28: child barriers after confirmed commit and pending Tx; actual
+SIGKILL; intact DB/WAL recovery preserves committed marker, rejects uncommitted
+marker, preserves DatabaseID/generation and same owner.lock inode; new owner
+acquires kernel lock after child death. Native online backup uses a pinned source
+read snapshot with concurrent uncommitted writer; isolated read-only integrity
+and fixture oracle prove consistent old state, source commits afterward. Snapshot
+captures IDs/generation unchanged, no writable restore activation.
+
+Command:
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -v ./internal/sqlite -run 'Test(ProcessCrash|NativeOnline|SnapshotCancellation|CorruptAnd|ConcurrentWriterPassive)' -timeout 60s`
+— PASS, 0.029s.
+
+Cancellation before backup and deadline while real reader admission is saturated
+return no completed metadata; subsequent writes work. Existing destination is
+byte-preserved, no overwrite. Corrupt closed owned DB/WAL set fails twice without
+main reset; invalid open path fails. Focused 32 passive checkpoints overlap 32
+managed writer transactions, final counter 32 and integrity_check=ok. This is
+small retained integration regression, not exhaustive upstream testing or rare
+WAL-reset reproduction.
+
+Failed attempt: corruption of main alone was accepted because a retained valid
+WAL supplied a valid recoverable image. This is correct SQLite recovery, not
+silent reset. The negative fixture now also corrupts the closed test-owned WAL
+(no sidecar unlink); repeated Open rejects the unrecoverable input and preserves
+main bytes. The process-crash case separately keeps and uses valid native WAL.
+No physical-power/OS crash, ENOSPC injection, full backup artifact/cutover or
+production durability claim is made by this smoke.
