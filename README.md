@@ -9,10 +9,11 @@ Embedded document database for DVUE / IOFabric Go applications.
 - Hybrid JSON document model with a physical table per collection.
 - Database / Namespace / Collection / Record hierarchy (ADR-012–023 accepted).
 - Schema & Type System (ADR-024–030): accepted; separate Schema Builder.
-- Index Management (ADR-031–039): proposed, not yet approved.
+- Index Management (ADR-031–039): accepted; Multikey is a separate P1 stage.
+- Query Engine (ADR-040–049): proposed, not yet approved.
 
 ## Architecture
 
-[Foundation Design v0.4 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+[Foundation Design v0.5 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
 
 No Go module, driver version or release has been initialized. Implementation, PoC and sprint execution require separate owner authorization.

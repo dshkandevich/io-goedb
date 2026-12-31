@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.4\
+**Версия:** 0.5\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия и Schema & Type System; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System и Index Management; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.4 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.5 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Index Management (раздел 20), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Query Engine (раздел 21), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -518,8 +518,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 1. Hybrid Document Model — ACCEPTED.
 2. Database / Namespace / Collection / Record — ACCEPTED (ADR-012–023).
 3. Schema & Type System — ACCEPTED (ADR-024–030, отдельный Schema Builder).
-4. Index Management — PROPOSED (раздел 20).
-5. Query Engine (filters, sorting, cursor pagination).
+4. Index Management — ACCEPTED (ADR-031–039, Multikey отдельно P1).
+5. Query Engine — PROPOSED (раздел 21).
 6. Transactions / concurrency / CAS / batch.
 7. TTL / expiration / cleanup (включая unique-reuse).
 8. RAM / disk / page cache / WAL / checkpoint.
@@ -622,9 +622,9 @@ Field policies: отдельный Schema Builder утверждён. Откры
 
 Справочные источники: [SQLite JSON functions](https://www.sqlite.org/json1.html), [Go encoding/json](https://pkg.go.dev/encoding/json). Production-поведение и поддержка версий проверяются на pinned dependencies в EDB-FDN-001/PoC.
 
-## 20. Index Management — архитектурное предложение
+## 20. Index Management — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED. Не является разрешением на реализацию/PoC. Основной принцип ADR-011: использовать нативные B-tree/index/query planner SQLite. Индексы являются производными от authoritative JSON payload и системных метаданных; отдельного storage engine, отдельной БД индексов, Go RAM-index и dual-write нет.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-031–039 без исключений; Multikey закреплён как отдельный P1-этап. Детали API, лимиты и физический формат подлежат квалификации. Не является разрешением на реализацию/PoC. Основной принцип ADR-011: использовать нативные B-tree/index/query planner SQLite. Индексы являются производными от authoritative JSON payload и системных метаданных; отдельного storage engine, отдельной БД индексов, Go RAM-index и dual-write нет.
 
 ### 20.1. Типы индексов и предлагаемая очередность
 
@@ -701,7 +701,7 @@ Composite порядок полей значим: equality prefix, range/sort su
 
 Обычный native B-tree index на JSON array индексирует одно выражение на строку, а не каждый элемент массива. Для array membership запрос json_each/EXISTS корректен при bounded scan, но не является произвольным native multikey index.
 
-Proposed P1: отдельная внутренняя SQLite relation per multikey index:
+Утверждённое направление P1 (физический формат предварительный): отдельная внутренняя SQLite relation per multikey index:
 ```text
 Record r1: tags = ["wan", "active", "edge"]
 Record r2: tags = ["lan", "active"]
@@ -732,22 +732,166 @@ Index creation / rebuild can block writers and use space; maintenance windows, c
 - Multikey separately: duplicate array values, updates/removals/empty arrays, scoped membership, same-element correlation, fan-out limit, no orphan/missing index entry after restart, atomic TTL cleanup and restore.
 - Measure read vs write cost, database/WAL size, build peak memory/latency (1000/10000/100000 docs and representative key counts); thresholds set during EDB-FDN-001. No performance numbers asserted before PoC.
 
-### 20.8. Proposed ADRs
+### 20.8. ADR register — решения владельца
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-031 | Native SQLite indexing; mandatory PK/system TTL and explicit declared secondary indexes | PROPOSED |
-| ADR-032 | Versioned Index Descriptor in Schema Builder/catalog, stable IndexID, explicit lifecycle | PROPOSED |
-| ADR-033 | Canonical typed field paths and expression generator for DDL/query; expression native baseline | PROPOSED |
-| ADR-034 | Single/unique/composite/nested scalar/sort indexes in P0 | PROPOSED |
-| ADR-035 | Explicit presence/collation/partial predicates and unique/TTL semantics, no time-dependent index | PROPOSED |
-| ADR-036 | Scalar multikey as P1 SQLite projections; atomic maintenance and bounded fan-out | PROPOSED |
-| ADR-037 | Object array correlation separately; composite/unique multikey deferred | PROPOSED |
-| ADR-038 | Explicit index migration/rebuild, drift detection, plan diagnostics and qualification | PROPOSED |
-| ADR-039 | FTS5 optional P1; spatial/vector/custom index engine out of v0.1 scope | PROPOSED |
+| ADR-031 | Native SQLite indexing; mandatory PK/system TTL and explicit declared secondary indexes | ACCEPTED |
+| ADR-032 | Versioned Index Descriptor in Schema Builder/catalog, stable IndexID, explicit lifecycle | ACCEPTED |
+| ADR-033 | Canonical typed field paths and expression generator for DDL/query; expression native baseline | ACCEPTED |
+| ADR-034 | Single/unique/composite/nested scalar/sort indexes in P0 | ACCEPTED |
+| ADR-035 | Explicit presence/collation/partial predicates and unique/TTL semantics, no time-dependent index | ACCEPTED |
+| ADR-036 | Scalar multikey as P1 SQLite projections; atomic maintenance and bounded fan-out | ACCEPTED |
+| ADR-037 | Object array correlation separately; composite/unique multikey deferred | ACCEPTED |
+| ADR-038 | Explicit index migration/rebuild, drift detection, plan diagnostics and qualification | ACCEPTED |
+| ADR-039 | FTS5 optional P1; spatial/vector/custom index engine out of v0.1 scope | ACCEPTED |
 
 Reference: [SQLite expression indexes](https://www.sqlite.org/expridx.html), [partial indexes](https://www.sqlite.org/partialindex.html), [CREATE INDEX](https://sqlite.org/lang_createindex.html), [query planner](https://www.sqlite.org/queryplanner.html), [collations](https://www.sqlite.org/datatype3.html), [JSON functions](https://www.sqlite.org/json1.html). Confirm behavior and options on pinned modernc version during qualification.
 
-Next: approve scope and Index Management ADR, then Query Engine / typed filters / sorting / pagination.
+Next: Query Engine / typed filters / sorting / pagination (раздел 21).
+
+## 21. Query Engine — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не является разрешением на реализацию, PoC или спринты. Query Engine — безопасный типизированный документный API над SQLite, не собственный SQL parser, ORM, query optimizer, MongoDB compatibility layer или выполнение пользовательского SQL.
+
+### 21.1. Architecture
+
+```text
+Go application / typed Collection[T]
+  Query Builder + immutable Filter AST + Sort / Page / Options
+    Validate against registered Schema & Index Manifest
+    Resolve typed payload/metadata paths, normalize values
+    Compile deterministic SQL + bound parameters (shared Index Compiler)
+    Apply mandatory collection scope + visibility/TTL predicate
+    Check query policy / limits / context
+      SQLite native planner & executor
+    Decode, validate Record[T], release Rows/statement
+    Return typed page / cursor / count / controlled error
+```
+
+AST structural nodes, not SQL fragments or callbacks; inputs type-checked against persisted schema. Field paths only registered (including nested scalars); distinct explicit metadata paths. Avoid ambiguous dotted JSON key syntax via canonical segment representation or reject ambiguous names in P0. User values bound as arguments; internal identifiers/path literals emitted only from validated registry with proper escaping. Do not execute SQL from query input. Use existing expression generator from ADR-033 so native expression indexes match WHERE and ORDER BY. SQLite decides physical plan; do not build own optimizer. No auto-index creation.
+
+### 21.2. Query API and operations
+
+Illustrative, not final signatures:
+```go
+q := ioedb.Query().
+    Where(ioedb.And(
+        ioedb.Eq("network_id", "office"),
+        ioedb.Eq("state", "active"),
+        ioedb.Gte("lease_until", deadline),
+    )).
+    OrderBy(ioedb.Asc("lease_until")).
+    Limit(50)
+
+page, err := leases.Find(ctx, q)
+next, err := leases.Find(ctx, q.After(page.NextCursor))
+```
+
+Prefer a small composable typed Go builder (not fluent mutable shared state). Query is a declarative immutable value/spec; typed Collection[T] returns Record[T]. P0 runtime query-field/type validation, generics type the results; compile-time field refs/codegen optionally later. Query building errors explicit; never silently ignore invalid filter. Public query and cursor format versioned if serialized later; no public JSON/Mongo/SQL query parser P0.
+
+| Operation | Contract / priority |
+| --- | --- |
+| Get(ID) | Primary-key exact record; NotFound if missing/expired |
+| Find(query) / List | Bounded page of typed Records; empty result not error |
+| FindFirst(query) | First by explicit/default deterministic order; NotFound if none |
+| FindOne(query) | Exactly one visible match (zero NotFound, >1 MultipleResults); no silent arbitrary first; limit 2 internally, not caller-limit shortcut |
+| Exists(filter) | Boolean, stop at first visible match; same predicate semantics |
+| Count(filter) | Exact visible count, separate explicit budgeted operation; not page size or estimated count |
+| Iterate(query, callback) | Candidate P0 bounded lifetime, backpressure/close on error, explicit read Tx if snapshot needed |
+| Projection (selected fields), aggregates/grouping/distinct | P1 based on workload |
+| Update/DeleteMany | Deferred; P0 explicit per-record CAS within Tx/Batch |
+| Joins, cross-DB query, arbitrary SQL, group analytics engine | Out of scope P0; use app/domain services or future separately qualified features |
+
+No automatic Count on every Find; page has Items, HasMore/NextCursor (lookahead limit+1) and optional safe diagnostics. Each query is bound to a single collection and the current Database/Namespace/Collection handle. No implicit cross-collection joins; app composes reads in one Tx if atomic snapshot needed. Namespace is not RBAC; application authorizes filters/sort fields before exposing query to end users.
+
+### 21.3. Operator contract and priorities
+
+| Category | Operators/candidates | Phase |
+| --- | --- | --- |
+| Equality | Eq, Ne, In, NotIn | P0 scalar |
+| Comparison | Lt, Lte, Gt, Gte, Between (inclusive) | P0 ordered scalar |
+| Logic | And, Or, Not | P0 |
+| Presence | ExistsField, IsMissing, IsNull, IsNotNull | P0 |
+| String | StartsWith, exact equality; Contains/EndsWith if explicit bounded scan | P0 limited |
+| Array | ContainsElement, Any with correlated element filter; bounded json_each equivalent | P0 correctness candidate, no multikey acceleration |
+| Array extended | All/None, length, complex nested array traversals | P1 based on use cases |
+| Text search | FTS5 lexical search | P1 after qualification |
+| Aggregates, regex, fuzzy, geo/IP range operators | Deferred by actual need |
+
+Between inclusive; empty In -> false, empty NotIn -> true for present non-null comparable value; empty And/Or semantics explicit (true/false) with public invalid empty accidental/no-filter protection via explicit All()/List. Null comparisons use presence operators, not Eq(path,nil); incompatible operand types rejected, no implicit string-to-int/bool or int-to-float round trips. Type-specific operator matrix, string/BINARY and explicit collations per descriptor. Prefix/substring literal matching: escape wildcard/escape characters or use equivalent safe implementation, no automatic regex/LIKE user patterns. Validate exact case/collation; no promise prefix acceleration unless measured.
+
+### 21.4. Missing / null / two-valued Boolean semantics
+
+Proposed deterministic document semantics instead of leaking SQL three-valued logic: every public atomic predicate returns true/false. Eq/Ne/ordered comparisons apply only to present non-null compatible scalar values. Not(P) is logical complement on visible documents; Ne is not alias of Not(Eq) for absent/null fields. ExistsField includes explicit null; IsNull matches only explicit JSON null; IsMissing matches absent path (including absent ancestor); IsNotNull means present and non-null. Distinguish field presence from result Exists. Never confuse false, 0, empty string, empty array with null/missing. JSON extraction SQL NULL may be ambiguous; use json_type and guarded predicates as necessary; avoid coalescing types/values in a way that changes key semantics or defeats indexes. A compiler may use index-friendly SQL in positive contexts and explicitly totalize comparisons under NOT; verify equivalence with reference evaluator.
+
+| State of field x | Eq(x,5) | Ne(x,5) | Not(Eq(x,5)) | ExistsField(x) | IsNull(x) | IsMissing(x) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5 | T | F | F | T | F | F |
+| 7 | F | T | T | T | F | F |
+| null | F | F | T | T | T | F |
+| absent | F | F | T | F | F | T |
+
+TTL/visibility is outside user Boolean AST: mandatory visibility AND (user filter), never negate visibility via Not/Or. Read time obtained from agreed clock policy once per operation/read Tx; exact clock rollback/security behavior deferred to TTL contract. Expired records excluded by Get/Find/FindOne/Exists/Count/Iterate and array result joins. Administrative diagnostics are separate, not a bypass in normal Query.
+
+### 21.5. Arrays and nested document queries
+
+Support registered nested scalar paths as P0. For scalar array membership and Any over object array, propose bounded correct evaluation using correlated SQLite json_each/EXISTS; not claiming accelerated array membership before P1 Multikey. Empty/null/missing array -> Any false, validate schema/path before traversal; wrong type is schema violation, not silent coercion. Any predicates evaluate within one element scope. Example:
+```go
+ioedb.Any("addresses", ioedb.And(
+    ioedb.Eq("ip", "192.168.10.1"),
+    ioedb.Eq("prefix", 24),
+))
+```
+Both conditions must match same object. Multiple independent Any calls may match different objects. No implicit array flattening or Cartesian expansion; complex traversals deferred. Return unique documents not duplicated array rows. When P1 projections become available optimizer selection may accelerate same logical predicate, with reference equivalence tests; API semantics unchanged. Array scans explicit/budgeted; no mandatory P1 dependency for scalar P0.
+
+### 21.6. Ordering, keyset pagination and cursor
+
+Default OrderBy Record ID ascending (stable BINARY order); all explicit sort append ID as deterministic tie-breaker unless already present. Sort only declared scalar/meta paths with supported comparison policy; array/object order unsupported P0. Proposed for optional sort fields: explicit Missing/Null bucket after present values by default, distinct ordering within bucket (null before missing), direction applies to present values; alternate policy may be deferred. Keyset support for optional/mixed direction requires correct lexicographic predicates with identical type, presence, collation, sort direction and tie-breaker; qualify plan. If not qualified, reject unsupported sort rather than silently produce invalid cursor. Do not use naive tuple comparison on mixed directions/NULL.
+
+Cursor-based/keyset pagination primary:
+```text
+ORDER BY priority ASC, id ASC
+last key = (100, "rule-002")
+next = priority > 100 OR (priority = 100 AND id > "rule-002")
+```
+Simple homogeneous non-null tuple comparison may be compiled into SQLite row-value comparison, otherwise expanded conditions. Keyset cursor carries format version, Database/Collection identity, schema/index-query contract version, normalized filter/sort fingerprint, typed last sort tuple and ID (plus restore generation if applicable). Validate mismatch, tampering and decoded limits; local opaque cursor is not authorization/security token, base64 alone does not provide integrity or confidentiality. If crossing trust boundary, app signs/encrypts via approved mechanism or uses server-side opaque handle; avoid exposing sensitive sort keys. Default forward-only P0; reverse and bounded OFFSET optional P1. Page size limits configurable; do not confuse LIMIT with scanned rows. Lookahead limit+1, HasMore advisory under concurrent change.
+
+Consistency: each page is a new bounded read snapshot, not repeatable multi-page snapshot. Concurrent inserts/deletes/sort updates and expiry can change membership, cause skips/repeats. Re-evaluate visibility under clock policy at each page. Explicit bounded ReadTx/iterator for snapshot when required; Tx/TTL interactions to be specified in later blocks. Do not keep SQLite read transactions open between web requests, due to WAL/long-lived-reader pressure. Cursor invalidated on relevant incompatible schema/query contract changes; restore semantics to be finalized.
+
+### 21.7. Execution policies and resource budgets
+
+Proposed policy modes: IndexedPreferred (default: validate and accept compatible declared indexed query shapes, allow tightly bounded list by primary key); explicit AllowScan with deadline and bounded admission. Index eligibility is not guarantee engine selects index; even index use may scan many keys. No hard claim about scanned-row counts unless verified instrumentation. LIMIT restricts returned rows, not query work. For large scans, sorting, Count, substring and array traversal require policy, deadlines/context cancellation and configured resource limits. A narrow table or bounded scan can be legitimate; no mandatory force-index hint. Validate predicate depth, total nodes, In list size, array traversal count, fields/sort keys, result row/byte budget, cursor length, connection occupancy; choose defaults after qualification. Statement cancellation/interrupt semantics with pinned modernc must be tested including cleanup and next connection use. No background query that ignores caller cancellation. No automatic retries of semantically ambiguous operation.
+
+Explain(query) returns safe diagnostics: eligible declared indexes, engine plan summary where available, query shape and reason for scan; no raw sensitive arguments, payload, tokens or secrets. SQLite EXPLAIN QUERY PLAN is debugging/qualification, output unstable; do not make parsing free-text plan a correctness/safety dependency. Optional version-pinned instrumentation/normalized plan adapter only after tests. Metrics duration, result count/bytes, timeouts, scan admission, failure class; low-cardinality labels, no raw query values. Prepared statement caching bounded and keyed by schema/shape; measure before adding.
+
+### 21.8. Acceptance / qualification
+
+- Reference evaluator vs compiled SQLite results (types, null/missing, nested paths, boolean truth tables incl NOT/OR, empty In, injection strings, wildcard literal, collation, TTL, invalid paths/operand).
+- Native expression/compound/partial index plan and matched results for real workloads; EQP evidence only pinned versions. Indexed and scan result equivalence; no unbounded scans accidentally permitted.
+- Any correlation, duplicate arrays, empty arrays and TTL; P1 multikey same result contract, independent gate.
+- Pagination on repeated keys/mixed ASC DESC/null buckets, exact stable order with no gaps or duplicate results on immutable dataset; reject invalid/incompatible cursor, document concurrent mutations and TTL behavior.
+- FindOne zero/one/multiple, Count vs actual, result cap failures, ctx deadline/cancel, statement/Rows finalization, read transaction/WAL impact; no leaked connections.
+- Injection adversarial tests including field names/path/predicate/cursor, no interpolation of user values, no secret logs, no query bypass of visibility.
+- Benchmarks 1k/10k/100k documents for indexed filters, combined sort/page, array scans, count and write contention; thresholds defined in EDB-FDN-001; no measured performance asserted.
+
+### 21.9. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-040 | Typed Collection Query Builder + immutable validated AST; no arbitrary SQL/ORM | PROPOSED |
+| ADR-041 | Shared schema/path/type/SQL expression compiler and parameter binding; SQLite planner | PROPOSED |
+| ADR-042 | Explicit operator matrix and two-valued predicate semantics, missing/null distinct | PROPOSED |
+| ADR-043 | Mandatory visibility/TTL outside user AST; one collection scope per query | PROPOSED |
+| ADR-044 | Nested scalar + bounded array membership/correlated Any; Multikey acceleration P1 | PROPOSED |
+| ADR-045 | Deterministic sorting and ID tie-breaker; forward keyset pagination primary | PROPOSED |
+| ADR-046 | Versioned validated cursor; per-page snapshot by default; bounded explicit ReadTx for snapshot | PROPOSED |
+| ADR-047 | Bounded query execution, explicit scan policy, cancellation and safe diagnostics | PROPOSED |
+| ADR-048 | Typed Get/Find/FindFirst/FindOne/Exists/Count and bounded Iterate; no implicit count/bulk mutation | PROPOSED |
+| ADR-049 | Projection/aggregate/advanced search P1 by use case; no cross-DB joins/custom optimizer v0.1 | PROPOSED |
+
+References: [SQLite row values](https://www.sqlite.org/rowvalue.html), [SELECT / ORDER BY](https://www.sqlite.org/lang_select.html), [SQLite JSON functions](https://www.sqlite.org/json1.html), [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html), [expression indexes](https://www.sqlite.org/expridx.html). Behavior verified against pinned modernc in future qualification.
+
+Next: approve Query Engine design, then Transactions / Concurrency / CAS / Batch.
 
 **End of document.**
