@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.2\
+**Версия:** 0.3\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка и гибридная модель; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель и иерархия; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.2 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.3 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -34,7 +34,7 @@ DVUE развивает линейку Go-продуктов: ioKeryx (корп�
 | ADR-010 | Существующие архитектуры ioKeryx, ioSynodos, ioCorax и иных продуктов не пересматриваются автоматически | Ограничение scope            |
 | ADR-011 | Hybrid Document Model: JSON payload, метаданные в SQL-колонках, отдельная физическая таблица на коллекцию, нативные индексы SQLite, транзакции между коллекциями одной базы, без собственного ORM и движка | ACCEPTED (владелец) |
 
-Термин «основной кандидат» не означает подтверждённую production-ready конфигурацию. Версии драйвера, API и бюджеты производительности не утверждены. ADR-005–010 подлежат детализации в Foundation. Решение ADR-011 принято; PoC должен квалифицировать выбранный layout, а единая таблица остаётся сравнительным baseline, не альтернативой по умолчанию. Публикация этого документа разрешена владельцем; реализация, PoC и спринты не запускались. ADR-012–023 ниже — предложения, записанные для дальнейшего согласования.
+Термин «основной кандидат» не означает подтверждённую production-ready конфигурацию. Версии драйвера, API и бюджеты производительности не утверждены. ADR-005–010 подлежат детализации в Foundation. Решение ADR-011 принято; PoC должен квалифицировать выбранный layout, а единая таблица остаётся сравнительным baseline, не альтернативой по умолчанию. Публикация этого документа разрешена владельцем; реализация, PoC и спринты не запускались. ADR-012–023 утверждены владельцем 2026-12-31; детали реализации и API остаются предметом проектирования.
 
 ## 3. Почему SQLite, а не собственный RAM + Disk Engine
 
@@ -357,7 +357,7 @@ Any Store v2 — вне критического пути, отдельный н
 ## 15. Вопросы, которые обсуждаем в новом чате
 
 1. Модель и layout согласованы (ADR-011): гибридные typed documents, отдельная таблица на коллекцию. Квалификация в PoC остаётся обязательной.
-2. Обсуждение Database / Namespace / Collection / Record записано в разделе 18 как ADR-012–023. Далее: Schema & Type System, регистрация схем, nested fields, paging, uniqueness и CAS.
+2. Database / Namespace / Collection / Record согласовано (ADR-012–023, раздел 18). Далее: Schema & Type System, регистрация схем, nested fields, paging, uniqueness и CAS.
 3. Выбрать минимальные публичные контракты Store/Collection/Tx/Query/TTL, не проектируя ORM или общий DB framework.
 4. Определить минимальный набор типов `go-ioresource` для адаптера, schema migrations, event semantics, границы ответственности.
 5. Уточнить семантику RAM-only и необходимость delayed durability. Не добавлять write-behind по умолчанию.
@@ -382,11 +382,11 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать иерархию (раздел 18), обсудить Schema & Type System, подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — обсудить Schema & Type System (раздел 19), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
-Дата: 2026-12-31. Статус: PROPOSED — записано по итогам обсуждения, публикация документа разрешена; окончательное утверждение предложений ADR-012–023 не подменяется фактом коммита. ADR-011 уже ACCEPTED.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-012–023 без исключений. Иллюстративные API, форматы и дополнительные детали, обозначенные как кандидаты, не становятся утверждёнными сигнатурами.
 
 ### 18.1. Иерархия и идентичность
 
@@ -496,28 +496,28 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 
 Связь каталога, DDL, миграции и обеспечивающие целостность ограничения квалифицировать. Пользовательские операции не могут изменять системный каталог напрямую.
 
-### 18.7. ADR register — предложения к согласованию
+### 18.7. ADR register — решения владельца
 
 | ADR | Решение | Статус |
 | --- | --- | --- |
-| ADR-012 | Четыре уровня Database / Namespace / Collection / Record | PROPOSED |
-| ADR-013 | Один persistent Database — один основной SQLite-файл | PROPOSED |
-| ADR-014 | Независимые Database в одном приложении | PROPOSED |
-| ADR-015 | Плоский Namespace с собственным UUID | PROPOSED |
-| ADR-016 | Typed Collection с отдельной таблицей; физический layout уже принят ADR-011 | PROPOSED |
-| ADR-017 | Логические имена отдельно от физических имён | PROPOSED |
-| ADR-018 | Record Envelope, независимый от payload | PROPOSED |
-| ADR-019 | Автоматический либо явный Record ID | PROPOSED |
-| ADR-020 | Обязательный Revision/CAS, защита от ABA | PROPOSED (детализация P0) |
-| ADR-021 | TTL записи плюс default policy коллекции | PROPOSED |
-| ADR-022 | Встроенный System Catalog | PROPOSED |
-| ADR-023 | Явное создание, открытие, schema changes | PROPOSED |
+| ADR-012 | Четыре уровня Database / Namespace / Collection / Record | ACCEPTED |
+| ADR-013 | Один persistent Database — один основной SQLite-файл | ACCEPTED |
+| ADR-014 | Независимые Database в одном приложении | ACCEPTED |
+| ADR-015 | Плоский Namespace с собственным UUID | ACCEPTED |
+| ADR-016 | Typed Collection с отдельной таблицей; физический layout уже принят ADR-011 | ACCEPTED |
+| ADR-017 | Логические имена отдельно от физических имён | ACCEPTED |
+| ADR-018 | Record Envelope, независимый от payload | ACCEPTED |
+| ADR-019 | Автоматический либо явный Record ID | ACCEPTED |
+| ADR-020 | Обязательный Revision/CAS, защита от ABA | ACCEPTED (детализация P0) |
+| ADR-021 | TTL записи плюс default policy коллекции | ACCEPTED |
+| ADR-022 | Встроенный System Catalog | ACCEPTED |
+| ADR-023 | Явное создание, открытие, schema changes | ACCEPTED |
 
 ### 18.8. Очерёдность дальнейшего архитектурного обсуждения
 
 1. Hybrid Document Model — ACCEPTED.
-2. Database / Namespace / Collection / Record — записано, ADR-012–023 на согласовании.
-3. Schema & Type System — следующий блок.
+2. Database / Namespace / Collection / Record — ACCEPTED (ADR-012–023).
+3. Schema & Type System — PROPOSED (раздел 19).
 4. Indexes (unique, composite, nested, multikey).
 5. Query Engine (filters, sorting, cursor pagination).
 6. Transactions / concurrency / CAS / batch.
@@ -532,5 +532,94 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 15. Foundation package EDB-FDN-001 и утверждение roadmap.
 
 Никаких работ по реализации, запуску PoC или спринтов по факту публикации документа.
+
+## 19. Schema & Type System — архитектурное предложение
+
+Статус: PROPOSED, не разрешение на реализацию. Цель: стабильная типизированная документная схема без ORM, SQL-генерации для каждого поля или отдельного языка описания для обычных Go structs.
+
+### 19.1. Schema-first contracts, derived from Go
+
+Рекомендуемый гибрид: Go struct является удобным источником типов и JSON-имён, а явный descriptor задаёт правила required/optional/nullable, ограничения, codec, индексы и версию. Reflection/compile descriptor — при регистрации; затем immutable cached descriptor. Не обещать zero-reflection кодеки до измерений. Сохранять независимый от Go type name стабильный schema descriptor и fingerprint формата, версии и параметров; не включать случайные значения, адреса функций или порядок обхода map. Алгоритм canonicalization/hash — отдельный контракт. Изменение Go package path или Go-поля при неизменном JSON contract не требует миграции. Не хранить Go-имена как единственную идентичность схемы.
+
+Для P0 в обычном режиме: JSON object root, явные стабильные json tags, запрет конфликтующих имён, неизвестных и дублирующихся ключей, silent conversions и неоднозначных embedded fields. Исключить json:"-" из схемы; omitempty управляет сериализацией, не является правилом бизнес-валидации. Не считать, что обычный encoding/json сам обеспечивает strict schema. Пользовательские codecs требуют известного ID/version и объявленного wire contract; неизвестные отклонять. Schema-less режим не является P0.
+
+### 19.2. Типы и правила wire contract
+
+| Логический тип | Представление | Ограничения-кандидаты |
+| --- | --- | --- |
+| String | JSON string | UTF-8, max length, явно определённые comparison/collation |
+| Bool | JSON boolean | Никакого неявного преобразования из 0/1 или строки |
+| Int | JSON number integer | Signed 64-bit диапазон, точность без float64 round-trip; int8/16/32 проверять по диапазону |
+| Uint | JSON number integer | В P0 предел MaxInt64 для нативно индексируемого integer; полный uint64 через отдельный согласованный codec |
+| Float | JSON number | Только конечные значения, не гарантировать decimal precision |
+| Time | Canonical UTC JSON string | Единый формат и точность, индекс по нормализованному значению, контракт времени уточнить |
+| Object | JSON object | Типизированные вложенные structs и зарегистрированные пути |
+| Array | JSON array | Тип элементов, ограничения длины, nil/empty явно различать при необходимости |
+| Map | JSON object | Только string keys и явно типизированные values/область расширений; не обещать произвольные динамические индексы |
+| Bytes | Base64 JSON string | Опциональный явный codec и размер; не хранилище больших файлов |
+| Enum / domain alias | underlying type | Явное множество значений или validator; alias не создаёт неявный wire type |
+| Decimal | explicit codec | Не хранить деньги в float и не обещать числовую сортировку строк |
+| any / interface / arbitrary polymorphism | — | Не по умолчанию в P0; отдельный подтверждённый codec/extension |
+
+Объявить семантику поля отдельно: required (наличие), nullable (разрешён JSON null), optional (допустимо отсутствие), default (явное правило при insert/migration, не случайная подстановка при read). Ноль, false, пустая строка и пустой массив — значения; nil, JSON null и отсутствующее поле не считать одинаковыми. Для обычного *T без дополнительного presence-wrapper missing и null неразличимы при декодировании, поэтому разрешать такую модель только если контракт их не различает или использовать Optional/Nullable presence-aware representation. Проверять ограничения на wire values до потери precision/presence. Индексация и фильтрация должны следовать logical type; SQLite JSON extraction возвращает SQL-типы, а missing и null оба могут представляться SQL NULL, поэтому отдельные операции требуют json_type или эквивалентного строгого механизма.
+
+### 19.3. Validation flow
+
+1. Проверка registration и совместимости persisted descriptor.
+2. Кодирование / разбор документа с лимитами bytes/depth/array length.
+3. Проверка JSON wire формы, имён, null/presence, типа и числового диапазона.
+4. Ограничения полей (min/max, enum, length, pattern при доказанном use case).
+5. Опциональный application-supplied document validator (cross-field invariants).
+6. Внутри транзакции — CAS, uniqueness и другие storage guards. Внешние побочные эффекты в validator запрещены; междокументные инварианты проверяются транзакционно, не произвольным валидатором вне Tx.
+7. Save payload + metadata атомарно, commit acknowledgement по durability policy.
+
+Ошибки: стабильные категории SchemaMismatch, ValidationFailed, UnsupportedType, UnknownField, MissingRequired, Conflict (имена предварительны); field path, safe details, cause, без secret payload. Read/Raw/import обязаны соблюдать свою declared schema/version и не превращать corrupt/unknown data в Go zero values. Tooling — диагностический доступ отдельно.
+
+### 19.4. Schema evolution
+
+- SchemaVersion отдельна от StorageRevision, SystemFormatVersion и application domain version.
+- При Register совпадение версии и fingerprint обязательно. Та же версия с другим fingerprint = SchemaMismatch. Более новая неизвестная версия = отказ от штатной записи; downgrade отдельно.
+- Add optional field, rename, delete, type change, default, tightened constraints: классифицировать для операторов. Даже совместимые изменения не применять молча; явная migration/upgrade. Для P0 предпочтительна управляемая миграция без постоянного смешения схем и lazy rewrite.
+- При миграции проверить preflight, backup, validation всех преобразованных records, invariants/indices и атомарное переключение schema version. Для крупных объёмов протокол и бюджеты отдельно.
+- Переименование Go-поля при прежнем json tag не меняет schema. Переименование JSON-ключа — миграция. Не пропускать неизвестные поля при типизированном read-modify-write, иначе теряются данные. Unknown/mismatched schema не допускает обычной записи.
+- Сохранить Record ID и CreatedAt; правила Revision/UpdatedAt при миграции и restore уточнить отдельно (нельзя допустить stale CAS).
+- Schema Descriptor доступен для diagnostics/CLI и export; библиотека не превращается в ORM и не требует отдельной SQL-схемы для доменного struct.
+
+### 19.5. Пример API (не окончательный)
+
+```go
+type Interface struct {
+    Name    string   `json:"name"`
+    Enabled bool     `json:"enabled"`
+    MTU     int      `json:"mtu"`
+    Tags    []string `json:"tags"`
+}
+
+interfaces, err := ioedb.RegisterCollection[Interface](
+    ctx, network, ioedb.CollectionOptions{
+        Name: "interfaces",
+        SchemaVersion: 1,
+        // Proposed: schema policies keyed by stable JSON field paths.
+    },
+)
+```
+
+Name: required, nonempty string, length limit; Enabled: required bool (false valid); MTU: bounded integer (application supplies bounds); Tags: array of strings, explicit empty/null rules. Не встраивать бизнес-правила конкретного интерфейса в generic ioedb.
+
+### 19.6. Предложенные ADR
+
+| ADR | Решение | Статус |
+| --- | --- | --- |
+| ADR-024 | Hybrid schema definition: Go struct + явные декларативные field policies | PROPOSED |
+| ADR-025 | Immutable persisted descriptor, stable JSON contract + version + fingerprint | PROPOSED |
+| ADR-026 | Строгий ограниченный portable type system и versioned codecs | PROPOSED |
+| ADR-027 | Required, optional, nullable, default — независимые политики | PROPOSED |
+| ADR-028 | Единый validation pipeline для typed/raw/import и transactional guards | PROPOSED |
+| ADR-029 | Explicit schema migration; unknown/drift schema fail closed | PROPOSED |
+| ADR-030 | Schema introspection; никакого ORM, schema-less core или произвольного SQL API v0.1 | PROPOSED |
+
+Открытые вопросы следующего согласования: формат field policies (Go builder vs tags), допустимые map/bytes/custom codecs P0, точность time, presence-wrapper, canonical hashing, ограничения вложенности и семантика миграции. После решения — Indexes.
+
+Справочные источники: [SQLite JSON functions](https://www.sqlite.org/json1.html), [Go encoding/json](https://pkg.go.dev/encoding/json). Production-поведение и поддержка версий проверяются на pinned dependencies в EDB-FDN-001/PoC.
 
 **End of document.**
