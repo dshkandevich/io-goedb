@@ -1,6 +1,6 @@
 # EDB-CORE-002 — Indexes, Query & Transactions (Sprint 01 / step 01.2)
 
-Date: 2026-12-31. Status: **IN PROGRESS — G0–G1 complete; G2–G4 pending**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **IN PROGRESS — G0–G2 complete; G3–G4 pending**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-001 published technical PASS. Extend its same public API, catalog, codec and mutation executor. Implement native typed queries and transactional mutation semantics, not a separate query/storage engine.

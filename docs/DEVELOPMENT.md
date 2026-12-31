@@ -250,3 +250,17 @@ true, Or/In false, empty NotIn true only present non-null. Between inclusive.
 String StartsWith/Contains/EndsWith are literal BINARY operations (no wildcard/regex),
 Any uses same-element correlation, one array traversal only, no multikey acceleration.
 Schema paths validated; values bound, never public SQL. Limits depth12/nodes128/In64.
+
+### Results / cursors (CORE-002 G2)
+
+`Select(filter).Limit(n).OrderBy(Sort{...}).AllowScan().After(cursor)` is immutable.
+Find returns Page with Items/HasMore/NextCursor; no implicit Count. FindOne demands
+exactly one even when caller Limit1; First deterministic. Iterate visits one bounded
+detached page outside admission. Default ID ascending, qualified scalar sort appends
+ID tie-breaker; required non-null paths only, optional sorts rejected. Rows1–1000,
+result bytes1MiB, cursor8192 bytes. Nonqualified filters/sorts require AllowScan;
+LIMIT bounds results, context bounds work. Default primary-key listing is allowed.
+Cursors bind DB/collection/generation/schema/filter/sort and typed last tuple. They
+contain sort values and are neither auth nor confidential: application signs/encrypts
+or keeps server-side handles when crossing trust boundaries. New snapshot/time each
+page; concurrent changes can cause gaps/repeats. No web-request-spanning transaction.

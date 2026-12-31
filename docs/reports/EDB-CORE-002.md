@@ -47,3 +47,21 @@ Independent Go predicates across 5 records / 17 cases cover nullable/missing/zer
 false, Boolean complements, empty lists/And/Or, inclusive bounds, literal wildcard,
 injection values and correlated same-element arrays. Invalid paths/types/null
 operands/nested traversal rejected. C002-AC-08–11 PASS; AC-07 execution guards G2.
+
+## G2 — bounded results / keyset cursor
+
+G1 published/readback `b0ec7fd5f930e550036e4f772e8ce5966b98a8d3`.
+Find page/lookahead, exact FindOne (independent of user Limit), deterministic First,
+ExistsWhere, Count and detached page Iterate; ID default order and tie-breaker.
+Qualified required non-null scalar sorts, lexicographic direction/collation-aware
+cursor; optional/mixed-type sort rejected. Cursor binds format/DB/collection/
+generation/schema/query/filter/sort; bounded base64 JSON carries typed last tuple,
+not authorization/confidentiality. Each page a new snapshot, no Tx held between.
+Explicit AllowScan for nonqualified filter/sort/substring/array work; deadlines
+bound work, limit rows1–1000 and result bytes1MiB; no hard scanned-row claim.
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestQueryPagesAndResults|TestQueryIndependentOracle' -count=1 -timeout 60s`: exit0 PASS (0.010s).
+Static multi-page Go ordering oracle, default ID order, malformed/query-mismatch
+cursor, optional sort/implicit scan rejects, FindOne zero/one/many, Count/Iterate,
+actual cancellation; prior injection/truth-table/array oracle retained.
+C002-AC-07,12–15 supporting PASS. TTL visibility seam remains outside user AST;
+no TTL declarations enabled until004. G3 Tx/CAS/observer next.
