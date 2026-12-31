@@ -2,7 +2,7 @@
 
 Embedded document database for DVUE / IOFabric Go applications.
 
-**Status:** DISCOVERY — architecture design; no implementation or PoC started.
+**Status:** FOUNDATION ARCHITECTURE CONSOLIDATED — ADR-011–139 accepted; EDB-FDN-001 specification ready, execution not started. No implementation or PoC started.
 
 - Library name: `go-ioedb`; repository: `dshkandevich/io-goedb`.
 - SQLite + `modernc.org/sqlite`: approved primary candidate, production qualification pending.
@@ -19,10 +19,14 @@ Embedded document database for DVUE / IOFabric Go applications.
 - Security / Encryption / Secret Integration (ADR-100–109): accepted; Blind Index and Advanced Key Management are two separate P1 stages.
 - Backup / Restore / Logical Export / Recovery (ADR-110–119): accepted.
 - IOFabric Integration (ADR-120–129): accepted.
-- Engine Qualification / PoC Design (ADR-130–139): proposed, not yet approved; PoC not started.
+- Engine Qualification / PoC Design (ADR-130–139): accepted; qualification pending.
 
 ## Architecture
 
-[Foundation Design v0.14 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+- [Foundation Design v1.0 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+- [Consolidated ADR Register — ADR-001–139](docs/architecture/ADR-REGISTER.md)
+- [Foundation Roadmap v1.0](docs/ROADMAP.md)
+- [EDB-FDN-001 — detailed specification / 8 checkpoints, 48 AC](docs/tasks/EDB-FDN-001.md)
+- [Native Backup API / Embedded Backup Policy discussion](docs/architecture/BACKUP-API-DISCUSSION.md) — native backup/restore P0; optional managed backup policy for later discussion.
 
 No Go module, driver version or release has been initialized. Implementation, PoC and sprint execution require separate owner authorization.

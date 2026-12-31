@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.14\
+**Версия:** 1.0\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch, Migrations, Security, Backup / Restore / Logical Export / Recovery и IOFabric Integration; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch, Migrations, Security, Backup / Restore / Logical Export / Recovery и IOFabric Integration и Engine Qualification Design; архитектурный baseline консолидирован, техническая квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.14 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.0 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -266,50 +266,9 @@ Watch — уведомление перечитать актуальное со�
 
 ## 13. Roadmap — от Foundation до v0.1.0
 
-Предлагаемые номера и порядок. Ни одна задача не запущена, оценки трудозатрат не зафиксированы. После согласования Foundation возможна консолидация спринтов. Каждый исполняемый этап впоследствии получает scope, prerequisites, AC, checkpoint, evidence, status PASS/PARTIAL/FAIL/BLOCKED, список изменений и итоговую запись в roadmap. Git-публикация архитектурной документации разрешена; запуск задач требует самостоятельного решения владельца. Не считать будущий план поручением на запуск.
-
-### Phase A — Foundation / engine qualification
-
-| ID             | Задача                                                                                                      | Результат                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| EDB-FDN-001  | Зафиксировать требования, ADR, семантику операций, threat model, тестовые профили, лицензии и pinning       | Утверждённый контракт и пакет ТЗ PoC                 |
-| EDB-POC-001  | SQLite + modernc: минимальный store, durability, index, TTL, backup; повторить ключевые тесты с ncruces     | Выбор драйвера с доказательствами                    |
-| EDB-POC-002  | bbolt и при необходимости BadgerDB как baseline: минимально эквивалентные CRUD/Tx/TTL/index                 | Измерить цену SQLite и альтернатив                   |
-| EDB-POC-003  | При необходимости go-memdb + bbolt / snapshots: минимальный сравнительный RAM benchmark и дисковые гарантии | Проверить, оправдан ли второй RAM-движок             |
-| EDB-POC-004  | Crash/fault, migration/backup, architecture profiles, сравнение реальных workloads, security                | Единый qualification report                          |
-| EDB-GATE-001 | Утвердить engine, driver, версии, конфигурацию, budgets и scope v0.1                                        | ADR с PASS либо явным решением об устранении блокера |
-
-Any Store v2 — вне критического пути, отдельный необязательный research backlog. Не писать production реализации всех альтернатив. Если SQLite проходит функциональные и ресурсные критерии, упрощаем реализацию и не вводим второй движок без подтверждённого выигрыша. Прежние планы EDB-POC, строившиеся вокруг обязательного хранения в RAM, заменяются предложенной последовательностью после её утверждения.
-
-### Phase B — Core (только после согласованного Gate)
-
-| ID             | Задача                                                                              |
-| -------------- | ----------------------------------------------------------------------------------- |
-| EDB-CORE-001 | Store lifecycle, configuration, file ownership, errors, schema registry, typed CRUD |
-| EDB-CORE-002 | Tx, CAS, uniqueness, registered indexes, namespaces, pagination                     |
-| EDB-CORE-003 | Durable commit, SQLite pool, WAL/checkpoint, health/maintenance, error paths        |
-| EDB-CORE-004 | TTL, expiration policy, batching, cancellation / shutdown                           |
-| EDB-CORE-005 | Backup / Restore, logical export/import, migrations and compatibility               |
-| EDB-CORE-006 | Resource Adapter, IOFabric integration, local Watch, metrics and examples           |
-
-### P1 — самостоятельные этапы Security
-
-- **Blind Index** (ADR-106): отдельный opt-in exact-equality index contract, самостоятельная квалификация leakage, normalization, collision, rotation/cutover и транзакционной согласованности. Не включать в P0.
-- **Advanced Key Management** (ADR-104–105): отдельная квалификация KMS/TPM, envelope encryption/KEK-DEK, rewrap и при подтверждённой потребности resumable re-encryption. Не включать в P0 и не связывать запуск с Blind Index; зависимости общего key-policy контракта учитываются при планировании.
-
-Идентификаторы исполняемых P1 задач и порядок будут утверждены в Foundation roadmap; эти пункты не являются командой на запуск.
-
-### Phase C — Qualification / release
-
-| ID            | Задача                                                                                  |
-| ------------- | --------------------------------------------------------------------------------------- |
-| EDB-QA-001  | Conformance, race, fuzz, concurrent access, query correctness                           |
-| EDB-QA-002  | Disk full, fsync/I/O failure, kill/crash, corrupted file, restart, backup and migration |
-| EDB-QA-003  | AMD64/ARM64, CGO-free build, RAM/CPU/IO profiles, ioKeryxOS qualification               |
-| EDB-QA-004  | Security review, compatibility, license/SBOM, documentation and release hardening       |
-| EDB-REL-001 | Release `v0.1.0` with pinned dependencies, checksums, test evidence, known limitations  |
-
-Интеграции отдельных продуктов — самостоятельные проекты/gates после релиза и соглашения владельца. Не переносить решения автоматически. При необходимости начать с минимального прикладного PoC ioKleis, но не использовать рабочий LDAP или продакшен-креденшиалы для тестов.
+Канонический консолидированный план: [ROADMAP.md](../ROADMAP.md). Статус всех исполняемых задач NOT STARTED; EDB-FDN-001 имеет подготовленное ТЗ, а не технический PASS. Публикация архитектуры не является командой на запуск. Сохранены EDB-FDN/POC/GATE/QA/REL IDs. Прежняя предварительная нумерация EDB-CORE-005/006 заменена до старта: EDB-CORE-005 Security, 006 Backup / Restore / Logical Export / Recovery, 007 Migrations, 008 IOFabric Integration. Watch исключён из Core и является отдельным P1. Сохранены остальные Core IDs 001–004. Это плановая перенумерация неисполненных задач, не изменение принятой семантики ADR. Ссылки на старый EDB-CORE-006 в §25/29 обозначали предварительный Integration scope, теперь EDB-CORE-008.
+ 
+P0 critical path: EDB-FDN-001 → EDB-POC-001 → EDB-POC-002 → disposition EDB-POC-003 → EDB-POC-004 → EDB-GATE-001 owner selection → CORE-001..008 → QA-001..004 → REL-001. Mandatory P0 local Backup API inside library, not external service, and verified recovery before destructive migrations. All P1 stages independently authorized after P0 release; no automatic execution. Product integration only by separately approved project. Exact task AC, checkpoint and evidence packages for later implementation are prepared separately, after each relevant gate. Design contract and benchmark candidate thresholds are not evidence of runtime PASS.
 
 ## 14. Общий тестовый контракт PoC
 
@@ -361,17 +320,11 @@ Any Store v2 — вне критического пути, отдельный н
 
 Проверка I/O failures должна различать искусственное возвращение ошибки и реальный аварийный сценарий накопителя. Если конкретная машина не позволяет корректный power-loss тест, AC-10 остаётся PARTIAL/BLOCKED, не превращаем его в PASS по результатам kill. Нельзя объявить Foundation Gate закрытым, если критичные AC не выполнены. Режим `synchronous=FULL` не защищает от ненадёжного hardware, который ложно подтверждает flush; проверять целевое окружение и явно описать пределы гарантии.
 
-## 15. Вопросы, которые обсуждаем в новом чате
+## 15. Текущий статус и следующие решения
 
-1. Модель и layout согласованы (ADR-011): гибридные typed documents, отдельная таблица на коллекцию. Квалификация в PoC остаётся обязательной.
-2. Database / Namespace / Collection / Record согласовано (ADR-012–023, раздел 18). Далее: Schema & Type System, регистрация схем, nested fields, paging, uniqueness и CAS.
-3. Выбрать минимальные публичные контракты Store/Collection/Tx/Query/TTL, не проектируя ORM или общий DB framework.
-4. Определить минимальный набор типов `go-ioresource` для адаптера, schema migrations, event semantics, границы ответственности.
-5. Уточнить семантику RAM-only и необходимость delayed durability. Не добавлять write-behind по умолчанию.
-6. Определить формат логического экспорта, секретов, ключевой lifecycle и backup/restore. Для ioKleis отдельно сценарии revocation после restore.
-7. Определить конфигурацию SQLite на Edge и сервере, target budgets, профили benchmark и критерии выбора modernc/ncruces.
-8. Проверить реальные репозитории и версии IOFabric libraries. Решить module path, generation of docs, licensing, Git workflow и структуру тестов.
-9. Подготовить EDB-FDN-001 с детальными AC/checkpoints. Только после утверждения запускать первый PoC.
+Основная архитектура консолидирована в [ADR-REGISTER.md](ADR-REGISTER.md). 129 детальных ADR (011–139) приняты; начальные ADR-001–010 сохранены с исходным статусом и последующими разрешениями. Не принимать архитектурный ACCEPTED за engine qualification или release readiness.
+
+Следующий исполняемый этап — [EDB-FDN-001](../tasks/EDB-FDN-001.md), но только по отдельной команде владельца. Он фиксирует exact pins, критерии, бюджеты и план экспериментального стенда, без PoC. Далее отдельное Owner Acceptance и разрешение EDB-POC-001. [Roadmap](../ROADMAP.md) — канонический порядок. [Дискуссия о встроенном Backup Manager](BACKUP-API-DISCUSSION.md) — будущий блок, не изменение принятого ADR-110–119 и не блокер обязательного native Backup API P0.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -389,7 +342,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Security / Encryption / Secret Integration (раздел 27), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.0: ADR-011–139 ACCEPTED, SQLite + modernc основной кандидат, ncruces полный challenger, bbolt control; окончательный production driver после EDB-GATE-001. Читай текущий документ, [ADR-REGISTER.md](ADR-REGISTER.md), [ROADMAP.md](../ROADMAP.md) и [EDB-FDN-001.md](../tasks/EDB-FDN-001.md). Не запускать FDN, PoC, реализацию, тестовые стенды, тесты или релизы без отдельной команды. Core Native Backup / Restore / Export / Recovery — P0; отдельный будущий разговор о Backup Manager/автоматизации в [BACKUP-API-DISCUSSION.md](BACKUP-API-DISCUSSION.md). Не пересматривать существующие продукты автоматически.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -535,8 +488,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 11. Security / Encryption / Secret Integration — ACCEPTED (ADR-100–109); Blind Index и Advanced Key Management — два отдельных P1-этапа.
 12. Backup / Restore / logical export / recovery — ACCEPTED (ADR-110–119).
 13. IOFabric integration (go-ioresource и другие библиотеки) — ACCEPTED (ADR-120–129).
-14. Engine qualification / PoC scope / benchmarks / fault scenarios — PROPOSED (раздел 30).
-15. Foundation package EDB-FDN-001 и утверждение roadmap.
+14. Engine qualification / PoC scope / benchmarks / fault scenarios — ACCEPTED (ADR-130–139).
+15. Foundation package EDB-FDN-001 и консолидированный roadmap — подготовлены; выполнение требует отдельного разрешения.
 
 Никаких работ по реализации, запуску PoC или спринтов по факту публикации документа.
 
@@ -1261,7 +1214,7 @@ Next: Watch / ChangeSet / Notifications (раздел 25).
 
 ## 25. Watch / ChangeSet / Notifications — согласованная архитектура
 
-Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-080–089; Watch закреплён как отдельный P1-этап. Детали API и лимиты подлежат квалификации. Не разрешение на реализацию, PoC или спринты. Основа: §4 P1, §9, ADR-013–014/018/020–021, ADR-050–059, ADR-060–069, ADR-070–079. Watch сохраняется как P1 после базовой квалификации: P0 только фиксирует внутреннюю границу confirmed commit, rollback/unknown outcome и возможность дальнейшего подключения notifications без изменения CRUD/Tx semantics. До включения P1 не собирать журналы изменений и не создавать очереди/воркеры ради будущих подписок. Не менять scope EDB-CORE-006 без отдельного планирования.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-080–089; Watch закреплён как отдельный P1-этап. Детали API и лимиты подлежат квалификации. Не разрешение на реализацию, PoC или спринты. Основа: §4 P1, §9, ADR-013–014/018/020–021, ADR-050–059, ADR-060–069, ADR-070–079. Watch сохраняется как P1 после базовой квалификации: P0 только фиксирует внутреннюю границу confirmed commit, rollback/unknown outcome и возможность дальнейшего подключения notifications без изменения CRUD/Tx semantics. До включения P1 не собирать журналы изменений и не создавать очереди/воркеры ради будущих подписок. EDB-CORE-008 (прежний предварительный EDB-CORE-006) excludes Watch implementation; see consolidated ROADMAP.
 
 ### 25.1. Purpose, boundaries and delivery semantics
 
@@ -1671,7 +1624,7 @@ go-ioiam owns identity, scope/authorization, audit/outbox and its persistence co
 
 ### 29.9. Integration qualification and deliverables
 
-Define explicit P0 adapter API requirements, independent release/version/dependency matrix and owner responsibilities in EDB-FDN-001; refine EDB-CORE-006 scope only in later approved roadmap. Source qualification includes exact released commits/tags, go.mod/Go toolchain requirements, dependency licenses/checksums, independent consumer with GOWORK=off no replace, module graph checks/go list -deps (root has only approved IOFabric dependency, no optional SDK/HTTP server or exporter unexpectedly brought by selected graph), CGO_ENABLED=0 Linux amd64/arm64 builds, measured binary size/RSS startup/read/write/maintenance with root and each adapter and combined service profile. Existing runtime may transitively select different iosignal versions: test MVS graph combinations no upgrade-by-surprise, do not modify released upstream libs silently. Adapter tests: health purity/timeout/required vs optional; runtime ownership/drain/cancel/reload and rollback readiness; telemetry nil/disabled/panic/full/slow hooks, no secrets and unknown outcomes distinct; config valid/invalid/reload/restart classification; secrets provider unavailable/wrong version/reload stale/revoked and nonce policy bounds; resource guards, ID/schema codec roundtrip, independent status/definition conflicts, lifecycle/deletion, no-op, revision history, restore-generation stale candidate, known/unknown outcomes and same-DB atomic outbox; one app passing app-owned auth/orchestration and another standalone utility with zero optional modules. No production service access, local/test fixtures only. Roadmap, adapter release ordering, exact signatures/budgets subject to owner approval and measured qualification. No implementation authorized.
+Define explicit P0 adapter API requirements, independent release/version/dependency matrix and owner responsibilities in EDB-FDN-001; refine EDB-CORE-008 scope (formerly draft EDB-CORE-006) via consolidated roadmap and task specification. Source qualification includes exact released commits/tags, go.mod/Go toolchain requirements, dependency licenses/checksums, independent consumer with GOWORK=off no replace, module graph checks/go list -deps (root has only approved IOFabric dependency, no optional SDK/HTTP server or exporter unexpectedly brought by selected graph), CGO_ENABLED=0 Linux amd64/arm64 builds, measured binary size/RSS startup/read/write/maintenance with root and each adapter and combined service profile. Existing runtime may transitively select different iosignal versions: test MVS graph combinations no upgrade-by-surprise, do not modify released upstream libs silently. Adapter tests: health purity/timeout/required vs optional; runtime ownership/drain/cancel/reload and rollback readiness; telemetry nil/disabled/panic/full/slow hooks, no secrets and unknown outcomes distinct; config valid/invalid/reload/restart classification; secrets provider unavailable/wrong version/reload stale/revoked and nonce policy bounds; resource guards, ID/schema codec roundtrip, independent status/definition conflicts, lifecycle/deletion, no-op, revision history, restore-generation stale candidate, known/unknown outcomes and same-DB atomic outbox; one app passing app-owned auth/orchestration and another standalone utility with zero optional modules. No production service access, local/test fixtures only. Roadmap, adapter release ordering, exact signatures/budgets subject to owner approval and measured qualification. No implementation authorized.
 
 ### 29.10. Accepted ADRs
 
@@ -1692,9 +1645,9 @@ Next: Engine Qualification / PoC Design (раздел 30).
 
 
 
-## 30. Engine Qualification / PoC Design — архитектурное предложение
+## 30. Engine Qualification / PoC Design — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED. Только проект методики и критериев; не разрешение на выполнение EDB-FDN-001, PoC, реализацию, развёртывание VM, download/build/test/benchmark, теги либо спринты. Никаких новых measurements; profiles, durations, rates and thresholds below are discussion candidates. Approved architecture ADR-011–129 is the oracle contract, not evidence of passing implementation. §13–14 remain existing roadmap and AC register; this section refines qualification before their final consolidation. Final engine/driver/versions/profile/scope requires EDB-GATE-001 owner approval after reproducible evidence.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-130–139. Методика согласована; конкретные pins, стенды и численные пределы подлежат фиксации в EDB-FDN-001. Только архитектурная методика; не разрешение на выполнение EDB-FDN-001, PoC, реализацию, развёртывание VM, download/build/test/benchmark, теги либо спринты. Никаких новых measurements; profiles, durations, rates and thresholds below are discussion candidates. Approved architecture ADR-011–129 is the oracle contract, not evidence of passing implementation. §13–14 remain existing roadmap and AC register; this section refines qualification before their final consolidation. Final engine/driver/versions/profile/scope requires EDB-GATE-001 owner approval after reproducible evidence.
 
 ### 30.1. Objective, candidates and qualification levels
 
@@ -1766,23 +1719,30 @@ Retain previous phase IDs, refine within them (no new execution command):
 
 Checkpoint artifacts in Git under candidate docs/qualification (exact path final FDN): test contract/version/pin checksums; environment and fixture manifest; AC matrix with required/conditional, reference to harness commit/build ID and tool output; raw sanitized metrics/histograms/trace summaries, fault log and acknowledgement/oracle summary; comparison charts/table, blockers, limitations and reproducible commands. Large raw DB dumps, cores, credentials, secret fixture material, VM images, caches not Git; reference external evidence with checksum and retention if necessary. Commits checkpoints atomic, pre-sync/readback, no amend of reviewed immutable evidence or overwriting prior failures; technical status per candidate AC PASS/FAIL/PARTIAL/BLOCKED/NOT_APPLICABLE (conditional approved only); distinguish not-run from unsupported or failed. Hard gate FAIL/BLOCKED stops dependent destructive/performance stages for that candidate and reports minimal repro, permitted alternative candidate tests only within approved scope. No correction/review loops automatically. Separate actual build/release tags later; no driver installation, test VM or execution now.
 
-### 30.9. Decision rules and candidate ADRs
+### 30.9. Decision rules and accepted ADRs
 
 Both drivers get identical shared hard-gate scope at entry. Must pass all mandatory applicable correctness/durable/security feasibility, target architecture/build/runtime, cancellation/backup/permission/disk/fault and resource gates for claim. No compensating hard FAIL with benchmarks; unresolved fix lineage, unsupported API, unverified required ARM/power/IO scenario => gate BLOCKED/PARTIAL, no production recommendation yet. If modernc passes and is within fixed resource/latency/throughput thresholds, prefer it absent a proven material benefit or operational risk that favors ncruces; proposed materiality candidate >=20% improvement in declared relevant p95/p99 latency, RSS or CPU/IO, reproducible across repeated selected representative workloads, no material regression in other mandatory budgets and no additional significant operational risk, not mandatory arbitrary speedup. If modernc fails mandatory and ncruces passes, recommend ncruces with evidence; if neither passes stop, targeted remediation or explicit redesign, don't default to bbolt based on KV numbers. If both pass and materially trade off, compare documented risks (VFS, lock/interrupt, engine/driver maintenance, version graph, upstream patch latency, deployment footprint) and present to owner; no mechanical selection. One production driver chosen, PoC test shims not general public pluggable provider. Record exact version/compile/source IDs, resolved Go graph, supported hardware/FS/durability profile, limitations, update/regression policy. Full final P0 API, P1 stages and adapters qualify in Core/QA own gates before release. No PoC or Core execution implied by approval of method.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-130 | Qualification tiers, one production engine, modernc primary/ncruces full challenger, bbolt control; conditional other research not critical path | PROPOSED |
-| ADR-131 | Exact pinning and runtime SQLite source/compile/fix provenance, actual dependency graph/security/license and required amd64/arm64 capabilities | PROPOSED |
-| ADR-132 | Isolated deterministic minimal test harness, shared independent oracle, raw-vs-semantic fairness and controlled physical layout comparison | PROPOSED |
-| ADR-133 | WAL/FULL durable baseline and verified per-connection settings; local qualified target storage, controlled one-factor sensitivity | PROPOSED |
-| ADR-134 | Edge/Balanced/Server resource envelopes and proposed benchmark targets agreed before run; no production guarantees from VM profile | PROPOSED |
-| ADR-135 | Versioned fixture/workload matrix incl. real product-like synthetic workloads, bounded query/TTL/CAS/maintenance cases and risk combinations | PROPOSED |
-| ADR-136 | Repeatable fixed-rate and saturation methodology, tail/queue/errors, cold/warm, actual process/OS/IO accounting with raw evidence | PROPOSED |
-| ADR-137 | Independent acknowledgement/history oracle; deterministic fault injection, process/VM/storage-power evidence distinct; fail closed | PROPOSED |
-| ADR-138 | Existing EDB-FDN/POC/GATE stages refined with explicit checkpoints, evidence and required/conditional AC statuses, no auto execution | PROPOSED |
-| ADR-139 | Non-compensating correctness/resource gates and reproducible materiality decision, owner-selected single driver, Core/QA remain separate | PROPOSED |
+| ADR-130 | Qualification tiers, one production engine, modernc primary/ncruces full challenger, bbolt control; conditional other research not critical path | ACCEPTED |
+| ADR-131 | Exact pinning and runtime SQLite source/compile/fix provenance, actual dependency graph/security/license and required amd64/arm64 capabilities | ACCEPTED |
+| ADR-132 | Isolated deterministic minimal test harness, shared independent oracle, raw-vs-semantic fairness and controlled physical layout comparison | ACCEPTED |
+| ADR-133 | WAL/FULL durable baseline and verified per-connection settings; local qualified target storage, controlled one-factor sensitivity | ACCEPTED |
+| ADR-134 | Edge/Balanced/Server resource envelopes and proposed benchmark targets agreed before run; no production guarantees from VM profile | ACCEPTED |
+| ADR-135 | Versioned fixture/workload matrix incl. real product-like synthetic workloads, bounded query/TTL/CAS/maintenance cases and risk combinations | ACCEPTED |
+| ADR-136 | Repeatable fixed-rate and saturation methodology, tail/queue/errors, cold/warm, actual process/OS/IO accounting with raw evidence | ACCEPTED |
+| ADR-137 | Independent acknowledgement/history oracle; deterministic fault injection, process/VM/storage-power evidence distinct; fail closed | ACCEPTED |
+| ADR-138 | Existing EDB-FDN/POC/GATE stages refined with explicit checkpoints, evidence and required/conditional AC statuses, no auto execution | ACCEPTED |
+| ADR-139 | Non-compensating correctness/resource gates and reproducible materiality decision, owner-selected single driver, Core/QA remain separate | ACCEPTED |
 
-Next: discussion and approval of ADR-130–139; then Foundation package EDB-FDN-001 and final roadmap/checkpoints. PoC is NOT STARTED; no implementation, build, benchmark or VM launch authorized.
+Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авторизуемый design/preflight task; [ROADMAP](../ROADMAP.md) and [ADR register](ADR-REGISTER.md) published. PoC is NOT STARTED; no implementation, build, benchmark or VM launch authorized.
+
+## 31. Consolidated baseline, roadmap and next Backup API discussion
+
+- [ADR Register](ADR-REGISTER.md) is the consolidated index of ADR-001–139; detailed normative context remains in this document. Early ADR-005–008 were proposals and resolved in substance by ADR-130–139, not retroactively declared individually accepted; initial candidate decisions do not select a production driver.
+- [Roadmap](../ROADMAP.md) v1.0 is the single planning baseline, with explicit dependencies, closure gates, P0 and separate P1 tracks. Task execution requires separate owner instruction.
+- [EDB-FDN-001](../tasks/EDB-FDN-001.md) is an execution-ready design/preflight task specification, not executed. No module initialization/code/PoC/stress/fault/VM work.
+- [Backup API follow-up](BACKUP-API-DISCUSSION.md) preserves approved ADR-110–119: native physical Backup/Verify/Restore and logical Export/Import/recovery within root go-ioedb are mandatory P0. Further built-in local scheduling/retention/policy convenience is a discussion candidate only; it would need an explicit follow-up ADR clarifying ADR-110/129 and ownership. No new required dependency or automatic deletion/restore, no schedule enabled by default and no remote backup server in core. P0 backup API design must preserve explicit operation identity, durable artifact verification, generation fences, cancellation, lifecycle/maintenance admission and testability; application can call it directly or schedule it externally.
 
 **End of document.**
