@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.11\
+**Версия:** 0.12\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch и Migrations; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch, Migrations и Security; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.11 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.12 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -245,7 +245,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 11. Безопасность, резервные копии и переносимость
 
-- SQLite стандартной сборки не обеспечивает шифрование всего файла. Для ioKleis обязательное шифрование MFA seeds, private signing keys и иных секретов до передачи в DB; AEAD через проверенный контракт go-iosecrets, версия ключа и уникальные nonce, associated data привязать к идентификатору/типу секретного поля. Не индексировать plaintext секреты и не дублировать их в незашифрованные колонки.
+- SQLite стандартной сборки не обеспечивает шифрование всего файла. Для ioKleis обязательное шифрование MFA seeds, private signing keys и иных секретов до передачи в DB; AEAD через собственный узкий криптографический контракт на стандартной криптографии Go и внедряемый KeyProvider (опциональный адаптер go-iosecrets как resolver, см. ADR-103–104), версия ключа и уникальные nonce, associated data привязать к идентификатору/типу секретного поля. Не индексировать plaintext секреты и не дублировать их в незашифрованные колонки.
 - Access/refresh token storage — предпочтительно hashes/digests, где подходит; одноразовое потребление и ротация транзакционные. Политику сессий, replay и revocation определяет ioKleis. Возврат старых credential/sessions из backup не должен автоматически активировать их.
 - Права файлов/каталогов, WAL/SHM/temp/backup; защита ключей отдельно; не обещать физическое стирание старых данных с SSD/WAL. Логи и диагностика не выводят secret payload.
 - Online Backup API или другой документированный согласованный механизм SQLite; не копировать один активный `.db` без WAL. Проверенные backup-файлы, generation, timestamp, checksum, schema version и manifest; проверка целостности и тестовое восстановление. Restore в новый временный путь, проверка, затем контролируемая замена при остановленном владельце и отсутствии старых handle. Никакого blind fallback.
@@ -291,6 +291,13 @@ Any Store v2 — вне критического пути, отдельный н
 | EDB-CORE-004 | TTL, expiration policy, batching, cancellation / shutdown                           |
 | EDB-CORE-005 | Backup / Restore, logical export/import, migrations and compatibility               |
 | EDB-CORE-006 | Resource Adapter, IOFabric integration, local Watch, metrics and examples           |
+
+### P1 — самостоятельные этапы Security
+
+- **Blind Index** (ADR-106): отдельный opt-in exact-equality index contract, самостоятельная квалификация leakage, normalization, collision, rotation/cutover и транзакционной согласованности. Не включать в P0.
+- **Advanced Key Management** (ADR-104–105): отдельная квалификация KMS/TPM, envelope encryption/KEK-DEK, rewrap и при подтверждённой потребности resumable re-encryption. Не включать в P0 и не связывать запуск с Blind Index; зависимости общего key-policy контракта учитываются при планировании.
+
+Идентификаторы исполняемых P1 задач и порядок будут утверждены в Foundation roadmap; эти пункты не являются командой на запуск.
 
 ### Phase C — Qualification / release
 
@@ -525,8 +532,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 8. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — ACCEPTED (ADR-070–079); RAM-only — отдельный P1.
 9. Watch / ChangeSet / Notifications — ACCEPTED (ADR-080–089); Watch — отдельный P1.
 10. Migrations / Versioning — ACCEPTED (ADR-090–099); Resumable Migration — отдельный P1.
-11. Security / Encryption / Secret Integration — PROPOSED (раздел 27).
-12. Backup / Restore / logical export / recovery.
+11. Security / Encryption / Secret Integration — ACCEPTED (ADR-100–109); Blind Index и Advanced Key Management — два отдельных P1-этапа.
+12. Backup / Restore / logical export / recovery — PROPOSED (раздел 28).
 13. IOFabric integration (go-ioresource и другие библиотеки).
 14. Engine qualification / PoC scope / benchmarks / fault scenarios.
 15. Foundation package EDB-FDN-001 и утверждение roadmap.
@@ -1439,9 +1446,9 @@ When one atomic step cannot fit WAL/time/disk budget, candidate offline shadow g
 Next: Security / Encryption / Secret Integration (раздел 27).
 
 
-## 27. Security / Encryption / Secret Integration — архитектурное предложение
+## 27. Security / Encryption / Secret Integration — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: §4, §10–11, ADR-011–030, ADR-031–049, ADR-050–069, ADR-070–079, ADR-080–089, ADR-090–099. Цель: predictable embedded security baseline on pure Go SQLite + modernc candidate for Edge/server, no custom cryptographic primitives, no embedded Vault, IAM or SQL server. P0: file/path hardening, strict schema/query API, protected field codec and external key-provider contract, fail-closed behavior, explicit bounded key rotation/re-encryption, privacy-safe diagnostics/export boundary. P1: optional blind indexes, advanced provider/envelope integrations and resumable re-encryption if justified; full-file encryption is separate research/qualification, not assumed or release dependency. Threat model and product-specific requirements determine policy; do not promise blanket encryption.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-100–109; Blind Index и Advanced Key Management закреплены как два отдельных P1-этапа, не блокирующих P0. Численные параметры и конкретные API остаются кандидатами до квалификации. Не разрешение на реализацию, PoC или спринты. Основа: §4, §10–11, ADR-011–030, ADR-031–049, ADR-050–069, ADR-070–079, ADR-080–089, ADR-090–099. Цель: predictable embedded security baseline on pure Go SQLite + modernc candidate for Edge/server, no custom cryptographic primitives, no embedded Vault, IAM or SQL server. P0: file/path hardening, strict schema/query API, protected field codec and external key-provider contract, fail-closed behavior, explicit bounded key rotation/re-encryption, privacy-safe diagnostics/export boundary. P1: optional blind indexes, advanced provider/envelope integrations and resumable re-encryption if justified; full-file encryption is separate research/qualification, not assumed or release dependency. Threat model and product-specific requirements determine policy; do not promise blanket encryption.
 
 ### 27.1. Threat model, storage and responsibility boundaries
 
@@ -1512,21 +1519,89 @@ Redaction by construction: safe structured error taxonomy (KeyUnavailable, KeyPo
 - Resource benchmarks crypto encode/decode, plaintext/ciphertext overhead, CPU/RAM, batch/rotation WAL/IO and key snapshot startup vs standard profile; acceptance and numeric thresholds EDB-FDN-001/PoC. P1 blind index leakage and equality/normalization/collisions/rotation/cutover and provider/envelope/resumable tiers separately qualified. No production key policy, actual provider implementation, encrypted backend or PoC approved here.
 - References: [Go crypto/cipher](https://pkg.go.dev/crypto/cipher), [OWASP Cryptographic Storage](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html), [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [SQLite SEE](https://www.sqlite.org/com/see.html), [SQLite temporary files](https://www.sqlite.org/tempfiles.html). Official documentation informs candidate design; pinned modernc/Go behavior, host permissions and actual go-iosecrets contracts require verification before implementation.
 
-### 27.10. Proposed ADRs
+### 27.10. Accepted ADRs
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-100 | Explicit threat model and layered security; application auth/RBAC, independent trust domains; full-file encryption separate research/OS deployment, no false guarantee | PROPOSED |
-| ADR-101 | Secure filesystem ownership/path/sidecar/temp/backup baseline, typed SQL/AST validation, restricted driver features and bounded inputs | PROPOSED |
-| ADR-102 | P0 schema-declared protected fields with explicit reveal/redaction/SecretRef semantics; no implicit plaintext fallback or public secret exposure | PROPOSED |
-| ADR-103 | Versioned standard AEAD codec (AES-256-GCM candidate), canonical stable-context AAD, nonce and global key-use policy, atomic integration | PROPOSED |
-| ADR-104 | Injected key provider, separated keys/Database domains and optional go-iosecrets resolver adapter; no raw key persisted or unbounded remote calls under writer | PROPOSED |
-| ADR-105 | Explicit active/historical key lifecycle and bounded P0 re-encryption, fail closed on key/crypto errors; P1 advanced KMS/envelope/resumable rotation | PROPOSED |
-| ADR-106 | No ordinary indexes/filters/sort on protected fields; optional equality-only Blind Index separate P1 with leakage and rotation qualification | PROPOSED |
-| ADR-107 | Reversible secrets vs external references vs password/token verifiers; auth and revocation business policies app-owned, no built-in Vault/IAM | PROPOSED |
-| ADR-108 | Confidential backup/export/recovery boundaries, privacy-preserving Watch/errors/metrics, no secure erase or Go memory zeroization guarantee | PROPOSED |
-| ADR-109 | Security qualification across file/driver/crypto/rotation/CAS/TTL/restore and performance; fail-closed readiness and documented limitations | PROPOSED |
+| ADR-100 | Explicit threat model and layered security; application auth/RBAC, independent trust domains; full-file encryption separate research/OS deployment, no false guarantee | ACCEPTED |
+| ADR-101 | Secure filesystem ownership/path/sidecar/temp/backup baseline, typed SQL/AST validation, restricted driver features and bounded inputs | ACCEPTED |
+| ADR-102 | P0 schema-declared protected fields with explicit reveal/redaction/SecretRef semantics; no implicit plaintext fallback or public secret exposure | ACCEPTED |
+| ADR-103 | Versioned standard AEAD codec (AES-256-GCM candidate), canonical stable-context AAD, nonce and global key-use policy, atomic integration | ACCEPTED |
+| ADR-104 | Injected key provider, separated keys/Database domains and optional go-iosecrets resolver adapter; no raw key persisted or unbounded remote calls under writer | ACCEPTED |
+| ADR-105 | Explicit active/historical key lifecycle and bounded P0 re-encryption, fail closed on key/crypto errors; P1 advanced KMS/envelope/resumable rotation | ACCEPTED |
+| ADR-106 | No ordinary indexes/filters/sort on protected fields; optional equality-only Blind Index separate P1 with leakage and rotation qualification | ACCEPTED |
+| ADR-107 | Reversible secrets vs external references vs password/token verifiers; auth and revocation business policies app-owned, no built-in Vault/IAM | ACCEPTED |
+| ADR-108 | Confidential backup/export/recovery boundaries, privacy-preserving Watch/errors/metrics, no secure erase or Go memory zeroization guarantee | ACCEPTED |
+| ADR-109 | Security qualification across file/driver/crypto/rotation/CAS/TTL/restore and performance; fail-closed readiness and documented limitations | ACCEPTED |
 
-Next: approve Security / Encryption / Secret Integration, then Backup / Restore / Logical Export / Recovery.
+Next: Backup / Restore / Logical Export / Recovery (раздел 28).
+
+
+## 28. Backup / Restore / Logical Export / Recovery — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED, не принято владельцем. P0 scope proposed; concrete APIs, formats, limits and pinned driver behavior require qualification. No implementation/PoC/sprint authorization. Builds on ADR-013–014, ADR-020, ADR-050–079, ADR-080–109, especially restore-generation, absolute TTL, fail-closed opening, key policy and migration recovery artifact.
+
+### 28.1. Four different operations and responsibility boundary
+
+- Physical Backup: complete, consistent, restorable snapshot of one persistent Database (system catalog, namespace/collection/record data including retained expired rows, SQL indexes, migrations, ciphertext, metadata). No independent namespace/collection physical backup and no cross-Database atomic snapshot guarantee.
+- Physical Restore: recover an explicitly chosen verified snapshot into an isolated destination, or explicitly authorized replacement of a stopped Database, not automatic rollback/fallback.
+- Logical Export/Import: versioned engine-independent canonical document stream, schema/catalog/index descriptors and identity metadata; import reconstructs physical layout and indexes using approved schema and codecs. Portable redacted export is not a full restore artifact; ciphertext-preserving recovery export distinct and scope/omissions explicit.
+- Recovery: normal SQLite crash/WAL recovery first; corruption, missing key, incompatible format, insufficient disk and unknown commit outcomes are separate cases. No automatic repair/salvage/reset. Library supplies local operations and evidence, not scheduler, cloud storage, replication, retention service or distributed backup system. Applications/orchestrators own schedule, off-host storage, retention, access/audit, tested RPO/RTO and cross-service coordination.
+
+### 28.2. Consistent physical backup
+
+SQLite Online Backup API primary candidate through pinned modernc integration, bounded page steps, distinct bounded source/destination connections, explicit context/deadline/retries/progress, proper finish and destination close. SQLite can restart copy on concurrent source updates, so avoid promising a snapshot at invocation timestamp or bounded completion under sustained write load. Successful artifact is one consistent committed database image; manifest source metadata must be read from final isolated snapshot, record start/end window and capture method; exact point requires proven read snapshot or quiesced source. Never copy a live main file alone, delete sidecars, or implement own incremental WAL replay. A bounded quiesced backup mode uses common maintenance gate, drains competing operations and captures exact source state (mandatory for migration), no normal admission during it; online mode allows ordinary CRUD with explicit resource/latency policy, serializes conflicting heavy maintenance (migration/restore/re-encryption), cancellation and busy/locked bounded. Abort rather than stall indefinitely or weaken durability. Qualify page-size, WAL, source/destination fsync behavior, no dependence on missing sidecars, close and reopening standalone artifact. VACUUM INTO is alternative research, not P0 dependency. Multiple databases are separately captured unless the application establishes a coordinated quiesce/checkpoint boundary.
+
+### 28.3. Artifact and publication
+
+Candidate local immutable bundle directory per BackupID: manifest.json, data.sqlite (or separately qualified protected container), optional safe verification receipt. Manifest version, BackupID, artifact kind and completeness, source DatabaseID, storage incarnation/generation, source format/schema/catalog/index/codec fingerprints read from snapshot, required key references/versions (never raw keys), method, start/end UTC and consistency scope, engine/library build/version, payload sizes and SHA-256, confidentiality policy, status/verification evidence. No plaintext secret metadata; sensitive IDs access-restricted. Hash detects accidental damage but not hostile replacement; trusted expected digest/authenticated manifest or independently qualified authenticated wrapping and trusted source needed for untrusted transport. Do not promise tamper protection using self-contained SHA alone. No automatic plaintext backup of classified ordinary fields if policy requires encryption; require caller-provided secure staging/transport or qualified external wrapper, fail closed. No archive traversal or arbitrary names; restrict paths/permissions/symlinks/hardlinks, size limits and decompression bounds.
+
+Write only to private staging on target filesystem; verify close/checksum/standalone open, fsync required files/directories, publish by qualified atomic no-replace rename of complete bundle and fsync parent. No mutable latest file, no overwrite by default. Failure/cancellation leaves no verified published backup; ambiguous publication after rename/fsync failure is reconciled by BackupID, not blindly retried or deleted. Partial staging never listed as complete; controlled cleanup only owned artifacts. No claim cross-filesystem rename atomic. Local creation P0; transport/storage via caller and existing integrations after qualification, reverify after transfer.
+
+### 28.4. Verification
+
+Separate states for captured, verified, restore-tested, failed and publication-unknown (exact type names candidates). Verify expected artifact trust policy, byte size and hash, bounded read-only/isolated open, SQLite integrity_check and foreign_key_check (where applicable), catalog/format/schema/index fingerprints, strict row/codec/identity/TTL/uniqueness invariants, protected envelope and authorized historical key availability/authentication (including retained expired ciphertext when relevant). A structural-only check with unavailable keys is explicitly not full verified/ready. Migration/replacement gate requires full verification and isolated restore rehearsal matching approved policy and exact snapshot; periodic operational drills recommended. Report stage-specific errors/redacted counts without arbitrary driver content. A checksum or quick_check alone is insufficient. Verify against expected external app/schema contract; database content cannot authenticate itself.
+
+### 28.5. Physical restore and lifecycle
+
+Default RestoreToNewPath: private staging, refuse existing targets/source alias, validate manifest/trust, supported format/key policy, available space; copy/decrypt under policy, verify; prepare fresh persistent restore-generation before writable normal Open, require app recovery acknowledgement for security-sensitive DB; publish only fully staged destination, no mutation of original or backup. Same DatabaseID/NamespaceID/CollectionID/RecordID and protected AAD identities preserved for explicitly authorized recovery. A simultaneous independent writable clone has a new DatabaseID and must use logical re-encryption import; recovery rehearsal remains isolated/fenced and never serves prod traffic.
+
+ReplaceExisting is explicit destructive plan: preflight exact target identity and last-known state, acknowledge post-snapshot data loss, preserve verified old state where healthy (otherwise quarantine intact DB/WAL/SHM evidence), stop owner/drain all handles and competing maintenance, prove cross-process exclusive ownership, stage/verify new generation on same filesystem; controlled recoverable cutover with durable phase/identity markers, not replace live .db beside old WAL. Candidate owned generation directory, or explicitly qualified journaled offline replacement for existing path; exact mechanism selected in PoC; refuse if exclusivity/crash safety cannot be established. Never delete old sidecars manually to make restart succeed, retain prior generation until explicit verified activation/retirement. On crash reconcile stage/active generation using durable cutover metadata, no guessing, no automatic restore of older backup. On failed validation keep unavailable/quarantined, not Ready. Old application binary compatibility or explicit forward migration required; no implicit downgrade. Recovery artifacts immutable, no direct in-place open of backup for writes.
+
+### 28.6. Restore identity, CAS, TTL and security
+
+Persistent fresh random storage/restore incarnation for each authorized restore/replacement (qualified non-reuse contract) separate from stable DatabaseID and runtime Watch epoch. Effective public Revision candidate combines persistent generation plus opaque per-record mutation token; snapshot can preserve internal stored tokens but all stale effective revisions from before restore rejected, including unaffected records, without bulk rewriting ciphertext. Never use restore generation bound to backed-up historical counter alone; generate new on staging, persist before activation; no guarantee against out-of-band file rollback or attacker rolling back external trust. If same-identity recovery at another location, fence original writer; key usage reservation/active writer policy external to snapshot, fresh qualified reservation or fresh key version, do not reset nonce accounting. Absolute ExpiresAt, CreatedAt and logical UpdatedAt preserved, current trusted time determines visibility, not backup time; strict TTL fails closed when time trust unresolved. Restore cannot magically know post-snapshot revocations/consumed codes/deleted records: application must invalidate/reconcile security epochs, tokens, sessions, revocation and external effects before writable Ready. No replay of Watch, new runtime epoch and resync, stale handles/cursors invalidated. Same data identity vs independently writable clone explicitly distinguished.
+
+### 28.7. Logical export and import
+
+P0 streaming, versioned documented manifest and records candidate UTF-8 NDJSON (one bounded record/object per line; exact canonical number/time/binary/custom codec rules, duplicate JSON key rejection, explicit missing/null semantics). Per collection descriptors, stable identity, required codec/schema/index manifests, record metadata, completeness, row counts, content digests; no SQL dump, raw SQLite internals or opaque Go serialization. Full export from consistent single read snapshot with bounded duration/space/WAL pressure, or quiesced exact snapshot; selection explicit Database/Namespace/Collection, report omitted scopes/dependencies and expiry mode. Default portable export omits/redacts protected fields with explicit per-schema omission markers, no plaintext, never advertised as complete recovery. Default include logical nonexpired records at declared trusted snapshot reference, explicit recovery export may retain physically expired rows with absolute deadlines and ciphertext. Redacted export import only with explicit mapping/defaults/reprovisioning approved by caller and strict validation, never fabricate required secrets. Recovery export explicitly preserves ciphertext/source AAD IDs and historical key references; same-identity recovery validated accordingly, new-identity clone requires authorized decrypt/reseal before any SQL write with destination key/AAD. No general plaintext protected-field export P0.
+
+Import default create new isolated Database, validate artifact trust, versions, descriptors, size/record depth, identities, registered codec/schema, duplicate IDs and all constraints. Rebuild derived indexes from authoritative records, preserve exact logical values and metadata permitted by mode, new restore generation/revisions as required. Streaming bounded transactions permitted in private staging, never partially visible as live Database; final validation then qualified publication. Unsupported version, schema conflict, missing keys, duplicate ID or integrity failure fail closed; no ignore/overwrite/upsert-by-default. P0 no arbitrary merge into live DB; selective transfer into existing database or resumable large imports can be separately designed P1. If preserve original identity, enforce recovery fencing; independent clone new DatabaseID and explicit identity mapping, not silent copying of encrypted AAD. No cross-database atomicity.
+
+### 28.8. Recovery, diagnostics and qualification
+
+Normal crash: SQLite standard recovery using intact DB/WAL set; validate format and safe readiness, no homemade WAL parser. Uncertain commit: reconcile using existing transaction/migration identity contracts; backup not proof of an individual commit acknowledgment. Corruption: deny ordinary writes/unsafe reads, quarantine evidence incl. sidecars, inspect bounded read-only copy; prefer verified backup restored to new path. Best-effort salvage via upstream SQLite recovery tooling is separate P1 research/manual forensic workflow; can resurrect deleted records or return defective data, never automatically Ready or serve as trusted backup. Missing keys -> KeyUnavailable with metadata-only Inspect allowed, incompatible format -> compatibility error and explicit recovery/migration; disk errors -> preserve state, avoid retries that mutate source. No automatic empty DB creation or fallback to older generations.
+
+Proposed P0 API separation: Backup/VerifyBackup/PlanRestore/Restore/Export/PlanImport/Import/InspectRecovery, typed options/results, context, stage/status, progress, bytes/page/record counters, safe errors/health and immutable operation ID; candidate signatures only. Qualification: concurrent multi-collection writes, TTL/cleanup/crypto/migration/backup interleavings, busy/deadline/cancel, high write restart/starvation/WAL limits, 1k/10k/100k+ and actual workload, memory/disk/IO/latency and recovery time; fault injection ENOSPC, write/fsync/rename/close failure, kill at every publish/cutover boundary, unknown outcome, interrupted export/import, missing WAL, corruption/truncation/hash or manifest substitution, wrong identity/key/auth tag, wrong/unknown format, stale CAS/cursors/handle, expired rows and clock trust, security credential resurrection, nonce reservation after restore, isolated recovery and new identity import, amd64/arm64 portability with pinned driver. Verify old generation remains intact and no partial artifact/target can become Ready. Numerical limits, RPO/RTO targets by product, reproducible evidence at EDB-FDN-001/PoC. No managed remote service, incremental/differential backup, PITR, replication or automatic failover in P0; independent P1 assessment if measured need.
+
+References: [SQLite Online Backup API](https://www.sqlite.org/backup.html), [Backup API semantics](https://www.sqlite.org/c3ref/backup_finish.html), [SQLite PRAGMA checks](https://www.sqlite.org/pragma.html), [SQLite corruption recovery limitations](https://www.sqlite.org/recovery.html). Pinned modernc access and actual filesystem guarantees require qualification.
+
+### 28.9. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-110 | Separate physical Backup/Restore, logical Export/Import and Recovery; local Database-level contracts, app-owned scheduling/retention/RPO/RTO | PROPOSED |
+| ADR-111 | Consistent complete physical backup via qualified SQLite Online Backup API; bounded online and quiesced modes, no live .db copy | PROPOSED |
+| ADR-112 | Versioned immutable artifact/manifest, bounded secure staging, durable no-replace publication and explicit authenticity policy | PROPOSED |
+| ADR-113 | Explicit verification levels, independent integrity/schema/codec/key checks and restore rehearsal; no false complete/verified status | PROPOSED |
+| ADR-114 | Restore to new path default; explicit offline replacement with fenced ownership, crash-recoverable cutover and retained previous evidence | PROPOSED |
+| ADR-115 | Fresh persistent restore generation fences stale CAS; absolute TTL, Watch resync, app-owned revocation/anti-resurrection, external key usage policy | PROPOSED |
+| ADR-116 | Versioned portable streaming logical export, explicit selection and completeness; redacted vs ciphertext-preserving recovery, no plaintext protected fields | PROPOSED |
+| ADR-117 | Validated staged import with schema/codec identity, rebuilt indexes, explicit recovery vs independent clone; no live implicit merge | PROPOSED |
+| ADR-118 | Normal WAL recovery, explicit corruption quarantine and verified restore; salvage/not-ready separate P1, no silent reset | PROPOSED |
+| ADR-119 | Fault/compatibility/security/resource qualification, operation reports and app-owned restore drills; incremental/PITR deferred | PROPOSED |
+
+Next: discussion and owner approval of ADR-110–119, then IOFabric integration.
+
 
 **End of document.**
