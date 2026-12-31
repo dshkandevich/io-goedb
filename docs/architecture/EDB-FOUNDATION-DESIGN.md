@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.7\
+**Версия:** 0.8\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine и Transactions; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions и TTL; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.7 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.8 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать TTL / Expiration / Cleanup (раздел 23), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -521,8 +521,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 4. Index Management — ACCEPTED (ADR-031–039, Multikey отдельно P1).
 5. Query Engine — ACCEPTED (ADR-040–049).
 6. Transactions / Concurrency / CAS / Batch — ACCEPTED (ADR-050–059).
-7. TTL / Expiration / Cleanup — PROPOSED (раздел 23).
-8. RAM / disk / page cache / WAL / checkpoint.
+7. TTL / Expiration / Cleanup — ACCEPTED (ADR-060–069).
+8. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — PROPOSED (раздел 24).
 9. Watch / ChangeSet / notifications.
 10. Migrations / versioning.
 11. Security / encryption / secret integration.
@@ -1028,9 +1028,9 @@ References: [SQLite isolation](https://www.sqlite.org/isolation.html), [transact
 
 Next: TTL / Expiration / Cleanup (раздел 23).
 
-## 23. TTL / Expiration / Cleanup — архитектурное предложение
+## 23. TTL / Expiration / Cleanup — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: accepted ADR-021, ADR-031/035, ADR-043/046, ADR-050–059. SQLite остаётся единственным authoritative источником; никакой второй TTL-базы или обязательного RAM registry. TTL управляет видимостью и физическим освобождением записи, не внешним бизнес-ресурсом.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-060–069. Детали API, лимиты и физический формат подлежат квалификации. Не разрешение на реализацию, PoC или спринты. Основа: accepted ADR-021, ADR-031/035, ADR-043/046, ADR-050–059. SQLite остаётся единственным authoritative источником; никакой второй TTL-базы или обязательного RAM registry. TTL управляет видимостью и физическим освобождением записи, не внешним бизнес-ресурсом.
 
 ### 23.1. Модель: logical expiry != physical cleanup
 
@@ -1121,23 +1121,134 @@ consumed, err := codes.Consume(ctx, codeID, expectedRevision)
 - Consume concurrency/restart at-most-once per incarnation, expiry race, failed commit/unknown acknowledgement, receipt/reconciliation scenarios; backup rollback threat tested separately.
 - Benchmark 1k/10k/100k docs, mixed permanent/TTL, churn, expiry backlog, batch sizes and writer contention, WAL IO/space/RSS; define budgets in EDB-FDN-001. No performance/evidence asserted pre-PoC.
 
-### 23.9. Proposed ADRs
+### 23.9. ADR register — решения владельца
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-060 | Absolute nullable per-record ExpiresAt; logical expiration independent of physical cleanup | PROPOSED |
-| ADR-061 | Collection TTL policy and explicit insert-time default/override, never renew on restart | PROPOSED |
-| ADR-062 | CAS-protected Touch/Set/Clear expiry, preserve expiry on Update; no implicit sliding reads P0 | PROPOSED |
-| ADR-063 | Central TTL visibility guard on all ordinary queries and explicit snapshot/write time contract | PROPOSED |
-| ADR-064 | Injectable clock, in-process nondecreasing reference, restart floor candidate, strict fail-closed time policy and no false guarantees | PROPOSED |
-| ADR-065 | Single bounded indexed TTL worker per Database and explicit cleanup API sharing writer admission | PROPOSED |
-| ADR-066 | Transactional expired ID/unique reuse with native constraints and safe conflict fallback | PROPOSED |
-| ADR-067 | Atomic CAS/TTL-protected Consume with confirmed commit result; no exactly-once external side effects | PROPOSED |
-| ADR-068 | Cleanup metadata/metrics/after-commit notification; TTL not external revocation/audit/secure erase | PROPOSED |
-| ADR-069 | Explicit TTL qualification (clock, restart, concurrency, crash, restore, resources); no async sliding P0 | PROPOSED |
+| ADR-060 | Absolute nullable per-record ExpiresAt; logical expiration independent of physical cleanup | ACCEPTED |
+| ADR-061 | Collection TTL policy and explicit insert-time default/override, never renew on restart | ACCEPTED |
+| ADR-062 | CAS-protected Touch/Set/Clear expiry, preserve expiry on Update; no implicit sliding reads P0 | ACCEPTED |
+| ADR-063 | Central TTL visibility guard on all ordinary queries and explicit snapshot/write time contract | ACCEPTED |
+| ADR-064 | Injectable clock, in-process nondecreasing reference, restart floor candidate, strict fail-closed time policy and no false guarantees | ACCEPTED |
+| ADR-065 | Single bounded indexed TTL worker per Database and explicit cleanup API sharing writer admission | ACCEPTED |
+| ADR-066 | Transactional expired ID/unique reuse with native constraints and safe conflict fallback | ACCEPTED |
+| ADR-067 | Atomic CAS/TTL-protected Consume with confirmed commit result; no exactly-once external side effects | ACCEPTED |
+| ADR-068 | Cleanup metadata/metrics/after-commit notification; TTL not external revocation/audit/secure erase | ACCEPTED |
+| ADR-069 | Explicit TTL qualification (clock, restart, concurrency, crash, restore, resources); no async sliding P0 | ACCEPTED |
 
 References: [Go time and monotonic clocks](https://pkg.go.dev/time), [SQLite partial indexes](https://www.sqlite.org/partialindex.html), [SQLite DELETE](https://www.sqlite.org/lang_delete.html), [SQLite transactions](https://www.sqlite.org/lang_transaction.html). Pinned modernc behavior and real clock/storage assumptions must be qualified.
 
-Next: approve TTL / Expiration / Cleanup, then RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance.
+Next: RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24).
+
+## 24. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: ADR-002–004, ADR-011, ADR-013–014, ADR-047, ADR-050–059, ADR-060–069. Цель — predictable bounded-resource embedded DB для Edge и Server без собственного storage engine, без обязательной RAM-copy всех документов, без ослабления durability ради производительности.
+
+### 24.1. Storage modes and durability separate from resource profiles
+
+| Mode / policy | Contract | Phase |
+| --- | --- | --- |
+| Persistent + Durable | Local SQLite file, WAL, synchronous=FULL, confirmed durable commit subject to qualified storage/fsync | P0 default |
+| Persistent + relaxed durability | WAL/NORMAL candidate; acknowledged commits may be lost after OS/power crash; never used silently | Future opt-in P1 qualification |
+| Volatile / RAM-only | SQLite in-memory, MEMORY journal, ACID while process alive, all data lost on close/crash/reboot; no durable acknowledgement | P1 optional |
+| Deferred persistent | Accepted vs durable explicit distinct contract, separate bounded loss policy | Deferred until proven need |
+| Rebuildable application cache | Separate application-owned optional cache, not authoritative | Outside mandatory Core |
+
+Resource profile (Edge/Balanced/Server/Custom) does not change durability flags or TTL/security semantics. No silent auto-switch from file to RAM, FULL to NORMAL, memory to disk on resource pressure, or database reset. OFF/MEMORY journal for persistent critical file not supported. No mandatory whole DB warm-up / second in-memory index; memory scales with active workload/cache, not only file size (verify).
+
+One independent persistent Database = one main SQLite file plus standard -wal/-shm sidecars, controlled temp and backup artifacts; local qualified filesystem with correct locks and flush, no network FS or sync-folder assumptions. Database identity, format and configuration validation on Create/Open; no silent PRAGMA failure. Page size candidate 4096 bytes on create, evaluate alternatives 4096/8192 etc. Page size not adjustable hot in WAL, format migration explicit; no change without owner/space/backup preflight.
+
+### 24.2. Memory accounting and limits
+
+```text
+Go process:
+  application data / goroutines / runtime heap
+  ioedb schema cache + query AST / encoded-decode buffers / results
+  modernc SQLite connection(s), private page caches, statements, temp sorter,
+  tx dirty pages and WAL-index mappings
+OS:
+  filesystem page cache (DB/WAL/temp), reclaimable under pressure where possible
+  possible swap / kernel accounting / cgroup resource charge
+Disk:
+  SQLite DB + WAL + SHM + temp + backup/maintenance workspace
+```
+
+- Distinguish Go heap, RSS/PSS, anonymous/file-backed memory, VIRT/mmap, OS page cache and cgroup memory.current/peak/stat. Do not sum overlapping metrics or equate RSS to entire machine charge. modernc CGO-free does not imply all allocations visible in Go heap; measure actual driver implementation/version. Cache_size target not an absolute memory cap, pinned/dirty pages, result objects, sort/index builds, WAL mappings, memory DB and application heap may exceed it.
+- SQLite page cache per connection / database file: size in KiB via negative PRAGMA cache_size (suggested pages, actual allocation on demand). Each reader, writer and any separate maintenance/backup connection budgeted. No assumption one cache for whole DB, no shared cache persistent baseline. Keep pool bounded and reuse connections; configure and verify on new/recreated connections. Do not eagerly load entire database. No application-level document cache P0; optional reconstructible cache only with measured hit ratio and invalidation/TTL contract later.
+- Advisory per-DB ResourceBudget + admission controls: max readers/pending writers, cache target per role, max document size/depth, batch ops/bytes, query AST/IN/page/result bytes, max read/write Tx lifetime, temp/maintenance budget. Hard limits only where implementation can enforce; no promise max RSS, max dirty pages or instantaneous cancellation. Avoid decoding entire result sets or batch (beyond explicit bounded result), streaming/iterator with lifetime and byte accounting.
+- Go GOMEMLIMIT is runtime-wide soft limit and excludes some memory; library must not change GOMEMLIMIT, GOGC, runtime/debug.SetMemoryLimit or SQLite global heap limits / global config implicitly. App/operator sets process/cgroup budget including all DBs; cgroup limits may trigger OOM, not graceful application memory limit. Optional resource monitor external or pluggable; not mandatory procfs/cgroup dependency on non-supported OS. Release reusable caches/idle connections only by policy; no periodic forced GC/drop OS caches. Budget pressure returns structured resource error/admission throttling, no hidden durability downgrade.
+- mmap_size=0 baseline, evaluate bounded mmap only after performance and IO/corruption fault tests; mapping does not mean all bytes resident and write copies still necessary. mmap errors have platform/VFS implications. temp_store FILE or qualified default on constrained persistent profile, with bounded query/DDL and controlled temp permissions/location; MEMORY opt-in only after measured peak and policy; temp store is not security erase. No process-global temp-dir changes silently. Cache_spill default enabled/qualified, not disabled wholesale to hide IO; avoid pinning giant dirty transactions.
+
+### 24.3. Resource profiles — initial benchmark candidates, not measured defaults
+
+| Profile | Readers | Writer page cache | Per-reader cache | Sum suggested page cache (writer + readers only) | Use |
+| --- | --- | --- | --- | --- | --- |
+| Edge | 2 | 2 MiB | 1 MiB | 4 MiB | Low resource ioKeryxOS |
+| Balanced | 4 | 4 MiB | 2 MiB | 12 MiB | General local service |
+| Server | 4 | 16 MiB | 8 MiB | 48 MiB | Larger working sets / SSD |
+| Custom | Explicit | Explicit | Explicit | Computed | Workload specific |
+
+Values are proposals for benchmark, not production RAM targets or guaranteed consumption; additional maintenance/backup connections budget separately, no extra unbounded pool. Test reader counts 1/2/4/8 and cache sizes sweep. Multiple Database resource budgets additive as admission estimates, actual process/OS footprint measured. Keep persistent WAL + FULL all profiles. Default selection after EDB-FDN-001/PoC. No app assumption all Edge devices same RAM or storage. Example options: StorageMode, Durability, ResourceProfile, ReaderConnections, WriterCacheKiB, ReaderCacheKiB, MaxRecordBytes, MaxBatchBytes, MaxResultBytes, CheckpointPolicy, DiskPolicy. Not final API.
+
+### 24.4. WAL lifecycle / Checkpoint Manager
+
+WAL append/commit acknowledges confirmed durable Tx under FULL; checkpoint copies committed content from WAL into main file, then WAL may be reused/reset when safe. Checkpoint is not required on each commit and is not replacement for durable commit or backup. A main .db without associated needed WAL is not necessarily latest consistent state. Never manually truncate/remove -wal/-shm, reinterpret them as temporary garbage, copy active file alone or switch journaling modes on pressure.
+
+- P0 conservative baseline: SQLite native auto-checkpoint configured/verified (initial candidate 1000 pages, at 4 KiB approximately 4 MiB of page payload + overhead; not hard max). One per-DB coordinated maintenance scheduler also requests bounded PASSIVE checkpoint during idle/lag/pressure if justified, avoiding overlapping attempts with auto-checkpoint/each other, not inside active SQL Tx. Native auto-checkpoint may add commit tail latency; benchmark vs managed periodic PASSIVE. Only disable auto-checkpoint after proving managed policy liveness, crash/restart behavior, no starvation; never turn off both. Auto-checkpoint is connection-scoped so writer initialization includes setting/verification. Dedicated maintenance connection if needed, counted in budget and coordinated by admission; no unbounded write scheduler.
+- Long-lived read snapshot may prevent checkpoint completion or WAL reset; bound lifetime, track oldest reader duration and existing resource policy. No promise force arbitrary Go callback cancellation; pressure can reject new read/WriteTx as policy, request cooperative cancellation, enter degraded/controlled admission. SQLite locks authoritative. Do not terminate active commit/reader unsafely; no indefinite busy loop.
+- Distinguish WAL file physical allocated bytes from logical active frames / uncheckpointed frames from native checkpoint result (where supported). Reused WAL can remain physically large even when caught up. Use frame counts as diagnostic, not exact retained bytes or stable monotonic counter, handles reset. Do not perform heavy checkpoint as cheap metric per operation. journal_size_limit only retention after safe reset/checkpoint, not hard maximum during active WAL. Low/high/critical pressure thresholds may admit/restrict new work; not hard filesystem cap. Measure physical size and disk free plus checkpoint progress/blocked; configured MaxWALBytes is admission target, not absolute bound. Space reserve and Tx bytes limit needed; one large Tx may exceed target.
+- Checkpoint modes:
+  - PASSIVE default online: make progress without waiting for active conflicting readers/writers as documented; may be incomplete, not zero IO/zero latency. Return progress / deferred status, not treat incomplete as corruption.
+  - FULL: explicit managed mode, may wait and block writers; bounded busy/cancel policy verified.
+  - RESTART: explicit maintenance, prepare WAL restart when readers permit; may wait and block writers.
+  - TRUNCATE: explicit controlled maintenance to physically reduce WAL when safe, not after each commit; no assumption instant success with live readers.
+- Startup SQLite normal WAL recovery/open on consistent database set; no manual replay/deletion. Checkpoint on graceful close candidate, bounded and failure reported; do not claim clean/fully checkpointed if blocked. Correct durable data need not be fully checkpointed. Backup/recovery via approved consistent mechanism next block, no ad hoc copying.
+- WAL stats include bytes, log/checkpointed frames, estimated backlog (supported), checkpoint duration/result, oldest reader, writer wait, progress timestamp, pressure level. SQLite result semantics / support version pinned. Health no metrics from untrusted filename/secret payload.
+
+### 24.5. Disk space, quota and ENOSPC
+
+- Main DB logical pages = page_count * page_size (engine figure); freelist count estimates reusable free pages, not exact logical payload/file allocation. Compute actual allocated/apparent sizes for DB/WAL/SHM/temp where platform supports; storage budget includes backup/maintenance temporary workspace and OS safety reserve, not just .db.
+- MaxDatabaseBytes candidate converted to SQLite max_page_count (only main DB logical page ceiling, check actual returned value, cannot lower below existing size); verify scope/persistence on each pinned driver connection. Not a total disk quota. Separate per-DB admission target MaxWALBytes and temp/workspace budgets; actual hard filesystem quota/volume limit operator setting with qualified failure behavior. Disk free via supported filesystem API/check before large work; race/external writes can invalidate estimate; no guarantee capacity reserved using stat alone. Config MaxDocumentBytes/MaxBatchBytes and measured overhead, not exact WAL amplification predictor.
+- Pressure state: Normal -> Warning -> Critical (reject new growth-producing writes, allow safe reads where health permits; allow controlled cleanup/checkpoint only with qualified space/IO and bounded admission). StorageFull/IOErr/UnknownCommitOutcome propagate and health degrade; no auto reset, delete live docs, rotate/truncate WAL by hand, modify durability, swallow errors or automatically repair corruption. Even deletes can require WAL/temp space and fail when full; do not promise cleanup always succeeds. Operator frees unrelated space/adds quota safely, then verified recovery; preserve committed data.
+- Avoid massive write amplification on Edge: bounded explicit Batch, update only needed records, no unconditional Touch on reads (ADR-062), no frequent checkpoint/truncate/VACUUM or full snapshot rewrite, avoid excess indexes. FULL durability default; compare eMMC/SSD/NVMe and actual fsync behavior with equal acknowledgement guarantees. Monitor physical writes per payload, WAL bytes, checkpoint IO and latency, disk available, errors; no endurance claims from logical bytes alone.
+
+### 24.6. VACUUM and Maintenance
+
+Deletion/TTL removes logical rows but SQLite can retain free pages for future reuse; physical file need not shrink. Default P0 auto_vacuum=NONE candidate for low churn/Edge and reuse; compare INCREMENTAL mode configured at Create if storage reclamation needed (explicit capped incremental_vacuum, pointer-map overhead); FULL auto-vacuum affects each relevant commit and may increase fragmentation/write load; not default. Change mode requiring rebuild via explicit migration, never hot silent. No automatic full VACUUM; not every deletion or threshold triggers full compaction. VACUUM needs managed maintenance window, no active incompatible readers/writes, outside ordinary WriteTx, safe preflight, known backup and sufficient free space (SQLite documents up to roughly twice original DB size in free space for ordinary VACUUM; allow additionally WAL/temp/application safety reserve, evaluate pinned mode); don't use as emergency disk-full recovery. Physical space reclaim not secure erase (WAL/backup/SSD). If process stops mid-maintenance, rely on qualified SQLite recovery, report outcome, verify integrity; no automatic copy replacement.
+
+Maintenance manager explicit typed operations: Stats/DescribeStorage, Checkpoint(mode), CleanupExpired (existing TTL), Optimize (PRAGMA optimize where supported, bounded), QuickCheck/IntegrityCheck (full explicit potentially expensive), ForeignKeyCheck separately where relevant, RebuildIndex (explicit migration), IncrementalVacuum (only configured), Vacuum (explicit managed window). No arbitrary pragma/SQL in stable API. Automatic lightweight tasks bounded and configured; no mandatory full integrity scan each startup, no forced repair/reindex/reset on corruption. Detect schema/index drift, report health, fail closed according to prior ADR. Optimize updates planner statistics using engine operations, no custom optimizer, after schema change/periodic maintenance if qualified; do not equate with compaction. No overlapping heavy operations, common maintenance admission, respect foreground/backpressure, no runtime durability downgrade. Explicit plan/preflight showing scope, approximate peak workspace, potential blocking, prerequisites, result and diagnostics; backup/restore contract separately.
+
+### 24.7. RAM-only optional P1
+
+Separate explicitly volatile Database via SQLite in-memory; same logical schema/query/CAS/TTL/transaction API as qualified, not a mandatory P0 mode. Default candidate single pinned connection, serialized access (do not reuse P0 WAL concurrent-reader guarantee). Plain :memory: is isolated per physical connection and destroyed on close; avoid connection pool silently creating independent databases or losing data on recycling. No persistent WAL support for in-memory (MEMORY journal, not OFF), no durable acknowledgement. Named shared-cache multi-connection mode not default, separate testing/isolation contract if real need. Strong resource limits/admission; cannot evict authoritative documents silently; memory exhaustion explicit or process OOM unavoidable caveat. If strict no-disk requirement, qualify temp_store, swap/core dumps/OS behavior; RAM-only does not imply no possible disk artifacts. Backup/export explicitly optional and consistent, not implicit persistence; no silent fallback to file. Keep separate Database for rebuildable temporary state; critical tokens/revocation/config choose persistent as domain policy. No combined atomicity between persistent and RAM-only DB. Restore/resume explicit; new volatile instance identity and contents reset.
+
+### 24.8. Qualification
+
+- Pin modernc/SQLite and report compile capabilities, actual page_size, journal_mode, synchronous, cache_size, mmap_size, temp_store, max_page_count, auto_vacuum, auto-checkpoint on role connections and recycled connections; fail on unsupported required policy. Test local FS/storage sync behavior, crash/power loss separate.
+- Edge/Balanced/Server: profile 1/2/4/8 readers, cache size sweep, record/page/batch limits, 1k/10k/100k+ documents on actual relevant dataset, cold/warm reads, mixed workload, TTL churn, large query and index build/backup peaks. Record heap/RSS/PSS/cgroup/OS and CPU/GC, p50/95/99, IO bytes/IOPS, WAL/DB allocation; compare same durability.
+- WAL: sustained writes, pinned long snapshot, checkpoint incomplete/progress/reset, auto vs managed policy, busy/cancel, close/reopen/crash, physical file vs frame backlog, pressure admission no data loss; verify no commit depends on completed checkpoint and no manual deletion.
+- Space: max page count, volume/quota/ENOSPC from DB/WAL/temp/maintenance, low free/disk races, no false ack, rollback/unknown outcome, recovery and health, even cleanup failure. Filesystem reserve not inferred as hard guarantee.
+- Maintenance: freelist reuse, NONE/INCREMENTAL/FULL comparisons, bounded incremental vs explicit full vacuum, interrupted operations, preflight insufficient space rejects, index/schema consistency, quick/integrity/FK checks and metrics.
+- RAM-only P1: one connection lifecycle, no pooled independent DB, loss on close/restart, rollback/CAS, temp/swap qualification, hard/soft memory pressure; separate release gate.
+- No acceptance numbers yet; EDB-FDN-001 defines threshold profiles and actual qualification before production release. No benchmarks, PoC or changes to runtime performed here.
+
+### 24.9. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-070 | Persistent WAL/FULL default, resource profile separate from durability; no silent downgrade or alternate storage | PROPOSED |
+| ADR-071 | Per-connection page cache and bounded pool, no mandatory whole-DB RAM/cache, explicit advisory memory accounting | PROPOSED |
+| ADR-072 | Edge/Balanced/Server/Custom profile candidates; app-level process budget, no global runtime overrides | PROPOSED |
+| ADR-073 | Controlled local file layout/page size and verified connection PRAGMAs; mmap off baseline, bounded temp workload | PROPOSED |
+| ADR-074 | Coordinated auto-checkpoint/PASSIVE baseline, managed modes explicit, no manual WAL/SHM deletion | PROPOSED |
+| ADR-075 | WAL pressure and long-reader controls, physical vs logical WAL telemetry, no false hard cap | PROPOSED |
+| ADR-076 | Main DB page ceiling + disk reserve/admission, explicit quota/ENOSPC/IO failure policy | PROPOSED |
+| ADR-077 | Reuse freelist, auto_vacuum NONE candidate; incremental opt-in, full VACUUM explicit qualified maintenance | PROPOSED |
+| ADR-078 | Bounded maintenance scheduler and typed diagnostics/optimization/integrity operations; no automatic destructive repair | PROPOSED |
+| ADR-079 | RAM-only SQLite separate P1 mode with explicit volatile semantics and qualified lifecycle; resource benchmarks/gates | PROPOSED |
+
+References: [SQLite PRAGMA](https://www.sqlite.org/pragma.html), [WAL](https://www.sqlite.org/wal.html), [memory-mapped IO](https://www.sqlite.org/mmap.html), [VACUUM](https://www.sqlite.org/lang_vacuum.html), [in-memory databases](https://www.sqlite.org/inmemorydb.html), [Go runtime memory limit](https://pkg.go.dev/runtime). Pinned modernc capabilities and actual target IO/RAM are qualification subjects; no production defaults inferred solely from docs.
+
+Next: approve resource and maintenance architecture, then Watch / ChangeSet / notifications.
 
 **End of document.**
