@@ -18,10 +18,11 @@ Embedded document database for DVUE / IOFabric Go applications.
 - Migrations / Versioning (ADR-090–099): accepted; Resumable Migration is a separate P1 stage.
 - Security / Encryption / Secret Integration (ADR-100–109): accepted; Blind Index and Advanced Key Management are two separate P1 stages.
 - Backup / Restore / Logical Export / Recovery (ADR-110–119): accepted.
-- IOFabric Integration (ADR-120–129): proposed, not yet approved.
+- IOFabric Integration (ADR-120–129): accepted.
+- Engine Qualification / PoC Design (ADR-130–139): proposed, not yet approved; PoC not started.
 
 ## Architecture
 
-[Foundation Design v0.13 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+[Foundation Design v0.14 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
 
 No Go module, driver version or release has been initialized. Implementation, PoC and sprint execution require separate owner authorization.
