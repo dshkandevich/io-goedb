@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.12\
+**Версия:** 0.13\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch, Migrations и Security; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch, Migrations, Security и Backup / Restore / Logical Export / Recovery; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.12 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.13 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -237,11 +237,11 @@ Watch — уведомление перечитать актуальное со�
 | go-iohealth      | Health/readiness, ошибки хранения, TTL/maintenance, backup status                         | Состояние health не заменяет проверку integrity                                  |
 | go-ioruntime     | Start/Stop, graceful Close, TTL worker, контекст                                          | Не навязывать полноценный runtime generic store                                  |
 | go-ioconfig      | Совместимые опции, валидация конфигурации DB                                              | Никакой обязательной YAML-конфигурации                                           |
-| go-iosignal      | Локальные notification hooks, если контракт подходит                                      | Не использовать как durable outbox                                               |
-| go-iosecrets     | AEAD, ключи и ротация для чувствительных payload                                          | Проверить контракт библиотеки, ключ не хранится рядом с шифротекстом в той же DB |
-| go-iologs (план) | Структурные эксплуатационные события, correlation ID, экспорт в Vector/VictoriaLogs       | Аудит — отдельная продуктовая ответственность; отсутствие plaintext              |
+| go-iosignal      | Traces / metrics / structured logs (не delivery или Watch)                                 | Не использовать как durable outbox; телеметрия не является журналом транзакций  |
+| go-iosecrets     | Явное разрешение ссылок на ключевой материал, опциональный resolver adapter (ADR-104)      | AEAD, key policy/rotation не предоставляются resolver v0.1.0; см. §27 и §29      |
+| go-iologs (план) | Не требуется для интеграции; structured logs уже входят в IOSignal                         | Аудит — отдельная продуктовая ответственность; отсутствие plaintext              |
 
-Контракты библиотек проверить по их фактическим версиям до проектирования adapter API. В generic package зависимости должны быть минимальными. Resource Adapter должен recheck commit guard внутри транзакции и публиковать события после Commit; не изменяет внешние системные ресурсы сам.
+Предварительная карта; актуальное предложение о dependency tiers и verified release contracts — §29 (PROPOSED). В generic package зависимости должны быть минимальными. Resource Adapter должен recheck commit guard внутри транзакции и публиковать события после Commit; не изменяет внешние системные ресурсы сам.
 
 ## 11. Безопасность, резервные копии и переносимость
 
@@ -533,8 +533,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 9. Watch / ChangeSet / Notifications — ACCEPTED (ADR-080–089); Watch — отдельный P1.
 10. Migrations / Versioning — ACCEPTED (ADR-090–099); Resumable Migration — отдельный P1.
 11. Security / Encryption / Secret Integration — ACCEPTED (ADR-100–109); Blind Index и Advanced Key Management — два отдельных P1-этапа.
-12. Backup / Restore / logical export / recovery — PROPOSED (раздел 28).
-13. IOFabric integration (go-ioresource и другие библиотеки).
+12. Backup / Restore / logical export / recovery — ACCEPTED (ADR-110–119).
+13. IOFabric integration (go-ioresource и другие библиотеки) — PROPOSED (раздел 29).
 14. Engine qualification / PoC scope / benchmarks / fault scenarios.
 15. Foundation package EDB-FDN-001 и утверждение roadmap.
 
@@ -1537,9 +1537,9 @@ Redaction by construction: safe structured error taxonomy (KeyUnavailable, KeyPo
 Next: Backup / Restore / Logical Export / Recovery (раздел 28).
 
 
-## 28. Backup / Restore / Logical Export / Recovery — архитектурное предложение
+## 28. Backup / Restore / Logical Export / Recovery — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED, не принято владельцем. P0 scope proposed; concrete APIs, formats, limits and pinned driver behavior require qualification. No implementation/PoC/sprint authorization. Builds on ADR-013–014, ADR-020, ADR-050–079, ADR-080–109, especially restore-generation, absolute TTL, fail-closed opening, key policy and migration recovery artifact.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-110–119. P0 scope accepted; concrete APIs, formats, limits and pinned driver behavior require qualification. No implementation/PoC/sprint authorization. Builds on ADR-013–014, ADR-020, ADR-050–079, ADR-080–109, especially restore-generation, absolute TTL, fail-closed opening, key policy and migration recovery artifact.
 
 ### 28.1. Four different operations and responsibility boundary
 
@@ -1586,22 +1586,109 @@ Proposed P0 API separation: Backup/VerifyBackup/PlanRestore/Restore/Export/PlanI
 
 References: [SQLite Online Backup API](https://www.sqlite.org/backup.html), [Backup API semantics](https://www.sqlite.org/c3ref/backup_finish.html), [SQLite PRAGMA checks](https://www.sqlite.org/pragma.html), [SQLite corruption recovery limitations](https://www.sqlite.org/recovery.html). Pinned modernc access and actual filesystem guarantees require qualification.
 
-### 28.9. Proposed ADRs
+### 28.9. Accepted ADRs
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-110 | Separate physical Backup/Restore, logical Export/Import and Recovery; local Database-level contracts, app-owned scheduling/retention/RPO/RTO | PROPOSED |
-| ADR-111 | Consistent complete physical backup via qualified SQLite Online Backup API; bounded online and quiesced modes, no live .db copy | PROPOSED |
-| ADR-112 | Versioned immutable artifact/manifest, bounded secure staging, durable no-replace publication and explicit authenticity policy | PROPOSED |
-| ADR-113 | Explicit verification levels, independent integrity/schema/codec/key checks and restore rehearsal; no false complete/verified status | PROPOSED |
-| ADR-114 | Restore to new path default; explicit offline replacement with fenced ownership, crash-recoverable cutover and retained previous evidence | PROPOSED |
-| ADR-115 | Fresh persistent restore generation fences stale CAS; absolute TTL, Watch resync, app-owned revocation/anti-resurrection, external key usage policy | PROPOSED |
-| ADR-116 | Versioned portable streaming logical export, explicit selection and completeness; redacted vs ciphertext-preserving recovery, no plaintext protected fields | PROPOSED |
-| ADR-117 | Validated staged import with schema/codec identity, rebuilt indexes, explicit recovery vs independent clone; no live implicit merge | PROPOSED |
-| ADR-118 | Normal WAL recovery, explicit corruption quarantine and verified restore; salvage/not-ready separate P1, no silent reset | PROPOSED |
-| ADR-119 | Fault/compatibility/security/resource qualification, operation reports and app-owned restore drills; incremental/PITR deferred | PROPOSED |
+| ADR-110 | Separate physical Backup/Restore, logical Export/Import and Recovery; local Database-level contracts, app-owned scheduling/retention/RPO/RTO | ACCEPTED |
+| ADR-111 | Consistent complete physical backup via qualified SQLite Online Backup API; bounded online and quiesced modes, no live .db copy | ACCEPTED |
+| ADR-112 | Versioned immutable artifact/manifest, bounded secure staging, durable no-replace publication and explicit authenticity policy | ACCEPTED |
+| ADR-113 | Explicit verification levels, independent integrity/schema/codec/key checks and restore rehearsal; no false complete/verified status | ACCEPTED |
+| ADR-114 | Restore to new path default; explicit offline replacement with fenced ownership, crash-recoverable cutover and retained previous evidence | ACCEPTED |
+| ADR-115 | Fresh persistent restore generation fences stale CAS; absolute TTL, Watch resync, app-owned revocation/anti-resurrection, external key usage policy | ACCEPTED |
+| ADR-116 | Versioned portable streaming logical export, explicit selection and completeness; redacted vs ciphertext-preserving recovery, no plaintext protected fields | ACCEPTED |
+| ADR-117 | Validated staged import with schema/codec identity, rebuilt indexes, explicit recovery vs independent clone; no live implicit merge | ACCEPTED |
+| ADR-118 | Normal WAL recovery, explicit corruption quarantine and verified restore; salvage/not-ready separate P1, no silent reset | ACCEPTED |
+| ADR-119 | Fault/compatibility/security/resource qualification, operation reports and app-owned restore drills; incremental/PITR deferred | ACCEPTED |
 
-Next: discussion and owner approval of ADR-110–119, then IOFabric integration.
+Next: IOFabric integration (раздел 29).
+
+
+
+## 29. IOFabric Integration — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED, не принято владельцем. Builds on §4/§10, ADR-011–119. We design an embedded reusable database, not a DVUE service runtime. Dependency choices, candidate adapter contracts and release gates below require owner approval and qualification. Do not initialize modules, modify upstream libraries, launch PoC or execute roadmap tasks based on this discussion.
+
+### 29.1. Dependency architecture and release evidence
+
+Propose exactly one mandatory IOFabric root dependency: **go-ioerrors**. Go standard library and qualified SQLite driver (modernc primary candidate) provide engine, context, crypto and IO. Root must be independently usable via programmatic options, Create/Open/Close, native Tx/CRUD, TTL/maintenance, backup/import/restore, Inspect and explicit injected key/telemetry interfaces; no HTTP server, runtime graph, YAML, default secret resolver, OTEL SDK, network exporter, workflow engine, IAM or artifact backend required. P0 protected-field encryption when configured requires qualified key-provider policy, not a particular external library. A first-class supported adapter can be P0 deliverable while its dependency remains optional for root consumers. P1 Watch remains separate and never becomes IOSignal telemetry.
+
+Source basis: December 17 go-libs inventory (10 repositories, 28 go.mod; PROJECT_STATUS.md and MODULE_VERSIONS.md); this discussion re-read README and go.mod from seven published-release commit snapshots in GitHub mirrors. Candidate versions from that evidence, not fresh GitLab tag/ZIP validation or locked go.mod. Canonical existing module paths are gitlab.p0w.ru/adm/go-libs/<library>, not mirror imports. Module path, final toolchain and versions of go-ioedb await Foundation qualification. Evidence for remaining three libraries is the dated inventory, exact mirror commits unavailable on this turn; do not treat as new upstream audit.
+
+| Existing library | Candidate root release | Proposed dependency tier |
+| --- | --- | --- |
+| [go-ioerrors](https://github.com/dshkandevich/go-ioerrors/tree/b7e78f9e10c343113816b3a98635272ef5871b74) | v0.1.1 | Mandatory root; stdlib-only |
+| [go-iohealth](https://github.com/dshkandevich/go-iohealth/tree/c0000327cfbff8359c657e9a3bbfaf238937870f) | v0.1.0 | Optional first-class P0 health adapter |
+| [go-ioruntime](https://github.com/dshkandevich/go-ioruntime/tree/45d00e6a6c2c) | v0.1.1 | Optional first-class P0 lifecycle adapter |
+| [go-iosignal](https://github.com/dshkandevich/go-iosignal/tree/59029ad590d7) | v0.2.9 | Optional first-class P0 telemetry adapter; explicit opt-in |
+| [go-ioresource](https://github.com/dshkandevich/go-ioresource/tree/3de12c8833637eb48a7204855cc404e20f3690ee) | v0.1.0 | Optional first-class P0 resource persistence adapter |
+| [go-iosecrets](https://github.com/dshkandevich/go-iosecrets/tree/1c6ee93b1b3e43a7029e89350e68d038c72265ac) | v0.1.0 | Optional first-class P0 resolver adapter (not KMS/AEAD) |
+| [go-ioconfig](https://github.com/dshkandevich/go-ioconfig/tree/b323799290bc) | v0.1.1 | Optional composition/mapping at application boundary; separate adapter if reusable mapping warrants it |
+| go-ioiam | v0.1.2 (inventory) | Application-owned; not EDB core or initial adapter |
+| go-iocentrix | v0.4.1 (inventory) | Application-owned durable orchestration; not EDB dependency |
+| go-ioartifact | v0.1.0 (inventory) | Application-owned artifact publishing, optional future bridge after qualification |
+| go-iocentrix-admin, go-ioauth, go-ioevent, go-ioflow and related future components | not validated here | No mandatory or initial adapter dependency; evaluate real contracts/use cases later |
+
+Do not import go-ioruntime into root: its released go.mod already requires config, errors, health, secrets and iosignal (v0.1.0 in that manifest) plus transitive SDKs/YAML. IOSignal root v0.2.9 includes OTel packages; no need to force that into a tiny embedded utility. go-ioconfig requires YAML/fsnotify plus secrets/errors; go-ioresource requires errors and YAML. These are valid in their scopes, not necessary in generic data storage. Optional adapter modules may themselves have transitive requirements; no promise that choosing runtime adapter means health/telemetry SDKs will never be in the module graph.
+
+### 29.2. Physical module isolation and dependency direction
+
+Candidate layout: root go.mod and package ioedb; separate nested Go modules integration/health, integration/runtime, integration/telemetry, integration/resource, integration/secrets (each owns go.mod, tests, version and public docs). integration/config only if a real reusable IOConfig-specific contract justifies it; otherwise typed programmatic Options and application composition/example suffice. No root imports of integration packages or their upstream dependencies, no reverse adapter dependency, no implicit adapter bundle import, no build tags to mask mandatory module graph, no global init registering provider, runtime or network output. A mere folder in the same root module does not isolate go.mod/module resolution requirements. Both adapter and application import root; adapters must not need internal raw SQL/unsafe bypass. Use minimal explicit interfaces for owned DB capabilities; no framework service locator. Avoid adapter-to-adapter dependencies unless actual contract requires and versions separately qualified.
+
+Release independent nested modules only after compatible root published, with compatible version matrix, exact tags e.g. integration/health/v0.1.0 (candidate, not issued), stable import paths, GOWORK=off cold consumers, no production replace/workspace checkout shortcuts. Go module MVS selects actual combined graph: verify compatibility with app versions, especially runtime + IOSignal and standalone vs transitive dependency combinations. Current mirrors show canonical private GitLab module paths, so publication/discovery authentication and checksum gates must be proven at relevant release, not inferred from mirror source. Foundation provides criteria; no new dependencies pinned in Git today.
+
+### 29.3. go-ioerrors — mandatory P0
+
+Use existing semantic error frame, standard Go errors.Is/As/Unwrap, stable Code, built-in Kind taxonomy, explicit tri-state RetryHint, safe PublicView. Map typed SQLite result codes at engine boundary to semantic domain conditions, not error-text parsing. Preserve sanitized necessary cause/classification; never wrap raw secret-bearing diagnostics into public or normal telemetry; PublicView is explicit projection, not heuristic redactor and Error() is internal diagnostic string. Use common codes where semantics match and EDB-specific codes for material distinctions (candidate: EDB_REVISION_CONFLICT, EDB_COMMIT_OUTCOME_UNKNOWN, EDB_STORAGE_FULL, EDB_CORRUPTION_DETECTED, EDB_KEY_UNAVAILABLE, EDB_DECRYPTION_FAILED, EDB_SCHEMA_INCOMPATIBLE, EDB_RESTORE_REQUIRED). No new Kind, no raw DSN/SQL/bind values/keys, no HTTP/gRPC/Temporal mapping in DB root. Retry hints do not authorize actual retry: only bounded safe engine/admission retries per ADR-050–059; read cancellation terminal; CAS failure requires reread/recompute caller policy, unknown outcome must reconcile, no auto replay of writes or generic retry wrapper. Preserve context cancellation/deadline distinction and rollback/unknown commit result; stable error catalog and safe details used by every adapter.
+
+### 29.4. Health and Runtime — application-owned lifecycle
+
+Core owns its intrinsic state machine (created/open/closing/closed, safe admission, in-flight drains, maintenance/TTL workers, DB resource state; exact names candidate), controlled Close and context; basic HealthSnapshot/Stats/Inspect or equivalent typed bounded diagnostics available without iohealth. No library-owned HTTP endpoint or monitoring loop. Health adapter converts snapshots/checks into caller-registered iohealth.CheckSpec/CheckFunc, uses stable per-instance names, no auto registration/global engine. Startup checks required schema/format/key/durable storage readiness; readiness refuses incompatible/unknown/corrupt/key-unavailable/maintenance-admission state when operation unavailable; local disk pressure or backup freshness may be degraded depending application policy. Liveness describes process and must not automatically restart a process for recoverable DB fault. No full integrity_check, checkpoint, backup, file repair, or key/network resolution on every probe; separate bounded diagnostic operation. iohealth v0.1.0 on-demand evaluation, Status vs Passing, no monitoring/repair, cooperative cancellation and no guarantee of stopping arbitrary blocked callbacks. Independent DB health and optional/required aggregation selected by app.
+
+Runtime adapter wraps caller-owned or factory-owned Database (one explicit lifecycle owner), Start validates and opens exact existing path (creation separately authorized), dependencies e.g. keys ready before protected DB; Drainer withdraws admission and drains active operations; Shutdown invokes one idempotent/defined Close, waits workers/checks according to accepted lifecycle, reports incomplete close instead of falsely stopped. Do not start duplicate TTL/maintenance workers in runtime if already DB-owned; external scheduler may request bounded operations only. Stop order app users/controllers first, DB second, keys/telemetry provider later as required. No runtime.Init or process signal handler inside DB. Runtime v0.1.1 supervises local tasks, not durable execution; Stopped terminal, new Runtime for restart. Reload classification: programmatic supported bounded tuning (after qualification) can prepare/commit/rollback; immutable path/engine/durability/schema/crypto policy changes require explicit maintenance or restart, never auto switch DB through YAML. Migration/restore/rotation not general runtime rollback. Config/secret reload publication is distinct from DB apply; failure leaves explicitly reported state; no automatic rollback of their already published snapshots. No external callbacks capable of reentry/blocking inside writer; respect admission and lock ordering.
+
+### 29.5. IOSignal telemetry
+
+Root provides opt-in small telemetry observer contract/counters/snapshots or equivalent explicit hooks; no-op default without OTEL SDK. Adapter receives caller-owned iosignal runtime, translates stable operation categories, bounded durations, outcomes and safe attributes into traces, metrics and structured logs; no Init/Shutdown/Flush of global/shared telemetry from DB. App controls transports/config/sampling, collector/Alloy, export, logs backend. Use existing IOSignal capabilities, not a new go-iologs dependency. Candidate counters/metrics: operation latency/count by stable operation/outcome, writer wait, reader/writer pool/admission, known commit/rollback/unknown outcome distinct, WAL/DB/maintenance sizes, cleanup/backups/restore/migration outcomes, crypto failure classes and key readiness (not key IDs), slow operation category without SQL, health. Restrict cardinality: no record IDs, arbitrary names/paths, ciphertext/plaintext, DSN, query/bind data, error strings; explicitly allowlisted bounded dimensions; do not rely solely on IOSignal denylist. Context correlation optional; avoid holding transaction writer while arbitrary observer/exporter calls or synchronous network I/O; collect bounded metadata and publish outside critical sections, failure/drop/panic contained, no durable state outcome depends on telemetry. No observer-owned hidden queue in default root. Telemetry separate from ADR-080–089 Watch/ChangeSet, resource events, durable outbox and audit; no semantics of delivery from spans/logs. Generic IOSignal SQL adapter not mandatory: December 17 inventory records SQL F-05/F-06/F-12 open; do not use wrapper around pinned modernc until independent result/transaction/cancel/driver-extension/backup API compatibility qualified. Recheck actual selected versions and known findings; no claim all current issues persist or are fixed.
+
+### 29.6. go-ioresource first-class persistence adapter
+
+go-ioresource remains pure domain contract: frozen typed Descriptor/Registry, immutable Resource values, definition/status/ownership/lifecycle, canonical hashes, validation result, independent revision/generation/version tokens, CommitGuard and Resource Event V1. go-ioedb supplies storage, Tx/CAS, typed collections, indexes, TTL, backup; adapter owns mapping between contracts, not controller/business state, orchestration, IAM, transport, external effects. Generic Data/Collection must not require every record to implement resource contracts.
+
+Candidate resource store: explicit descriptor registration and typed codec for lossless definition/spec/status/ownership/lifecycle and revision history/tombstone as applicable; mappings ResourceID to stable RecordID where qualified or explicit mapping, unique logical address incl. full scope and type per resource model, no automatic TTL of authoritative resources/history, explicit deletion/finalizer guard and domain retention. Verify canonical rehydration/roundtrip/strict codecs and hash stability; never assume generic JSON serialization captures unexported immutable fields. Do not change go-ioresource contract to persist; use supported codec APIs; if missing, separate upstream change request. Resource versions (RevisionID, Generation, StatusVersion, OwnershipVersion, LifecycleVersion, schema Version) stay independent from EDB row Revision/StorageGeneration. Under one managed WriteTx: read current authoritative resource, evaluate all populated CommitGuard conditions and unique logical address/creation absence against current state, preserve unrelated independently mutable parts, CAS current storage row, persist new resource and applicable immutable definition revision/tombstone, optional caller-owned event/outbox record atomically if same Database, commit known; semantic no-op no artificial event/revision. A row-level CAS can conservatively conflict unrelated concurrent updates; if supporting independent status/definition updates, re-read/re-evaluate documented domain guards and merge intended fields, never overwrite whole stale resource or auto replay unknown commit. Equal payload hash does not replace guard. Restore generation fences stale resource mutation candidates as well; adapters expose generation-bound observation/commit token in addition to original CommitGuard, including events/revision handles where applicable; never rewrite domain RevisionID just to fence stale storage. No cross-DB atomic operation.
+
+Resource Event V1 constructed from actual accepted semantic transition, not generic Watch event; no external event considered valid before confirmed commit, unknown result reconcile from durable state/outbox; publisher/transport/durable delivery app-owned. An app needing reliable event publication writes its explicit outbox in same Database Tx with unique operation/EventID and explicit recovery policy (no exactly-once claim). Do not build generic audit/outbox subsystem in adapter; optional application extension contract only if guard atomicity preserved. Never put protected field values in ChangeSet/Event hashes/diffs/diagnostics without approved classification (canonical hashes may leak low-entropy values); descriptors and secret handling reviewed explicitly. No resource preconditions reduced to a single generic row revision. Resource Adapter is optional for applications but proposed first-class P0 implementation/qualification target, not P1 add-on.
+
+### 29.7. Config and Secrets
+
+Core Options and validation independent from config parser. Application uses go-ioconfig v0.1.1 for fixed defaults/YAML/env/code composition and defensive typed snapshot, converts explicit DB options, validates conflicts/limits before create/open and permitted reload. No YAML file discovery or watch in root, no config source resolution on Tx path. Avoid redundant config library. If repeated mapping requires adapter, separate integration/config module only then; otherwise documented example suffices in P0. Options/source provenance belongs app; not store secrets in config.
+
+go-iosecrets v0.1.0 is a reference resolver (env/file/custom registered provider), successful cache and explicit Reload; failed reload preserves last-known-good, not proof key still authorized. Vault reserved, no automatic rotation/leases, no AEAD, KMS or nonce reservation contract. Optional integration/secrets converts allowlisted explicit application configured references to resolved material used by injected EDB KeyProvider/immutable snapshot. Core standard crypto/AEAD and key lifecycle/budget/encryption operation policy remain ADR-100–109; provider owns authorization, versions, usage reservation, revocation/fencing, rotation; resolver alone is not qualified production KeyProvider. Never automatically resolve a reference read from arbitrary documents. No network resolution under writer. Require provider file mode/owner/path checks beyond published file provider if needed, explicit env exposure policy, bound bytes/key format, keep key material outside DB/backup; no raw key logs or ordinary config. Explicit refresh/reopen or managed rotation after validation, fail closed for newly admitted operations if policy invalid/expired/revoked/unknown, never downgrade to plaintext. Advanced KMS/envelope/resumable key management remains standalone P1 per ADR-105; no mandatory go-iosecrets dependency for protected DB using other qualified provider.
+
+### 29.8. Higher-level components and boundaries
+
+go-ioiam owns identity, scope/authorization, audit/outbox and its persistence contract. EDB Namespace is storage partition, not auth tenant. App can store its own data and call IAM authorize/visibility; do not replace existing IAM SQLite/PostgreSQL backend, duplicate RBAC in EDB or claim direct EDB writes enforce IAM. Future IAM storage adapter requires separate IAM contract/gate. go-iocentrix orchestrates durable maintenance (scheduled backup, verification drills, retry-safe upload, migration approval) at service boundary; use EDB local operation IDs, acknowledge retries must be idempotent and unknown outcomes reconciled; no Temporal SDK in standard/adapter modules, no workflow or scheduler inside EDB. go-ioartifact can accept verified immutable Backup/Export artifacts via app publisher; EDB local publication and verification independent, no direct storage of external artifact lifecycle, no auto remote retention/delete; integrity reverify after transfer. Published v0.1.0 and evolving RC API/qualification differ per inventory, future bridge requires separate approval/evidence, not new release claim. ioThesa/backup products may orchestrate external transfer using their APIs with distinct credentials. go-iocentrix-admin/flow/auth/event, NATS, OTLP and transports belong at host boundary, not imported by embedded DB. No automatic migration or adoption by existing ioKeryx, ioCorax, ioKleis, ioSynodos, ioThesa.
+
+### 29.9. Integration qualification and deliverables
+
+Define explicit P0 adapter API requirements, independent release/version/dependency matrix and owner responsibilities in EDB-FDN-001; refine EDB-CORE-006 scope only in later approved roadmap. Source qualification includes exact released commits/tags, go.mod/Go toolchain requirements, dependency licenses/checksums, independent consumer with GOWORK=off no replace, module graph checks/go list -deps (root has only approved IOFabric dependency, no optional SDK/HTTP server or exporter unexpectedly brought by selected graph), CGO_ENABLED=0 Linux amd64/arm64 builds, measured binary size/RSS startup/read/write/maintenance with root and each adapter and combined service profile. Existing runtime may transitively select different iosignal versions: test MVS graph combinations no upgrade-by-surprise, do not modify released upstream libs silently. Adapter tests: health purity/timeout/required vs optional; runtime ownership/drain/cancel/reload and rollback readiness; telemetry nil/disabled/panic/full/slow hooks, no secrets and unknown outcomes distinct; config valid/invalid/reload/restart classification; secrets provider unavailable/wrong version/reload stale/revoked and nonce policy bounds; resource guards, ID/schema codec roundtrip, independent status/definition conflicts, lifecycle/deletion, no-op, revision history, restore-generation stale candidate, known/unknown outcomes and same-DB atomic outbox; one app passing app-owned auth/orchestration and another standalone utility with zero optional modules. No production service access, local/test fixtures only. Roadmap, adapter release ordering, exact signatures/budgets subject to owner approval and measured qualification. No implementation authorized.
+
+### 29.10. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-120 | Minimal root: only go-ioerrors mandatory IOFabric dependency; programmatic use and native lifecycle independent of app stack | PROPOSED |
+| ADR-121 | First-class opt-in adapters as independently versioned nested Go modules; one-way dependency, no global init, explicit release/compatibility matrix | PROPOSED |
+| ADR-122 | go-ioerrors semantic codes/kinds/retry hints, safe causes/public projection; no transport mapping or automatic unknown-outcome retry | PROPOSED |
+| ADR-123 | Optional go-iohealth adapter, bounded side-effect-free state/checks, app selects aggregation and probes | PROPOSED |
+| ADR-124 | Optional go-ioruntime adapter, one lifecycle owner, drain/close/reload boundaries; no duplicated workers or implicit migration/restore | PROPOSED |
+| ADR-125 | Optional go-iosignal telemetry adapter with no-op default, caller-owned runtime and safe bounded hooks; not Watch/outbox/audit | PROPOSED |
+| ADR-126 | First-class optional go-ioresource persistence adapter: pure domain contracts, atomic all-condition CommitGuard/CAS, independent domain/storage versions, postcommit Resource Event semantics | PROPOSED |
+| ADR-127 | go-ioconfig application boundary and explicit options mapping; separate adapter only if real reusable code warrants, no YAML/reload in root | PROPOSED |
+| ADR-128 | Optional go-iosecrets resolver adapter, explicit qualified EDB KeyProvider/key-use policy remains independent; no claimed Vault/rotation/AEAD from resolver | PROPOSED |
+| ADR-129 | IAM/Centrix/Artifact and future components app-owned; independent compatibility, security, resource and cold-consumer gate for adapters | PROPOSED |
+
+Next: discussion and approval of ADR-120–129, then engine qualification / PoC scope / benchmarks / fault scenarios.
 
 
 **End of document.**
