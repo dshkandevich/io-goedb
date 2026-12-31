@@ -429,3 +429,37 @@ func TestTTLIndexedCleanupAndWorkerDrain(t *testing.T) {
 		t.Fatal("worker leak")
 	}
 }
+
+func TestTTLUncertainCleanupAndUnknownConsume(t *testing.T) {
+	ctx := context.Background()
+	d, c, clock, _, _ := ttlFixture(t, TTLPolicy{})
+	r, e := c.Insert(ctx, basicModel{Name: "due"}, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	clock.advance(time.Second)
+	clock.mu.Lock()
+	clock.trusted = false
+	clock.mu.Unlock()
+	if result, e := d.CleanupExpired(ctx, 1); e == nil || result.Deleted != 0 {
+		t.Fatal("untrusted destructive cleanup")
+	}
+	if e = d.engine.Read(ctx, func(conn *sqlite3.Conn) error {
+		_, e := readStored(conn, c.binding, r.ID, d.Metadata().GenerationID)
+		return e
+	}); e != nil {
+		t.Fatal("untrusted cleanup deleted physical row")
+	}
+	other, otherCollection, _, _, _ := ttlFixture(t, TTLPolicy{})
+	live, e := otherCollection.Insert(ctx, basicModel{Name: "one time"}, InsertOptions{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = other.engine.WithWriterConnection(ctx, func(conn *sqlite3.Conn) error { conn.CommitHook(func() bool { return false }); return nil }); e != nil {
+		t.Fatal(e)
+	}
+	consumed, e := otherCollection.Consume(ctx, live.ID, live.Revision, MutationContext{})
+	if e == nil || consumed.ID.Valid() {
+		t.Fatal("unknown consume returned success/payload")
+	}
+}

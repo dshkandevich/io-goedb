@@ -395,3 +395,9 @@ worker before native drain/owner release, retry after timeout. CleanupStats know
 committed deletion total and last selected-backlog lag/time/duration, not full backlog
 count. Expired observer reason only confirmed physical deletion, no event at deadline
 or durable audit. No per-record timer or automatic VACUUM.
+
+CORE-004 integrity: Quick checks TTL policies/system index, Full also actual envelope
+expiry policy/range/max lifetime. Protected/key checks remain explicitly NOT_CHECKED
+until005. Absolute deadlines survive native Close/reopen, no restart reset. Tests prove
+process-local behavior/local native disk, not physical power/restore revocation.
+No persisted time floor/attestation; strict app clock readiness/continuity required.

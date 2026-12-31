@@ -145,13 +145,11 @@ func TestSchemaBuilderConstraints(t *testing.T) {
 	if _, e = NewSchema[model](1).Field("name", FieldOptions{}).Field("name", FieldOptions{}).Build(); e == nil {
 		t.Fatal("duplicate declaration")
 	}
-	type ambiguous struct {
-		A string `json:"same"`
-		B string `json:"same"`
-	}
-	if _, e := NewSchema[ambiguous](1).Build(); e == nil {
+	ambiguous := reflect.StructOf([]reflect.StructField{{Name: "A", Type: reflect.TypeFor[string](), Tag: `json:"same"`}, {Name: "B", Type: reflect.TypeFor[string](), Tag: `json:"same"`}})
+	if _, e := compileObject(ambiguous, "", map[string]FieldOptions{}, map[string]bool{}, map[reflect.Type]bool{}, 0); e == nil {
 		t.Fatal("duplicate tags")
 	}
+
 	type unsupported struct {
 		Any any `json:"any"`
 	}

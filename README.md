@@ -57,3 +57,5 @@ Sprint 01: CORE-001 implemented (24/24 AC), experimental typed schema/manifest/c
 CORE-002 implemented: native indexes, bounded typed query/keyset, scoped Tx/CAS/Batch/GetMany/GetOrCreate ([evidence](docs/reports/EDB-CORE-002.md)); experimental format3, no migration/stability claim. CORE-003/004 remain pending.
 
 CORE-003 implemented: validated resources/admission, native checkpoint/stat/health, bounded Quick/Full verification and explicit maintenance prerequisites ([report](docs/reports/EDB-CORE-003.md)). CORE-004 pending; no full Sprint/QA/production claim.
+
+CORE-004 implemented: absolute TTL/trusted clock/visibility/CAS expiry/Consume/exact expired reuse/indexed bounded cleanup ([report](docs/reports/EDB-CORE-004.md)). All four steps submitted for single Sprint Gate; regression/reviewer and Owner Acceptance PENDING. Current experimental Core format4; no automatic upgrade.

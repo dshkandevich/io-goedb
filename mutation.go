@@ -201,7 +201,7 @@ func readStored(c *sqlite3.Conn, b catalogCollection, id RecordID, g StorageGene
 	r.created = s.ColumnInt64(2)
 	r.updated = s.ColumnInt64(3)
 	r.schema = uint32(s.ColumnInt64(4))
-	if r.created <= 0 || r.updated < r.created || s.ColumnInt64(4) != int64(b.Def.Schema.Version) {
+	if r.created <= 0 || r.created > 253402300799999999 || r.updated > 253402300799999999 || r.updated < r.created || s.ColumnInt64(4) != int64(b.Def.Schema.Version) {
 		return r, rejection("EDB_INVALID_RECORD")
 	}
 	if s.ColumnType(5) != sqlite3.NULL {
@@ -214,6 +214,9 @@ func readStored(c *sqlite3.Conn, b catalogCollection, id RecordID, g StorageGene
 		return r, rejection("EDB_INVALID_RECORD")
 	}
 	if b.Def.Schema.TTL.Mode == "Disabled" && r.expiry != nil || b.Def.Schema.TTL.Mode == "Required" && r.expiry == nil {
+		return r, rejection("EDB_INVALID_RECORD")
+	}
+	if r.expiry != nil && b.Def.Schema.TTL.MaxLifetime > 0 && time.UnixMicro(*r.expiry).After(time.UnixMicro(r.created).Add(b.Def.Schema.TTL.MaxLifetime)) {
 		return r, rejection("EDB_INVALID_RECORD")
 	}
 	if r.expiry != nil && (*r.expiry <= 0 || *r.expiry > 253402300799999999) {

@@ -1,6 +1,6 @@
 # EDB-CORE-004 — implementation evidence
 
-Date2026-12-31. Technical IN PROGRESS; Owner Acceptance PENDING AT SPRINT LEVEL.
+Date2026-12-31. Technical PASS; Owner Acceptance PENDING AT SPRINT LEVEL.
 Prerequisite CORE-003 published PASS/readback `b16c53f6de7c3a91d0cd1a937331118c8b926079`,
 starting step HEAD. Same engine/root/pins, no dependencies/P1/adapters/reviewer.
 
@@ -76,3 +76,58 @@ row, committed Expired metadata/count, explicit worker startup on reopen and obs
 Close/done no worker leak. C004-AC-16–20 supporting PASS. G4 integrity/integration next.
 
 G2 published/readback `37044f430e0ee3e7d9c4b1475375830795c17b08`.
+
+## G4 — integrity / cross-feature / step exit
+
+G3 published/readback `519ab44e8fc58d42a6505762c67e71148e5b93b1`.
+Quick/Full TTL policy/system-index + actual envelope checks, Disabled/Required/null/
+range/max-lifetime and schema/canonical payload validation; protected keys remain
+NOT_CHECKED. SprintComposition retained as final end-to-end: typed Create/manifest/
+indexed query/CAS/Tx/Touch/stats/checkpoint/Full Verify/expiry/cleanup/Close/reopen.
+No physical process/power/restore security guarantee; native absolute deadline reopen
+already proved. Strict clock readiness/continuity remains application-owned, no
+persistent floor or silent clock repair. No Core005/P1/backup activation/adapters.
+
+Checks pinned GOTOOLCHAIN=go1.27.5 GOWORK=off:
+- CGO0 scoped `go test . ./internal/sqlite -run 'TestTTL|TestSprintComposition|TestBulk|TestConcurrentUnique|TestTransactions|TestCASNoop|TestQuery|TestResource|TestCheckpoint|TestCriticalPressure|TestVerifyActualRecords|TestMaintenanceDrain|TestPublic|TestWriterCancellationAndPanicRollback' -count=1 -timeout 60s`: PASS root0.114s/engine0.015s.
+- CGO1 focused `go test -race . -run 'TestTTL|TestSprintComposition' -count=1 -timeout 90s`: PASS1.302s.
+- Additional uncertain cleanup retains physical row / native commit veto Consume returns no success/payload, plus schema duplicate tag fixture expressed dynamically (avoids static vet fixture diagnostic): targeted tests PASS.
+No full suite/reviewer before final Sprint Gate. Full final regression includes all
+retained tests. go.mod/go.sum unchanged, no extra dependency or optional SDK.
+
+| ID | Status | Evidence |
+| --- | --- | --- |
+| C004-AC-01 | PASS | WithTTL/normalizeTTL, persisted schema/format4 policy + exact system index/catalog checks |
+| C004-AC-02 | PASS | expiryAt mutual exclusivity/range/precision/default; queued writer deadline fixture |
+| C004-AC-03 | PASS | TTLPolicyClockAndAbsoluteDeadline actual microsecond expiry/reopen, unchanged CreatedAt |
+| C004-AC-04 | PASS | injected fakeClock wall/elapsed/trust, nondecreasing/sticky uncertainty and health |
+| C004-AC-05 | PASS | strict explicit provider, untrusted read/Consume/cleanup denial, app continuity limits documented |
+| C004-AC-06 | PASS | TTLVisibilityAllPathsAndExpiryCAS + SQL outside NOT/OR, GetMany fresh snapshot |
+| C004-AC-07 | PASS | strict historical snapshot reject; non-strict point-time bounded snapshot/fresh next read |
+| C004-AC-08 | PASS | same executor current expiry/guard for Replace/Delete/Batch/GetOrCreate, no implicit renewal |
+| C004-AC-09 | PASS | Touch/Set/Clear current CAS, fresh revision/time, CreatedAt/payload/expiry no-op preserved |
+| C004-AC-10 | PASS | before/at/after/default/override/NULL, queued writer fresh clock, jump/reopen fixtures |
+| C004-AC-11 | PASS | exact primary/all-native unique conflict selection, same collation/presence/partial rules |
+| C004-AC-12 | PASS | bounded16 conflict/count/bytes, same-Tx clock/revision recheck and native final UNIQUE |
+| C004-AC-13 | PASS | TTLNativeUniqueReuseAndRollback live+expired multiple conflicts preserve rows; fresh revision/creation |
+| C004-AC-14 | PASS | Consume common delete/visibility/CAS, native unknown veto returns zero payload/result |
+| C004-AC-15 | PASS | 8 concurrent Consume one winner, expiry/stale token/normal reopen absence through delete persistence |
+| C004-AC-16 | PASS | TTLIndexedCleanupAndWorkerDrain actual EXPLAIN expiry index, ordered bounded SELECT |
+| C004-AC-17 | PASS | one explicit opt-in worker, bounded chunk/interval/time/fairness, zero default disabled |
+| C004-AC-18 | PASS | same-Tx selection/current expiry/revision executor, rollback/no unknown successful count |
+| C004-AC-19 | PASS | known deleted/selected lag/last success/duration/ClockReady, committed metadata Reason Expired |
+| C004-AC-20 | PASS | touched live row survives cleanup, worker startup/done/Close, shared writer independent DB mechanism |
+| C004-AC-21 | PASS | Quick/Full TTL policy/index/envelope invariants; protected/key checks remain NOT_CHECKED |
+| C004-AC-22 | PASS | native deadline reopen no reset/worker dependency; physical/restore limitations explicit |
+| C004-AC-23 | PASS | scoped cross-feature tests + SprintComposition query/index/CAS/Tx/TTL/pressure/lifecycle |
+| C004-AC-24 | PASS | this 24 AC report, boundaries unchanged, no per-step reviewer; final S-G1 next |
+
+Technical **PASS**, G0–G4/24 AC. Owner Acceptance **PENDING AT SPRINT LEVEL**.
+Git start `b16c53f6de7c3a91d0cd1a937331118c8b926079`,
+G0 `db5cd371315e3e209f441e7bfe4f54301a993905`,
+G1 `242063a9452b59a484e10fb4b59529186221a429`,
+G2 `37044f430e0ee3e7d9c4b1475375830795c17b08`,
+G3 `519ab44e8fc58d42a6505762c67e71148e5b93b1`.
+G4 containing SHA in cumulative sprint report after push/readback. No own-SHA fiction.
+After publication only parent S-G1/regression/one independent cumulative review;
+STOP before Sprint02/Core005, Owner Acceptance remains pending.

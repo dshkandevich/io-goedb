@@ -127,7 +127,7 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 	if e != nil {
 		return out, e
 	}
-	out.Checks = append(out.Checks, CheckResult{"TTL", "NOT_CHECKED", "not active before CORE-004"}, CheckResult{"ProtectedKeys", "NOT_CHECKED", "CORE-005 deferred"})
+	out.Checks = append(out.Checks, CheckResult{"TTL", "PASS", "policy/system index; Full also validates record envelope"}, CheckResult{"ProtectedKeys", "NOT_CHECKED", "CORE-005 deferred"})
 	out.Passed = true
 	for _, c := range out.Checks {
 		if c.Status == "FAIL" || mode == FullVerify && c.Name == "Records" && c.Status != "PASS" {
