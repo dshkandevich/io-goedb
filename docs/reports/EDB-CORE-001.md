@@ -75,3 +75,34 @@ FDN no-upgrade and injected bootstrap DDL failure/no subsequent Ready.
 C001-AC-05–09 PASS at G1 (immutable public builder finalized G2).
 C001-AC-17–19 partial supporting evidence; executable compatibility pending G3.
 No reviewer, broad regression or pin/dependency change. G2 next.
+
+## G2 — schema builder / strict standard wire types
+
+G1 published/read back `fc218857e2b416c1ba237cca24c0f2787c0ca60b`.
+Immutable Schema[T] + separate builder derives only tagged object shape; all ordinary
+fields require explicit required policy. Optional/nullable uses Presence[T]; pointers
+that would conflate missing/null are rejected. Enum/ranges/UTF-8 byte lengths,
+decoded byte length, collection elements, 64 KiB document, depth16/elements1024
+limits are explicit. Unsupported any/ambiguous tags/pattern/strong reference rejected.
+Static typed defaults only at create missing fields; no read/replace backfill.
+Exact int/uint≤MaxInt64, finite float, boolean, string aliases/enum, Base64 bytes,
+fixed UTC six fractional digits time (submicroseconds rejected), signed duration
+nanos, valid UUIDv7 soft references, typed nested objects/arrays/string-key maps.
+No silent float conversion for integers. Strict JSON parser rejects duplicates,
+unknowns, type mismatch and depth/size overflow before typed decode.
+
+Focused `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestSchema' -count=1 -timeout 60s`: exit0, PASS (0.002 s).
+Tests: TestSchemaExactTypesAndPresence, TestSchemaRawValidation,
+TestSchemaBuilderConstraints, TestSchemaManifestImmutability. Includes MaxInt64
+roundtrip, overflow, NaN/Inf, time precision, UUID, null/false/zero/empty, unknown,
+duplicate keys, array/map element type, immutable builder copies, unsupported
+constraints, same wire contract across renamed Go models. C001-AC-10–13 PASS;
+AC-14 static defaults PASS, executable validator runtime registration in G3.
+Initial compile failed on adjacent `<-` token in numeric comparison; fixed syntax
+with spaced negative comparison, focused compile/test then PASS. No pins changed.
+
+G2 publication preflight found remote ahead by owner-authored documentation commit
+`51964cabb9c1b30d558bf6c67a4469a548065caf` (Sprint02 specifications). Publication
+stopped before commit/push; inspected diff, safely fast-forwarded without changing
+staged G2 or unstaged G3 work. AGENTS reread; Sprint02 remains NOT AUTHORIZED.
+No reset/stash/rebase/force used. G2 candidate staged before subsequent G3 work.

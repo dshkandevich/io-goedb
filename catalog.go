@@ -41,6 +41,8 @@ type descriptor struct {
 	ValidatorVersion uint32
 }
 type fieldDescriptor struct {
+	Bits                          int
+	MinFloat, MaxFloat            *float64
 	Path, Kind, Codec             string
 	CodecVersion                  uint32
 	Parameters                    string

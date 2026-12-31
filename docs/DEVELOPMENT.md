@@ -168,3 +168,20 @@ atomically under ownership. Failed Create can retain an incomplete private direc
 never reuse it with Open/reset. Description limits 4096 UTF-8 bytes; names use ASCII
 letters/digits/underscore/hyphen, 1–128 bytes, reserved _ioedb_ prefix rejected.
 Open performs structural catalog/physical checks, never migration or record repair.
+
+### Strict schemas (G2)
+
+Use `NewSchema[T](version).Field("json.path", FieldOptions{Required:true}).Build()`;
+then `schema.Manifest("namespace", "collection")` and `Compose` selected modules.
+Every exported stored field has an explicit JSON tag; `json:"-"` excluded. Embedded,
+ambiguous, arbitrary interface/pointer shapes are rejected. Required/nullable/default
+are independent. Optional/nullable fields use `Presence[T]{Present:true, Null:true}`
+or `{Present:true,Value:zero}`; absent Present means missing. omitempty is not policy.
+`Encode`/`CanonicalJSON`/`Decode` validate canonical wire; detached values cannot write.
+Bounds: documents64KiB, depth16, elements1024, fields128/object; UTF-8 string byte
+length, decoded bytes length, container element count. Timestamps fixed UTC six
+fractional digits, submicroseconds rejected; signed integer/duration exact, uint≤MaxInt64,
+finite floats, canonical Base64 and UUIDv7. Standard nil slice/map is JSON null and
+needs nullable Presence; use empty slice/map for empty. Static defaults must have the
+exact field Go type; applied only missing on create. Pure validators/typed custom
+codecs are explicit per-DB registry contracts in G3; no global init or SQL/provider IO.
