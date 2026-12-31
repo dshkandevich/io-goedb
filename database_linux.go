@@ -24,6 +24,7 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
+	maintenance     maintenanceState
 	resources       ResourceOptions
 	readers         int
 	observer        chan<- CommitMetadata

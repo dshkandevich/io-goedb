@@ -306,3 +306,13 @@ Pending includes active and waiting calls; reject overflow, never spawn queued w
 Reserve16MiB/warning-free64MiB/critical-free16MiB/WAL target64MiB/temp target16MiB
 are engineering targets, not reserved space or filesystem quota. No global memory/GC/
 umask/environment overrides. Native arm64/resources target qualification remains QA003.
+
+### Checkpoint / stats (CORE-003 G1)
+
+Checkpoint(ctx,Passive/Full/Restart/Truncate) shares writer admission outside Tx;
+bounded busy/context, result reports log/checkpointed frames and Deferred. No WAL/SHM
+unlink, no extra connection or worker; native auto-checkpoint remains active. Stats
+never checkpoints: physical bytes/page/free metrics current, logical frame progress
+cached from LastCheckpoint.At. OldestRead is connection occupancy age (not proof of
+SQLite snapshot creation time); WriterWait cumulative admission time. WAL target not
+hard cap. Long readers can defer progress; release them before explicit truncate.

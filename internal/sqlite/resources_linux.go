@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/ncruces/go-sqlite3"
@@ -107,4 +108,71 @@ func (d *DB) roleConfigure(c *sqlite3.Conn, ro bool) error {
 		return configureResources(c, ro, d.resources)
 	}
 	return configure(c, ro)
+}
+
+// StorageStats is a bounded metadata snapshot; it never checkpoints or scans records.
+type StorageStats struct {
+	MainBytes, WALBytes, SHMBytes, FreeBytes uint64
+	PageCount, PageSize, FreePages, MaxPages int64
+	Active                                   int
+	WriterWait, OldestRead                   time.Duration
+}
+
+func (d *DB) StorageStats(ctx context.Context) (StorageStats, error) {
+	var out StorageStats
+	e := d.Read(ctx, func(c *sqlite3.Conn) error {
+		for _, x := range []struct {
+			name string
+			dst  *int64
+		}{{"page_count", &out.PageCount}, {"page_size", &out.PageSize}, {"freelist_count", &out.FreePages}, {"max_page_count", &out.MaxPages}} {
+			text, e := scalar(c, "PRAGMA "+x.name)
+			if e != nil {
+				return e
+			}
+			n, e := strconv.ParseInt(text, 10, 64)
+			if e != nil {
+				return e
+			}
+			*x.dst = n
+		}
+		var st syscall.Statfs_t
+		if e := syscall.Fstatfs(int(d.owner.dir.Fd()), &st); e != nil {
+			return e
+		}
+		out.FreeBytes = st.Bavail * uint64(st.Bsize)
+		for _, x := range []struct {
+			name string
+			dst  *uint64
+		}{{"database.edb", &out.MainBytes}, {"database.edb-wal", &out.WALBytes}, {"database.edb-shm", &out.SHMBytes}} {
+			var stat syscall.Stat_t
+			fd, e := syscall.Openat(int(d.owner.dir.Fd()), x.name, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+			if e == syscall.ENOENT {
+				continue
+			}
+			if e != nil {
+				return e
+			}
+			e = syscall.Fstat(fd, &stat)
+			syscall.Close(fd)
+			if e != nil {
+				return e
+			}
+			if stat.Size > 0 {
+				*x.dst = uint64(stat.Size)
+			}
+		}
+		d.mu.Lock()
+		out.Active = d.active
+		out.WriterWait = d.waits
+		now := time.Now()
+		for _, started := range d.readerStarted {
+			age := now.Sub(started)
+			if age > out.OldestRead {
+				out.OldestRead = age
+			}
+		}
+		d.mu.Unlock()
+		return nil
+	})
+	return out, e
 }
