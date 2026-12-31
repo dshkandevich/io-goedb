@@ -2,13 +2,13 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.0\
+**Версия:** 1.1\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management, Watch, Migrations, Security, Backup / Restore / Logical Export / Recovery и IOFabric Integration и Engine Qualification Design; архитектурный baseline консолидирован, техническая квалификация впереди\
+**Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.0 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.1 актуализирует v1.0 по ADR-140.
 
-> Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
+> Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
 ## 1. Зачем создаём go-ioedb
 
@@ -34,7 +34,7 @@ DVUE развивает линейку Go-продуктов: ioKeryx (корп�
 | ADR-010 | Существующие архитектуры ioKeryx, ioSynodos, ioCorax и иных продуктов не пересматриваются автоматически | Ограничение scope            |
 | ADR-011 | Hybrid Document Model: JSON payload, метаданные в SQL-колонках, отдельная физическая таблица на коллекцию, нативные индексы SQLite, транзакции между коллекциями одной базы, без собственного ORM и движка | ACCEPTED (владелец) |
 
-Термин «основной кандидат» не означает подтверждённую production-ready конфигурацию. Версии драйвера, API и бюджеты производительности не утверждены. ADR-005–010 подлежат детализации в Foundation. Решение ADR-011 принято; PoC должен квалифицировать выбранный layout, а единая таблица остаётся сравнительным baseline, не альтернативой по умолчанию. Публикация этого документа разрешена владельцем; реализация, PoC и спринты не запускались. ADR-012–023 утверждены владельцем 2026-12-31; детали реализации и API остаются предметом проектирования.
+Начальные ADR-001–010 сохранены с исходными статусами; ADR-140 окончательно выбирает SQLite/ncruces и заменяет сравнительный PoC. ADR-011 hybrid layout остаётся нормативным. Версия драйвера, конкретные API и численные бюджеты уточняются в реализации/QA.
 
 ## 3. Почему SQLite, а не собственный RAM + Disk Engine
 
@@ -45,14 +45,14 @@ DVUE развивает линейку Go-продуктов: ioKeryx (корп�
 3. `go-memdb + Disk Snapshots` — собственная атомарная замена файлов, поколение, контрольная сумма, `fsync` файла и директории, обработка неопределённого результата, защита от устаревшего Flush. Простая модель для редко изменяемой небольшой конфигурации, но полное сохранение увеличивает дисковую нагрузку.
 4. `go-memdb + bbolt` — RAM-индексы и объектная модель плюс инкрементальная транзакционная персистентность. Требует координатора: disk commit до RAM publish, обработка падения между двумя Commit, Dirty Set, запрет устаревшего Flush, восстановление индексов, контроль памяти. Сложность оправдана только при доказанном выигрыше.
 5. `BadgerDB` — зрелый KV с native TTL и транзакциями; отдельный RAM-only режим без дисковой персистентности; вторичные прикладные индексы собственные. LSM, compaction и память требуют квалификации для малых Edge.
-6. `NutsDB`, `CloverDB`, `BoltHold`, `BadgerHold`, `Pebble` и другие — изучены как альтернативы; не входят в обязательную первую волну PoC. Обёртки с отдельными индексами требуют проверки атомарности и TTL.
-7. `SQLite + modernc` — готовые транзакции, индексы, запросы, WAL, backup API, переносимый формат. Нет автоматического TTL, но его реализация на индексированном `expires_at` гораздо проще разработки собственного дискового движка.
+6. `NutsDB`, `CloverDB`, `BoltHold`, `BadgerHold`, `Pebble` и другие — изучены как альтернативы; не входят в действующий roadmap. Обёртки с отдельными индексами требуют проверки атомарности и TTL.
+7. `SQLite + ncruces` — готовые транзакции, индексы, запросы, WAL, backup API, переносимый формат. Нет автоматического TTL, но его реализация на индексированном `expires_at` гораздо проще разработки собственного дискового движка.
 
 ### 3.2 Сравнение
 
 | Свойство                     | SQLite                           | go-memdb + snapshots       | go-memdb + bbolt             | BadgerDB                    | Any Store v2                 |
 | ---------------------------- | -------------------------------- | -------------------------- | ---------------------------- | --------------------------- | ---------------------------- |
-| Без сервера и CGO            | Да через modernc                 | Да                         | Да                           | Да                          | Да (заявлено)                |
+| Без сервера и CGO            | Да через ncruces                 | Да                         | Да                           | Да                          | Да (заявлено)                |
 | Дисковая транзакционность    | Готовая                          | Собственный протокол       | bbolt + координатор          | Готовая                     | Собственный движок Any Store |
 | Полнотекстовый/JSON поиск    | SQLite JSON, FTS5 проверить      | Доп. индекс                | Доп. индекс                  | Доп. индекс                 | Заявлен                      |
 | Вторичные/составные индексы  | Готовые                          | memdb                      | memdb                        | Собственные                 | Готовые                      |
@@ -113,7 +113,7 @@ Any Store v2 функционально очень интересен: доку�
    namespace / CRUD / Tx / CAS / TTL / watch / backup
                          |
             SQLite provider (internal)
-                 modernc.org/sqlite
+                 ncruces/go-sqlite3
                          |
               store.db (+ WAL / SHM)
 ```
@@ -206,7 +206,7 @@ err = users.Delete(ctx, user.ID)
 
 ## 8. Персистентность и SQLite operational contract
 
-Предварительный baseline производственной квалификации — WAL, `synchronous=FULL` для постоянных критичных данных, `foreign_keys=ON` там, где используются FK, проверяемые `busy_timeout`, page cache, pool sizes и checkpoint policy. Параметры, имеющие connection scope, применяются ко всем соединениям. Не полагаться на случайно установленный PRAGMA в одном соединении пула. Проверять активные параметры при startup, pin выбранные версии SQLite/modernc и Go/libc зависимостей. WAL предполагает локальную файловую систему с корректными locks/fsync; не использовать сетевой FS без отдельной квалификации.
+Предварительный baseline производственной квалификации — WAL, `synchronous=FULL` для постоянных критичных данных, `foreign_keys=ON` там, где используются FK, проверяемые `busy_timeout`, page cache, pool sizes и checkpoint policy. Параметры, имеющие connection scope, применяются ко всем соединениям. Не полагаться на случайно установленный PRAGMA в одном соединении пула. Проверять активные параметры при startup, pin выбранные версии SQLite/ncruces и Go зависимостей. WAL предполагает локальную файловую систему с корректными locks/fsync; не использовать сетевой FS без отдельной квалификации.
 
 Семантика трех ранее обсуждённых режимов пересмотрена для одного дискового движка:
 
@@ -266,11 +266,11 @@ Watch — уведомление перечитать актуальное со�
 
 ## 13. Roadmap — от Foundation до v0.1.0
 
-Канонический консолидированный план: [ROADMAP.md](../ROADMAP.md). Статус всех исполняемых задач NOT STARTED; EDB-FDN-001 имеет подготовленное ТЗ, а не технический PASS. Публикация архитектуры не является командой на запуск. Сохранены EDB-FDN/POC/GATE/QA/REL IDs. Прежняя предварительная нумерация EDB-CORE-005/006 заменена до старта: EDB-CORE-005 Security, 006 Backup / Restore / Logical Export / Recovery, 007 Migrations, 008 IOFabric Integration. Watch исключён из Core и является отдельным P1. Сохранены остальные Core IDs 001–004. Это плановая перенумерация неисполненных задач, не изменение принятой семантики ADR. Ссылки на старый EDB-CORE-006 в §25/29 обозначали предварительный Integration scope, теперь EDB-CORE-008.
- 
-P0 critical path: EDB-FDN-001 → EDB-POC-001 → EDB-POC-002 → disposition EDB-POC-003 → EDB-POC-004 → EDB-GATE-001 owner selection → CORE-001..008 → QA-001..004 → REL-001. Mandatory P0 local Backup API inside library, not external service, and verified recovery before destructive migrations. All P1 stages independently authorized after P0 release; no automatic execution. Product integration only by separately approved project. Exact task AC, checkpoint and evidence packages for later implementation are prepared separately, after each relevant gate. Design contract and benchmark candidate thresholds are not evidence of runtime PASS.
+Канонический план: [ROADMAP.md](../ROADMAP.md) v1.1. P0: EDB-FDN-001 → CORE-001..008 → QA-001..004 → REL-001. EDB-POC-001..004 и EDB-GATE-001 отменены до старта по ADR-140. FDN authorized / NOT STARTED, все последующие стадии требуют отдельного разрешения. CORE-005 Security, CORE-006 native Backup/Restore/Export/Recovery, CORE-007 Migrations, CORE-008 Integration; шесть независимых P1 сохраняются. No production readiness from selection alone.
 
-## 14. Общий тестовый контракт PoC
+## 14. Общий тестовый контракт PoC (historical)
+
+> Historical original test contract; no standalone execution. ADR-140 maps applicable coverage to implementation and QA; comparative workloads and approval gates are retired.
 
 ### Dataset и workloads
 
@@ -322,9 +322,7 @@ P0 critical path: EDB-FDN-001 → EDB-POC-001 → EDB-POC-002 → disposition ED
 
 ## 15. Текущий статус и следующие решения
 
-Основная архитектура консолидирована в [ADR-REGISTER.md](ADR-REGISTER.md). 129 детальных ADR (011–139) приняты; начальные ADR-001–010 сохранены с исходным статусом и последующими разрешениями. Не принимать архитектурный ACCEPTED за engine qualification или release readiness.
-
-Следующий исполняемый этап — [EDB-FDN-001](../tasks/EDB-FDN-001.md), но только по отдельной команде владельца. Он фиксирует exact pins, критерии, бюджеты и план экспериментального стенда, без PoC. Далее отдельное Owner Acceptance и разрешение EDB-POC-001. [Roadmap](../ROADMAP.md) — канонический порядок. [Дискуссия о встроенном Backup Manager](BACKUP-API-DISCUSSION.md) — будущий блок, не изменение принятого ADR-110–119 и не блокер обязательного native Backup API P0.
+[ADR-REGISTER.md](ADR-REGISTER.md): 140 IDs, 130 detailed ADR-011–140 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -342,7 +340,7 @@ P0 critical path: EDB-FDN-001 → EDB-POC-001 → EDB-POC-002 → disposition ED
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.0: ADR-011–139 ACCEPTED, SQLite + modernc основной кандидат, ncruces полный challenger, bbolt control; окончательный production driver после EDB-GATE-001. Читай текущий документ, [ADR-REGISTER.md](ADR-REGISTER.md), [ROADMAP.md](../ROADMAP.md) и [EDB-FDN-001.md](../tasks/EDB-FDN-001.md). Не запускать FDN, PoC, реализацию, тестовые стенды, тесты или релизы без отдельной команды. Core Native Backup / Restore / Export / Recovery — P0; отдельный будущий разговор о Backup Manager/автоматизации в [BACKUP-API-DISCUSSION.md](BACKUP-API-DISCUSSION.md). Не пересматривать существующие продукты автоматически.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.1: ADR-140 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -488,10 +486,10 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 11. Security / Encryption / Secret Integration — ACCEPTED (ADR-100–109); Blind Index и Advanced Key Management — два отдельных P1-этапа.
 12. Backup / Restore / logical export / recovery — ACCEPTED (ADR-110–119).
 13. IOFabric integration (go-ioresource и другие библиотеки) — ACCEPTED (ADR-120–129).
-14. Engine qualification / PoC scope / benchmarks / fault scenarios — ACCEPTED (ADR-130–139).
+14. Engine qualification (ADR-130–139) historical; ADR-140 final decision, no comparative PoC.
 15. Foundation package EDB-FDN-001 и консолидированный roadmap — подготовлены; выполнение требует отдельного разрешения.
 
-Никаких работ по реализации, запуску PoC или спринтов по факту публикации документа.
+Публикация архитектуры не является техническим выполнением; актуальная авторизация — ADR-140.
 
 ## 19. Schema & Type System — архитектурное решение
 
@@ -580,7 +578,7 @@ Name: required, nonempty string, length limit; Enabled: required bool (false val
 
 Field policies: отдельный Schema Builder утверждён. Открытые детали реализации: допустимые map/bytes/custom codecs P0, точность time, presence-wrapper, canonical hashing, ограничения вложенности и семантика миграции. Далее — Index Management (раздел 20).
 
-Справочные источники: [SQLite JSON functions](https://www.sqlite.org/json1.html), [Go encoding/json](https://pkg.go.dev/encoding/json). Production-поведение и поддержка версий проверяются на pinned dependencies в EDB-FDN-001/PoC.
+Справочные источники: [SQLite JSON functions](https://www.sqlite.org/json1.html), [Go encoding/json](https://pkg.go.dev/encoding/json). Production-поведение и поддержка версий проверяются на pinned dependencies в relevant Core/QA.
 
 ## 20. Index Management — архитектурное решение
 
@@ -602,7 +600,7 @@ Field policies: отдельный Schema Builder утверждён. Откры
 | Multikey scalar array | Вспомогательная SQLite table и native index; bounded fan-out | P1, отдельный gate |
 | Multikey object array | Индексная projection одной array traversal; correlated predicates | P1+ после scalar |
 | Composite multikey / unique multikey | Требует чёткого контракта correlation и uniqueness | Deferred |
-| Full-text | FTS5, отдельная квалификация modernc build/options | P1 research |
+| Full-text | FTS5, отдельная квалификация ncruces build/options | P1 research |
 | Spatial / vector / custom expressions | Только по конкретному use case | Out of v0.1 scope |
 
 Обычный scalar/unique/compound index не поддерживается вручную в Go: SQLite атомарно обслуживает его на write path. Не считать каждый JSON leaf автоматически индексированным. Все дополнительные индексные структуры создаются явно.
@@ -690,7 +688,7 @@ Index creation / rebuild can block writers and use space; maintenance windows, c
 - Verify query plans on representative datasets and expected sort/cursor workloads, not result latency alone.
 - Concurrent unique race + CAS; failed write/DDL, rollback, ENOSPC, crash, backup/restore and schema drift.
 - Multikey separately: duplicate array values, updates/removals/empty arrays, scoped membership, same-element correlation, fan-out limit, no orphan/missing index entry after restart, atomic TTL cleanup and restore.
-- Measure read vs write cost, database/WAL size, build peak memory/latency (1000/10000/100000 docs and representative key counts); thresholds set during EDB-FDN-001. No performance numbers asserted before PoC.
+- Measure read vs write cost, database/WAL size, build peak memory/latency (1000/10000/100000 docs and representative key counts); thresholds set during relevant Core/QA. No performance numbers asserted before measurement.
 
 ### 20.8. ADR register — решения владельца
 
@@ -706,7 +704,7 @@ Index creation / rebuild can block writers and use space; maintenance windows, c
 | ADR-038 | Explicit index migration/rebuild, drift detection, plan diagnostics and qualification | ACCEPTED |
 | ADR-039 | FTS5 optional P1; spatial/vector/custom index engine out of v0.1 scope | ACCEPTED |
 
-Reference: [SQLite expression indexes](https://www.sqlite.org/expridx.html), [partial indexes](https://www.sqlite.org/partialindex.html), [CREATE INDEX](https://sqlite.org/lang_createindex.html), [query planner](https://www.sqlite.org/queryplanner.html), [collations](https://www.sqlite.org/datatype3.html), [JSON functions](https://www.sqlite.org/json1.html). Confirm behavior and options on pinned modernc version during qualification.
+Reference: [SQLite expression indexes](https://www.sqlite.org/expridx.html), [partial indexes](https://www.sqlite.org/partialindex.html), [CREATE INDEX](https://sqlite.org/lang_createindex.html), [query planner](https://www.sqlite.org/queryplanner.html), [collations](https://www.sqlite.org/datatype3.html), [JSON functions](https://www.sqlite.org/json1.html). Confirm behavior and options on pinned ncruces version during qualification.
 
 Next: Query Engine / typed filters / sorting / pagination (раздел 21).
 
@@ -821,7 +819,7 @@ Consistency: each page is a new bounded read snapshot, not repeatable multi-page
 
 ### 21.7. Execution policies and resource budgets
 
-Proposed policy modes: IndexedPreferred (default: validate and accept compatible declared indexed query shapes, allow tightly bounded list by primary key); explicit AllowScan with deadline and bounded admission. Index eligibility is not guarantee engine selects index; even index use may scan many keys. No hard claim about scanned-row counts unless verified instrumentation. LIMIT restricts returned rows, not query work. For large scans, sorting, Count, substring and array traversal require policy, deadlines/context cancellation and configured resource limits. A narrow table or bounded scan can be legitimate; no mandatory force-index hint. Validate predicate depth, total nodes, In list size, array traversal count, fields/sort keys, result row/byte budget, cursor length, connection occupancy; choose defaults after qualification. Statement cancellation/interrupt semantics with pinned modernc must be tested including cleanup and next connection use. No background query that ignores caller cancellation. No automatic retries of semantically ambiguous operation.
+Proposed policy modes: IndexedPreferred (default: validate and accept compatible declared indexed query shapes, allow tightly bounded list by primary key); explicit AllowScan with deadline and bounded admission. Index eligibility is not guarantee engine selects index; even index use may scan many keys. No hard claim about scanned-row counts unless verified instrumentation. LIMIT restricts returned rows, not query work. For large scans, sorting, Count, substring and array traversal require policy, deadlines/context cancellation and configured resource limits. A narrow table or bounded scan can be legitimate; no mandatory force-index hint. Validate predicate depth, total nodes, In list size, array traversal count, fields/sort keys, result row/byte budget, cursor length, connection occupancy; choose defaults after qualification. Statement cancellation/interrupt semantics with pinned ncruces must be tested including cleanup and next connection use. No background query that ignores caller cancellation. No automatic retries of semantically ambiguous operation.
 
 Explain(query) returns safe diagnostics: eligible declared indexes, engine plan summary where available, query shape and reason for scan; no raw sensitive arguments, payload, tokens or secrets. SQLite EXPLAIN QUERY PLAN is debugging/qualification, output unstable; do not make parsing free-text plan a correctness/safety dependency. Optional version-pinned instrumentation/normalized plan adapter only after tests. Metrics duration, result count/bytes, timeouts, scan admission, failure class; low-cardinality labels, no raw query values. Prepared statement caching bounded and keyed by schema/shape; measure before adding.
 
@@ -850,7 +848,7 @@ Explain(query) returns safe diagnostics: eligible declared indexes, engine plan 
 | ADR-048 | Typed Get/Find/FindFirst/FindOne/Exists/Count and bounded Iterate; no implicit count/bulk mutation | ACCEPTED |
 | ADR-049 | Projection/aggregate/advanced search P1 by use case; no cross-DB joins/custom optimizer v0.1 | ACCEPTED |
 
-References: [SQLite row values](https://www.sqlite.org/rowvalue.html), [SELECT / ORDER BY](https://www.sqlite.org/lang_select.html), [SQLite JSON functions](https://www.sqlite.org/json1.html), [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html), [expression indexes](https://www.sqlite.org/expridx.html). Behavior verified against pinned modernc in future qualification.
+References: [SQLite row values](https://www.sqlite.org/rowvalue.html), [SELECT / ORDER BY](https://www.sqlite.org/lang_select.html), [SQLite JSON functions](https://www.sqlite.org/json1.html), [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html), [expression indexes](https://www.sqlite.org/expridx.html). Behavior verified against pinned ncruces in future qualification.
 
 Next: Transactions / Concurrency / CAS / Batch (раздел 22).
 
@@ -873,7 +871,7 @@ Go goroutines
 - P0 one owning process/one writable Database handle per physical database, explicit detection/protection against accidental duplicate owners/aliases (including symlinks, path variations; actual OS-lock/identity protocol to qualify). External raw writes/multiprocess writable access unsupported in P0. Read-only inspection only under explicitly safe documented procedure. SQLite locks remain authoritative; admission is not a replacement for them.
 - No async accepted-as-durable queue. Caller waits for commit result, admission supplies backpressure; FIFO-style fairness as policy candidate, not hard order guarantee; no unbounded goroutine/queue, context cancel while waiting must not enter callback after rejection. Pending/active/closing state, bounded admission capacity and wait limits; queue-full/timeout classified. Default capacity/read pool size set after Edge/server benchmark.
 - TTL/maintenance batches release writer between chunks; no unbounded background transaction or default priority inversion/starvation. Migrations use exclusive managed lifecycle and cannot interleave incompatible schema operations. Checkpoint policy defined separately; long read transactions can pin WAL.
-- BEGIN IMMEDIATE-equivalent for planned writes (verify modernc/database/sql behavior on pinned version, do not mix pooled calls and manual transaction SQL). ReadTx uses read-only connection/semantic guard; no escalation read -> write; attempting write fails. A write Tx can read and write on same pinned connection, sees own changes. SQLite WAL snapshots hide uncommitted changes from independent readers; new reads after confirmed commit see committed data absent later changes.
+- BEGIN IMMEDIATE-equivalent for planned writes (verify ncruces/database/sql behavior on pinned version, do not mix pooled calls and manual transaction SQL). ReadTx uses read-only connection/semantic guard; no escalation read -> write; attempting write fails. A write Tx can read and write on same pinned connection, sees own changes. SQLite WAL snapshots hide uncommitted changes from independent readers; new reads after confirmed commit see committed data absent later changes.
 
 ### 22.2. Transaction API and lifecycle
 
@@ -912,7 +910,7 @@ err := db.WriteTx(ctx, func(tx *ioedb.WriteTx) error {
 | Conflict | CAS/unique/invariant rejection; transaction rolled back confirmed, reload and intentional retry where appropriate |
 | Unavailable/Corruption | Health state, controlled fail-closed; do not silently reset/fallback |
 
-- On error after COMMIT begins do not assume all errors imply rollback: classify using verified SQLite extended codes, tx state and modernc API behavior, not arbitrary strings. If COMMIT busy leaves engine transaction active, safe retry of the same COMMIT only if exact state and deadline verified; never rerun body. If cleanup/rollback unconfirmed, close/discard unsafe connection, degrade/block mutation admission when uncertainty/IO/corruption warrants. Return known success even if cancellation arrives after commit; distinguish no effect vs unknown. Crash between commit and caller receipt can leave durable change even without acknowledgement. No guarantee that unacknowledged writes are absent.
+- On error after COMMIT begins do not assume all errors imply rollback: classify using verified SQLite extended codes, tx state and ncruces API behavior, not arbitrary strings. If COMMIT busy leaves engine transaction active, safe retry of the same COMMIT only if exact state and deadline verified; never rerun body. If cleanup/rollback unconfirmed, close/discard unsafe connection, degrade/block mutation admission when uncertainty/IO/corruption warrants. Return known success even if cancellation arrives after commit; distinguish no effect vs unknown. Crash between commit and caller receipt can leave durable change even without acknowledgement. No guarantee that unacknowledged writes are absent.
 - Persistent baseline WAL + synchronous=FULL; commit durable only subject to filesystem/OS/hardware honoring flush. NORMAL would weaken across-power-loss durability and requires separately named opt-in profile, not silently enabled. Checkpoint is not commit acknowledgement; committed WAL content is part of DB. Backup/recovery later. No automatic default write-behind/async success.
 - Write event published only after confirmed commit; local Watch non-durable, may be missed after crash. Transactional outbox application-specific; no exactly-once external side effects. Provisional results/tokens inside callback must not escape as committed; API may return typed committed result outside closure through carefully designed generic helper.
 
@@ -984,7 +982,7 @@ API illustrative, no final signatures. No automatic combining concurrent indepen
 | ADR-058 | Explicit lifecycle/cancellation/error mapping and resource/health metrics | ACCEPTED |
 | ADR-059 | After-commit notifications only, no exactly-once external effect; optional application idempotency/outbox | ACCEPTED |
 
-References: [SQLite isolation](https://www.sqlite.org/isolation.html), [transactions](https://www.sqlite.org/lang_transaction.html), [WAL](https://www.sqlite.org/wal.html), [synchronous pragma](https://www.sqlite.org/pragma.html#pragma_synchronous), [savepoints](https://www.sqlite.org/lang_savepoint.html). Verify driver transaction/error/cancellation semantics on pinned modernc during qualification.
+References: [SQLite isolation](https://www.sqlite.org/isolation.html), [transactions](https://www.sqlite.org/lang_transaction.html), [WAL](https://www.sqlite.org/wal.html), [synchronous pragma](https://www.sqlite.org/pragma.html#pragma_synchronous), [savepoints](https://www.sqlite.org/lang_savepoint.html). Verify driver transaction/error/cancellation semantics on pinned ncruces during qualification.
 
 Next: TTL / Expiration / Cleanup (раздел 23).
 
@@ -1058,7 +1056,7 @@ Native unique index may still contain logically expired rows. Proposed P0 transa
 2. If conflicting rows are truly expired according to trusted effective time, select bounded exact conflicts and recheck in same WriteTx. Only remove matching expired rows (no broad cleanup).
 3. Physically delete expired rows + projections; insert new record or apply guarded update with fresh Revision/incarnation.
 4. Native UNIQUE constraint remains final invariant. If any validation/other unique conflict/IO/commit failure occurs, rollback entire operation where known; no partial deletion. If clock uncertain, conflict set ambiguous, or preflight budget exceeded, fail safely; no blind delete or stealing value. Unknown commit handled per transaction contract.
-5. New incarnation has new CreatedAt and non-reused Revision. No resurrection of prior expired payload, no extension via stale CAS; separate explicit recovery/import protocol. Partial membership, nullable/sparse and multiple constraints qualified. Algorithm exactness and performance in PoC; secure uniqueness may have app policy reserving identifier beyond TTL (e.g. do not reuse token IDs), database must not substitute for revocation policy.
+5. New incarnation has new CreatedAt and non-reused Revision. No resurrection of prior expired payload, no extension via stale CAS; separate explicit recovery/import protocol. Partial membership, nullable/sparse and multiple constraints qualified. Algorithm exactness and performance in Core/QA; secure uniqueness may have app policy reserving identifier beyond TTL (e.g. do not reuse token IDs), database must not substitute for revocation policy.
 
 No clock-dependent partial index WHERE expires_at > now(); expiry checked in read/write predicate, physical membership static until mutation/cleanup.
 
@@ -1079,7 +1077,7 @@ consumed, err := codes.Consume(ctx, codeID, expectedRevision)
 - Cleanup ordered index selection, no full scan at workload, multiple batches/fairness, live record protected against stale candidates, failed batch rollback, crash/ENOSPC, queue pressure, P1 multikey derived tables, watch only after confirmed change.
 - Reuse of expired ID/unique/compound/partial/sparse keys, multiple conflicts (live + expired), rollback leaves old state, concurrent recreation and stale tokens denied; no broad deletion.
 - Consume concurrency/restart at-most-once per incarnation, expiry race, failed commit/unknown acknowledgement, receipt/reconciliation scenarios; backup rollback threat tested separately.
-- Benchmark 1k/10k/100k docs, mixed permanent/TTL, churn, expiry backlog, batch sizes and writer contention, WAL IO/space/RSS; define budgets in EDB-FDN-001. No performance/evidence asserted pre-PoC.
+- Benchmark 1k/10k/100k docs, mixed permanent/TTL, churn, expiry backlog, batch sizes and writer contention, WAL IO/space/RSS; define budgets in CORE-004/QA. No performance/evidence asserted before measurement.
 
 ### 23.9. ADR register — решения владельца
 
@@ -1096,7 +1094,7 @@ consumed, err := codes.Consume(ctx, codeID, expectedRevision)
 | ADR-068 | Cleanup metadata/metrics/after-commit notification; TTL not external revocation/audit/secure erase | ACCEPTED |
 | ADR-069 | Explicit TTL qualification (clock, restart, concurrency, crash, restore, resources); no async sliding P0 | ACCEPTED |
 
-References: [Go time and monotonic clocks](https://pkg.go.dev/time), [SQLite partial indexes](https://www.sqlite.org/partialindex.html), [SQLite DELETE](https://www.sqlite.org/lang_delete.html), [SQLite transactions](https://www.sqlite.org/lang_transaction.html). Pinned modernc behavior and real clock/storage assumptions must be qualified.
+References: [Go time and monotonic clocks](https://pkg.go.dev/time), [SQLite partial indexes](https://www.sqlite.org/partialindex.html), [SQLite DELETE](https://www.sqlite.org/lang_delete.html), [SQLite transactions](https://www.sqlite.org/lang_transaction.html). pinned ncruces behavior and real clock/storage assumptions must be qualified.
 
 Next: RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24, ACCEPTED).
 
@@ -1124,7 +1122,7 @@ One independent persistent Database = one main SQLite file plus standard -wal/-s
 Go process:
   application data / goroutines / runtime heap
   ioedb schema cache + query AST / encoded-decode buffers / results
-  modernc SQLite connection(s), private page caches, statements, temp sorter,
+  ncruces SQLite connection(s), private page caches, statements, temp sorter,
   tx dirty pages and WAL-index mappings
 OS:
   filesystem page cache (DB/WAL/temp), reclaimable under pressure where possible
@@ -1133,7 +1131,7 @@ Disk:
   SQLite DB + WAL + SHM + temp + backup/maintenance workspace
 ```
 
-- Distinguish Go heap, RSS/PSS, anonymous/file-backed memory, VIRT/mmap, OS page cache and cgroup memory.current/peak/stat. Do not sum overlapping metrics or equate RSS to entire machine charge. modernc CGO-free does not imply all allocations visible in Go heap; measure actual driver implementation/version. Cache_size target not an absolute memory cap, pinned/dirty pages, result objects, sort/index builds, WAL mappings, memory DB and application heap may exceed it.
+- Distinguish Go heap, RSS/PSS, anonymous/file-backed memory, VIRT/mmap, OS page cache and cgroup memory.current/peak/stat. Do not sum overlapping metrics or equate RSS to entire machine charge. ncruces CGO-free does not imply all allocations visible in Go heap; measure actual driver implementation/version. Cache_size target not an absolute memory cap, pinned/dirty pages, result objects, sort/index builds, WAL mappings, memory DB and application heap may exceed it.
 - SQLite page cache per connection / database file: size in KiB via negative PRAGMA cache_size (suggested pages, actual allocation on demand). Each reader, writer and any separate maintenance/backup connection budgeted. No assumption one cache for whole DB, no shared cache persistent baseline. Keep pool bounded and reuse connections; configure and verify on new/recreated connections. Do not eagerly load entire database. No application-level document cache P0; optional reconstructible cache only with measured hit ratio and invalidation/TTL contract later.
 - Advisory per-DB ResourceBudget + admission controls: max readers/pending writers, cache target per role, max document size/depth, batch ops/bytes, query AST/IN/page/result bytes, max read/write Tx lifetime, temp/maintenance budget. Hard limits only where implementation can enforce; no promise max RSS, max dirty pages or instantaneous cancellation. Avoid decoding entire result sets or batch (beyond explicit bounded result), streaming/iterator with lifetime and byte accounting.
 - Go GOMEMLIMIT is runtime-wide soft limit and excludes some memory; library must not change GOMEMLIMIT, GOGC, runtime/debug.SetMemoryLimit or SQLite global heap limits / global config implicitly. App/operator sets process/cgroup budget including all DBs; cgroup limits may trigger OOM, not graceful application memory limit. Optional resource monitor external or pluggable; not mandatory procfs/cgroup dependency on non-supported OS. Release reusable caches/idle connections only by policy; no periodic forced GC/drop OS caches. Budget pressure returns structured resource error/admission throttling, no hidden durability downgrade.
@@ -1148,7 +1146,7 @@ Disk:
 | Server | 4 | 16 MiB | 8 MiB | 48 MiB | Larger working sets / SSD |
 | Custom | Explicit | Explicit | Explicit | Computed | Workload specific |
 
-Values are proposals for benchmark, not production RAM targets or guaranteed consumption; additional maintenance/backup connections budget separately, no extra unbounded pool. Test reader counts 1/2/4/8 and cache sizes sweep. Multiple Database resource budgets additive as admission estimates, actual process/OS footprint measured. Keep persistent WAL + FULL all profiles. Default selection after EDB-FDN-001/PoC. No app assumption all Edge devices same RAM or storage. Example options: StorageMode, Durability, ResourceProfile, ReaderConnections, WriterCacheKiB, ReaderCacheKiB, MaxRecordBytes, MaxBatchBytes, MaxResultBytes, CheckpointPolicy, DiskPolicy. Not final API.
+Values are proposals for benchmark, not production RAM targets or guaranteed consumption; additional maintenance/backup connections budget separately, no extra unbounded pool. Test reader counts 1/2/4/8 and cache sizes sweep. Multiple Database resource budgets additive as admission estimates, actual process/OS footprint measured. Keep persistent WAL + FULL all profiles. Default selection after relevant Core/QA. No app assumption all Edge devices same RAM or storage. Example options: StorageMode, Durability, ResourceProfile, ReaderConnections, WriterCacheKiB, ReaderCacheKiB, MaxRecordBytes, MaxBatchBytes, MaxResultBytes, CheckpointPolicy, DiskPolicy. Not final API.
 
 ### 24.4. WAL lifecycle / Checkpoint Manager
 
@@ -1184,13 +1182,13 @@ Separate explicitly volatile Database via SQLite in-memory; same logical schema/
 
 ### 24.8. Qualification
 
-- Pin modernc/SQLite and report compile capabilities, actual page_size, journal_mode, synchronous, cache_size, mmap_size, temp_store, max_page_count, auto_vacuum, auto-checkpoint on role connections and recycled connections; fail on unsupported required policy. Test local FS/storage sync behavior, crash/power loss separate.
+- Pin ncruces/SQLite and report compile capabilities, actual page_size, journal_mode, synchronous, cache_size, mmap_size, temp_store, max_page_count, auto_vacuum, auto-checkpoint on role connections and recycled connections; fail on unsupported required policy. Test local FS/storage sync behavior, crash/power loss separate.
 - Edge/Balanced/Server: profile 1/2/4/8 readers, cache size sweep, record/page/batch limits, 1k/10k/100k+ documents on actual relevant dataset, cold/warm reads, mixed workload, TTL churn, large query and index build/backup peaks. Record heap/RSS/PSS/cgroup/OS and CPU/GC, p50/95/99, IO bytes/IOPS, WAL/DB allocation; compare same durability.
 - WAL: sustained writes, pinned long snapshot, checkpoint incomplete/progress/reset, auto vs managed policy, busy/cancel, close/reopen/crash, physical file vs frame backlog, pressure admission no data loss; verify no commit depends on completed checkpoint and no manual deletion.
 - Space: max page count, volume/quota/ENOSPC from DB/WAL/temp/maintenance, low free/disk races, no false ack, rollback/unknown outcome, recovery and health, even cleanup failure. Filesystem reserve not inferred as hard guarantee.
 - Maintenance: freelist reuse, NONE/INCREMENTAL/FULL comparisons, bounded incremental vs explicit full vacuum, interrupted operations, preflight insufficient space rejects, index/schema consistency, quick/integrity/FK checks and metrics.
 - RAM-only P1: one connection lifecycle, no pooled independent DB, loss on close/restart, rollback/CAS, temp/swap qualification, hard/soft memory pressure; separate release gate.
-- No acceptance numbers yet; EDB-FDN-001 defines threshold profiles and actual qualification before production release. No benchmarks, PoC or changes to runtime performed here.
+- No acceptance numbers yet; CORE-003/QA-003 define threshold profiles and actual qualification before production release. No benchmarks, PoC or changes to runtime performed here.
 
 ### 24.9. Accepted ADRs
 
@@ -1207,7 +1205,7 @@ Separate explicitly volatile Database via SQLite in-memory; same logical schema/
 | ADR-078 | Bounded maintenance scheduler and typed diagnostics/optimization/integrity operations; no automatic destructive repair | ACCEPTED |
 | ADR-079 | RAM-only SQLite separate P1 mode with explicit volatile semantics and qualified lifecycle; resource benchmarks/gates | ACCEPTED |
 
-References: [SQLite PRAGMA](https://www.sqlite.org/pragma.html), [WAL](https://www.sqlite.org/wal.html), [memory-mapped IO](https://www.sqlite.org/mmap.html), [VACUUM](https://www.sqlite.org/lang_vacuum.html), [in-memory databases](https://www.sqlite.org/inmemorydb.html), [Go runtime memory limit](https://pkg.go.dev/runtime). Pinned modernc capabilities and actual target IO/RAM are qualification subjects; no production defaults inferred solely from docs.
+References: [SQLite PRAGMA](https://www.sqlite.org/pragma.html), [WAL](https://www.sqlite.org/wal.html), [memory-mapped IO](https://www.sqlite.org/mmap.html), [VACUUM](https://www.sqlite.org/lang_vacuum.html), [in-memory databases](https://www.sqlite.org/inmemorydb.html), [Go runtime memory limit](https://pkg.go.dev/runtime). pinned ncruces capabilities and actual target IO/RAM are qualification subjects; no production defaults inferred solely from docs.
 
 Next: Watch / ChangeSet / Notifications (раздел 25).
 
@@ -1285,7 +1283,7 @@ Expiry at wall clock changes read visibility without write; no exact-time Watch 
 - Concurrent writers through admission; order among eligible events, no false global ordering, independent DBs, no changing confirmed commit outcome on event failure. Unknown outcome and injected postcommit failure -> explicit resync or terminal status, no replay/fabricated success. Crash/reopen -> new epoch/current read, no historical promise.
 - Subscribe/read race, commit/read/dispatch interleavings, dirty state race, query top-N membership, rename/drop/recreate, restore, raw/external writes outside contract. Start/stop/cancel/concurrent Close, consumers never read, full queue terminal marker, no deadlock/leak, go test -race.
 - TTL visibility before cleanup, consume/touch/cleanup races, expiry without physical deletion/notification; physical maintenance no user events. Sensitive data never serialized/logged; scope exposure checked in integrations.
-- Benchmark disabled vs enabled, 0/1/many subscribers, slow consumers, Tx burst & large batch, bounded queue/capture/matching memory, CPU/writer p95/p99 overhead and cancellation/shutdown. Acceptance thresholds and numerical defaults set in EDB-FDN-001/qualification, not guessed here. No runtime tests/PoC yet.
+- Benchmark disabled vs enabled, 0/1/many subscribers, slow consumers, Tx burst & large batch, bounded queue/capture/matching memory, CPU/writer p95/p99 overhead and cancellation/shutdown. Acceptance thresholds and numerical defaults set in the separate Watch P1 stage, not guessed here. No runtime tests/PoC yet.
 
 ### 25.8. Accepted ADRs
 
@@ -1314,7 +1312,7 @@ Next: Migrations / Versioning (раздел 26).
 | Axis | Scope / meaning |
 | --- | --- |
 | LibraryVersion | Go module SemVer / public API; not on-disk compatibility by itself |
-| EngineVersion | Pinned modernc / SQLite build and supported capabilities; not application schema |
+| EngineVersion | pinned ncruces / SQLite build and supported capabilities; not application schema |
 | SystemFormatVersion | One Database, canonical internal catalog, envelope and physical-format contract |
 | CollectionSchemaVersion | Per stable CollectionID, logical persisted descriptor version and fingerprint |
 | IndexManifestVersion | Per collection index descriptor set, fingerprint; per-index stable ID/version as needed |
@@ -1379,7 +1377,7 @@ When one atomic step cannot fit WAL/time/disk budget, candidate offline shadow g
 - Supported format matrix, future/old/incompatible versions, same-version fingerprint drift, unknown codecs/features, corrupted/foreign DB, failed Open no mutation/reset; read-only Inspect safe. Go rename stable JSON no migration; optional field, defaults, required constraints, rename/type/codec change, destructive field removal and index-only migration.
 - Atomic catalog + record + index + history, multi-collection step, multi-step partial progress exact reporting, duplicate migration ID conflict, stale plan/source/backup rejection, strict validation all rows including expired, uniqueness collision, metadata/CAS/TTL invariants, stale handle/cursor, watch invalidation only after commit.
 - Exclusive owner/admission/drain, competing process/handle, cancellation, concurrent TTL/backup/checkpoint, lock timeout, failed preflight, memory/disk/time limits, ENOSPC, crash before/during/after commit and unknown acknowledgement; no silent partial migration or false success. Reopen old/target binary and verification, isolated recovery rehearsal, restore-generation/security qualification separately.
-- Benchmark 1k/10k/100k+ and actual application data, metadata-only vs envelope stamp vs payload transform vs index rebuild, bounded RAM, peak WAL/DB/temp/backup/disk, elapsed/blocked time, read/write fitness after migration, failure injection pinned driver. Resource limits and acceptance thresholds set during EDB-FDN-001/PoC. P1 shadow migration separate gate with cutover/restart/abort/cleanup tests. No runtime tests, PoC, final signatures or numeric production limits approved here.
+- Benchmark 1k/10k/100k+ and actual application data, metadata-only vs envelope stamp vs payload transform vs index rebuild, bounded RAM, peak WAL/DB/temp/backup/disk, elapsed/blocked time, read/write fitness after migration, failure injection pinned driver. Resource limits and acceptance thresholds set during relevant Core/QA. P1 shadow migration separate gate with cutover/restart/abort/cleanup tests. No runtime tests, PoC, final signatures or numeric production limits approved here.
 
 ### 26.9. Accepted ADRs
 
@@ -1401,7 +1399,7 @@ Next: Security / Encryption / Secret Integration (раздел 27).
 
 ## 27. Security / Encryption / Secret Integration — архитектурное решение
 
-Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-100–109; Blind Index и Advanced Key Management закреплены как два отдельных P1-этапа, не блокирующих P0. Численные параметры и конкретные API остаются кандидатами до квалификации. Не разрешение на реализацию, PoC или спринты. Основа: §4, §10–11, ADR-011–030, ADR-031–049, ADR-050–069, ADR-070–079, ADR-080–089, ADR-090–099. Цель: predictable embedded security baseline on pure Go SQLite + modernc candidate for Edge/server, no custom cryptographic primitives, no embedded Vault, IAM or SQL server. P0: file/path hardening, strict schema/query API, protected field codec and external key-provider contract, fail-closed behavior, explicit bounded key rotation/re-encryption, privacy-safe diagnostics/export boundary. P1: optional blind indexes, advanced provider/envelope integrations and resumable re-encryption if justified; full-file encryption is separate research/qualification, not assumed or release dependency. Threat model and product-specific requirements determine policy; do not promise blanket encryption.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-100–109; Blind Index и Advanced Key Management закреплены как два отдельных P1-этапа, не блокирующих P0. Численные параметры и конкретные API остаются кандидатами до квалификации. Не разрешение на реализацию, PoC или спринты. Основа: §4, §10–11, ADR-011–030, ADR-031–049, ADR-050–069, ADR-070–079, ADR-080–089, ADR-090–099. Цель: predictable embedded security baseline on pure Go SQLite/ncruces selected driver for Edge/server, no custom cryptographic primitives, no embedded Vault, IAM or SQL server. P0: file/path hardening, strict schema/query API, protected field codec and external key-provider contract, fail-closed behavior, explicit bounded key rotation/re-encryption, privacy-safe diagnostics/export boundary. P1: optional blind indexes, advanced provider/envelope integrations and resumable re-encryption if justified; full-file encryption is separate research/qualification, not assumed or release dependency. Threat model and product-specific requirements determine policy; do not promise blanket encryption.
 
 ### 27.1. Threat model, storage and responsibility boundaries
 
@@ -1469,8 +1467,8 @@ Redaction by construction: safe structured error taxonomy (KeyUnavailable, KeyPo
 - Linux permissions/ACL/path alias/symlink/hardlink/ownership/pre-existing insecure files and race attacks under supported threat model, WAL/SHM/temp/backup permissions, handling unsupported VFS/driver defense controls, injection/unsafe query/JSON/DSN, resource/size/cancellation. Verify no hidden plaintext in SQLite parameters, DB/WAL/journal/temp/index/backup test canary bytes for protected fields (test evidence not proof of absence across all possible environments); public metadata explicitly remains.
 - Known-answer/roundtrip AEAD, nonce randomness/size and usage accounting including failed attempts/restart/restore/clone, malformed/truncated/oversized ciphertext, wrong key/version, corrupt tag/AAD, cross-record/field/DB ciphertext swap, absence/null, unsupported algorithm, moved/renamed field stable ID, rollback threat documented. No bogus assertions of anti-replay, key-memory wipe or audit security.
 - P0 typed protected field JSON/fmt/error/log/telemetry/query cursor/export/exceptions, no plaintext fallback or false typed values, no secret query/unique/FTS, CAS/Tx/TTL/migration/unknown outcome, key provider missing/wrong/revoked/expired, no network resolution in writer, concurrency/refresh/rotation and restore historical keys, failure policy, key retirement blockers, startup/readiness and independent DB isolation. app-level authorization/revocation checks separate.
-- Resource benchmarks crypto encode/decode, plaintext/ciphertext overhead, CPU/RAM, batch/rotation WAL/IO and key snapshot startup vs standard profile; acceptance and numeric thresholds EDB-FDN-001/PoC. P1 blind index leakage and equality/normalization/collisions/rotation/cutover and provider/envelope/resumable tiers separately qualified. No production key policy, actual provider implementation, encrypted backend or PoC approved here.
-- References: [Go crypto/cipher](https://pkg.go.dev/crypto/cipher), [OWASP Cryptographic Storage](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html), [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [SQLite SEE](https://www.sqlite.org/com/see.html), [SQLite temporary files](https://www.sqlite.org/tempfiles.html). Official documentation informs candidate design; pinned modernc/Go behavior, host permissions and actual go-iosecrets contracts require verification before implementation.
+- Resource benchmarks crypto encode/decode, plaintext/ciphertext overhead, CPU/RAM, batch/rotation WAL/IO and key snapshot startup vs standard profile; acceptance and numeric thresholds relevant Core/QA. P1 blind index leakage and equality/normalization/collisions/rotation/cutover and provider/envelope/resumable tiers separately qualified. No production key policy, actual provider implementation, encrypted backend or PoC approved here.
+- References: [Go crypto/cipher](https://pkg.go.dev/crypto/cipher), [OWASP Cryptographic Storage](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html), [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [SQLite SEE](https://www.sqlite.org/com/see.html), [SQLite temporary files](https://www.sqlite.org/tempfiles.html). Official documentation informs candidate design; pinned ncruces/Go behavior, host permissions and actual go-iosecrets contracts require verification before implementation.
 
 ### 27.10. Accepted ADRs
 
@@ -1503,7 +1501,7 @@ Next: Backup / Restore / Logical Export / Recovery (раздел 28).
 
 ### 28.2. Consistent physical backup
 
-SQLite Online Backup API primary candidate through pinned modernc integration, bounded page steps, distinct bounded source/destination connections, explicit context/deadline/retries/progress, proper finish and destination close. SQLite can restart copy on concurrent source updates, so avoid promising a snapshot at invocation timestamp or bounded completion under sustained write load. Successful artifact is one consistent committed database image; manifest source metadata must be read from final isolated snapshot, record start/end window and capture method; exact point requires proven read snapshot or quiesced source. Never copy a live main file alone, delete sidecars, or implement own incremental WAL replay. A bounded quiesced backup mode uses common maintenance gate, drains competing operations and captures exact source state (mandatory for migration), no normal admission during it; online mode allows ordinary CRUD with explicit resource/latency policy, serializes conflicting heavy maintenance (migration/restore/re-encryption), cancellation and busy/locked bounded. Abort rather than stall indefinitely or weaken durability. Qualify page-size, WAL, source/destination fsync behavior, no dependence on missing sidecars, close and reopening standalone artifact. VACUUM INTO is alternative research, not P0 dependency. Multiple databases are separately captured unless the application establishes a coordinated quiesce/checkpoint boundary.
+SQLite Online Backup API primary candidate through pinned ncruces integration, bounded page steps, distinct bounded source/destination connections, explicit context/deadline/retries/progress, proper finish and destination close. SQLite can restart copy on concurrent source updates, so avoid promising a snapshot at invocation timestamp or bounded completion under sustained write load. Successful artifact is one consistent committed database image; manifest source metadata must be read from final isolated snapshot, record start/end window and capture method; exact point requires proven read snapshot or quiesced source. Never copy a live main file alone, delete sidecars, or implement own incremental WAL replay. A bounded quiesced backup mode uses common maintenance gate, drains competing operations and captures exact source state (mandatory for migration), no normal admission during it; online mode allows ordinary CRUD with explicit resource/latency policy, serializes conflicting heavy maintenance (migration/restore/re-encryption), cancellation and busy/locked bounded. Abort rather than stall indefinitely or weaken durability. Qualify page-size, WAL, source/destination fsync behavior, no dependence on missing sidecars, close and reopening standalone artifact. VACUUM INTO is alternative research, not P0 dependency. Multiple databases are separately captured unless the application establishes a coordinated quiesce/checkpoint boundary.
 
 ### 28.3. Artifact and publication
 
@@ -1519,7 +1517,7 @@ Separate states for captured, verified, restore-tested, failed and publication-u
 
 Default RestoreToNewPath: private staging, refuse existing targets/source alias, validate manifest/trust, supported format/key policy, available space; copy/decrypt under policy, verify; prepare fresh persistent restore-generation before writable normal Open, require app recovery acknowledgement for security-sensitive DB; publish only fully staged destination, no mutation of original or backup. Same DatabaseID/NamespaceID/CollectionID/RecordID and protected AAD identities preserved for explicitly authorized recovery. A simultaneous independent writable clone has a new DatabaseID and must use logical re-encryption import; recovery rehearsal remains isolated/fenced and never serves prod traffic.
 
-ReplaceExisting is explicit destructive plan: preflight exact target identity and last-known state, acknowledge post-snapshot data loss, preserve verified old state where healthy (otherwise quarantine intact DB/WAL/SHM evidence), stop owner/drain all handles and competing maintenance, prove cross-process exclusive ownership, stage/verify new generation on same filesystem; controlled recoverable cutover with durable phase/identity markers, not replace live .db beside old WAL. Candidate owned generation directory, or explicitly qualified journaled offline replacement for existing path; exact mechanism selected in PoC; refuse if exclusivity/crash safety cannot be established. Never delete old sidecars manually to make restart succeed, retain prior generation until explicit verified activation/retirement. On crash reconcile stage/active generation using durable cutover metadata, no guessing, no automatic restore of older backup. On failed validation keep unavailable/quarantined, not Ready. Old application binary compatibility or explicit forward migration required; no implicit downgrade. Recovery artifacts immutable, no direct in-place open of backup for writes.
+ReplaceExisting is explicit destructive plan: preflight exact target identity and last-known state, acknowledge post-snapshot data loss, preserve verified old state where healthy (otherwise quarantine intact DB/WAL/SHM evidence), stop owner/drain all handles and competing maintenance, prove cross-process exclusive ownership, stage/verify new generation on same filesystem; controlled recoverable cutover with durable phase/identity markers, not replace live .db beside old WAL. Candidate owned generation directory, or explicitly qualified journaled offline replacement for existing path; exact mechanism selected in CORE-006; refuse if exclusivity/crash safety cannot be established. Never delete old sidecars manually to make restart succeed, retain prior generation until explicit verified activation/retirement. On crash reconcile stage/active generation using durable cutover metadata, no guessing, no automatic restore of older backup. On failed validation keep unavailable/quarantined, not Ready. Old application binary compatibility or explicit forward migration required; no implicit downgrade. Recovery artifacts immutable, no direct in-place open of backup for writes.
 
 ### 28.6. Restore identity, CAS, TTL and security
 
@@ -1535,9 +1533,9 @@ Import default create new isolated Database, validate artifact trust, versions, 
 
 Normal crash: SQLite standard recovery using intact DB/WAL set; validate format and safe readiness, no homemade WAL parser. Uncertain commit: reconcile using existing transaction/migration identity contracts; backup not proof of an individual commit acknowledgment. Corruption: deny ordinary writes/unsafe reads, quarantine evidence incl. sidecars, inspect bounded read-only copy; prefer verified backup restored to new path. Best-effort salvage via upstream SQLite recovery tooling is separate P1 research/manual forensic workflow; can resurrect deleted records or return defective data, never automatically Ready or serve as trusted backup. Missing keys -> KeyUnavailable with metadata-only Inspect allowed, incompatible format -> compatibility error and explicit recovery/migration; disk errors -> preserve state, avoid retries that mutate source. No automatic empty DB creation or fallback to older generations.
 
-Proposed P0 API separation: Backup/VerifyBackup/PlanRestore/Restore/Export/PlanImport/Import/InspectRecovery, typed options/results, context, stage/status, progress, bytes/page/record counters, safe errors/health and immutable operation ID; candidate signatures only. Qualification: concurrent multi-collection writes, TTL/cleanup/crypto/migration/backup interleavings, busy/deadline/cancel, high write restart/starvation/WAL limits, 1k/10k/100k+ and actual workload, memory/disk/IO/latency and recovery time; fault injection ENOSPC, write/fsync/rename/close failure, kill at every publish/cutover boundary, unknown outcome, interrupted export/import, missing WAL, corruption/truncation/hash or manifest substitution, wrong identity/key/auth tag, wrong/unknown format, stale CAS/cursors/handle, expired rows and clock trust, security credential resurrection, nonce reservation after restore, isolated recovery and new identity import, amd64/arm64 portability with pinned driver. Verify old generation remains intact and no partial artifact/target can become Ready. Numerical limits, RPO/RTO targets by product, reproducible evidence at EDB-FDN-001/PoC. No managed remote service, incremental/differential backup, PITR, replication or automatic failover in P0; independent P1 assessment if measured need.
+Proposed P0 API separation: Backup/VerifyBackup/PlanRestore/Restore/Export/PlanImport/Import/InspectRecovery, typed options/results, context, stage/status, progress, bytes/page/record counters, safe errors/health and immutable operation ID; candidate signatures only. Qualification: concurrent multi-collection writes, TTL/cleanup/crypto/migration/backup interleavings, busy/deadline/cancel, high write restart/starvation/WAL limits, 1k/10k/100k+ and actual workload, memory/disk/IO/latency and recovery time; fault injection ENOSPC, write/fsync/rename/close failure, kill at every publish/cutover boundary, unknown outcome, interrupted export/import, missing WAL, corruption/truncation/hash or manifest substitution, wrong identity/key/auth tag, wrong/unknown format, stale CAS/cursors/handle, expired rows and clock trust, security credential resurrection, nonce reservation after restore, isolated recovery and new identity import, amd64/arm64 portability with pinned driver. Verify old generation remains intact and no partial artifact/target can become Ready. Numerical limits, RPO/RTO targets by product, reproducible evidence at relevant Core/QA. No managed remote service, incremental/differential backup, PITR, replication or automatic failover in P0; independent P1 assessment if measured need.
 
-References: [SQLite Online Backup API](https://www.sqlite.org/backup.html), [Backup API semantics](https://www.sqlite.org/c3ref/backup_finish.html), [SQLite PRAGMA checks](https://www.sqlite.org/pragma.html), [SQLite corruption recovery limitations](https://www.sqlite.org/recovery.html). Pinned modernc access and actual filesystem guarantees require qualification.
+References: [SQLite Online Backup API](https://www.sqlite.org/backup.html), [Backup API semantics](https://www.sqlite.org/c3ref/backup_finish.html), [SQLite PRAGMA checks](https://www.sqlite.org/pragma.html), [SQLite corruption recovery limitations](https://www.sqlite.org/recovery.html). pinned ncruces access and actual filesystem guarantees require qualification.
 
 ### 28.9. Accepted ADRs
 
@@ -1564,7 +1562,7 @@ Next: IOFabric integration (раздел 29).
 
 ### 29.1. Dependency architecture and release evidence
 
-Exactly one mandatory IOFabric root dependency: **go-ioerrors**. Go standard library and qualified SQLite driver (modernc primary candidate) provide engine, context, crypto and IO. Root must be independently usable via programmatic options, Create/Open/Close, native Tx/CRUD, TTL/maintenance, backup/import/restore, Inspect and explicit injected key/telemetry interfaces; no HTTP server, runtime graph, YAML, default secret resolver, OTEL SDK, network exporter, workflow engine, IAM or artifact backend required. P0 protected-field encryption when configured requires qualified key-provider policy, not a particular external library. A first-class supported adapter can be P0 deliverable while its dependency remains optional for root consumers. P1 Watch remains separate and never becomes IOSignal telemetry.
+Exactly one mandatory IOFabric root dependency: **go-ioerrors**. Go standard library and qualified SQLite driver (ncruces selected) provide engine, context, crypto and IO. Root must be independently usable via programmatic options, Create/Open/Close, native Tx/CRUD, TTL/maintenance, backup/import/restore, Inspect and explicit injected key/telemetry interfaces; no HTTP server, runtime graph, YAML, default secret resolver, OTEL SDK, network exporter, workflow engine, IAM or artifact backend required. P0 protected-field encryption when configured requires qualified key-provider policy, not a particular external library. A first-class supported adapter can be P0 deliverable while its dependency remains optional for root consumers. P1 Watch remains separate and never becomes IOSignal telemetry.
 
 Source basis: December 17 go-libs inventory (10 repositories, 28 go.mod; PROJECT_STATUS.md and MODULE_VERSIONS.md); this discussion re-read README and go.mod from seven published-release commit snapshots in GitHub mirrors. Candidate versions from that evidence, not fresh GitLab tag/ZIP validation or locked go.mod. Canonical existing module paths are gitlab.p0w.ru/adm/go-libs/<library>, not mirror imports. Module path, final toolchain and versions of go-ioedb await Foundation qualification. Evidence for remaining three libraries is the dated inventory, exact mirror commits unavailable on this turn; do not treat as new upstream audit.
 
@@ -1602,7 +1600,7 @@ Runtime adapter wraps caller-owned or factory-owned Database (one explicit lifec
 
 ### 29.5. IOSignal telemetry
 
-Root provides opt-in small telemetry observer contract/counters/snapshots or equivalent explicit hooks; no-op default without OTEL SDK. Adapter receives caller-owned iosignal runtime, translates stable operation categories, bounded durations, outcomes and safe attributes into traces, metrics and structured logs; no Init/Shutdown/Flush of global/shared telemetry from DB. App controls transports/config/sampling, collector/Alloy, export, logs backend. Use existing IOSignal capabilities, not a new go-iologs dependency. Candidate counters/metrics: operation latency/count by stable operation/outcome, writer wait, reader/writer pool/admission, known commit/rollback/unknown outcome distinct, WAL/DB/maintenance sizes, cleanup/backups/restore/migration outcomes, crypto failure classes and key readiness (not key IDs), slow operation category without SQL, health. Restrict cardinality: no record IDs, arbitrary names/paths, ciphertext/plaintext, DSN, query/bind data, error strings; explicitly allowlisted bounded dimensions; do not rely solely on IOSignal denylist. Context correlation optional; avoid holding transaction writer while arbitrary observer/exporter calls or synchronous network I/O; collect bounded metadata and publish outside critical sections, failure/drop/panic contained, no durable state outcome depends on telemetry. No observer-owned hidden queue in default root. Telemetry separate from ADR-080–089 Watch/ChangeSet, resource events, durable outbox and audit; no semantics of delivery from spans/logs. Generic IOSignal SQL adapter not mandatory: December 17 inventory records SQL F-05/F-06/F-12 open; do not use wrapper around pinned modernc until independent result/transaction/cancel/driver-extension/backup API compatibility qualified. Recheck actual selected versions and known findings; no claim all current issues persist or are fixed.
+Root provides opt-in small telemetry observer contract/counters/snapshots or equivalent explicit hooks; no-op default without OTEL SDK. Adapter receives caller-owned iosignal runtime, translates stable operation categories, bounded durations, outcomes and safe attributes into traces, metrics and structured logs; no Init/Shutdown/Flush of global/shared telemetry from DB. App controls transports/config/sampling, collector/Alloy, export, logs backend. Use existing IOSignal capabilities, not a new go-iologs dependency. Candidate counters/metrics: operation latency/count by stable operation/outcome, writer wait, reader/writer pool/admission, known commit/rollback/unknown outcome distinct, WAL/DB/maintenance sizes, cleanup/backups/restore/migration outcomes, crypto failure classes and key readiness (not key IDs), slow operation category without SQL, health. Restrict cardinality: no record IDs, arbitrary names/paths, ciphertext/plaintext, DSN, query/bind data, error strings; explicitly allowlisted bounded dimensions; do not rely solely on IOSignal denylist. Context correlation optional; avoid holding transaction writer while arbitrary observer/exporter calls or synchronous network I/O; collect bounded metadata and publish outside critical sections, failure/drop/panic contained, no durable state outcome depends on telemetry. No observer-owned hidden queue in default root. Telemetry separate from ADR-080–089 Watch/ChangeSet, resource events, durable outbox and audit; no semantics of delivery from spans/logs. Generic IOSignal SQL adapter not mandatory: December 17 inventory records SQL F-05/F-06/F-12 open; do not use wrapper around pinned ncruces until independent result/transaction/cancel/driver-extension/backup API compatibility qualified. Recheck actual selected versions and known findings; no claim all current issues persist or are fixed.
 
 ### 29.6. go-ioresource first-class persistence adapter
 
@@ -1641,11 +1639,13 @@ Define explicit P0 adapter API requirements, independent release/version/depende
 | ADR-128 | Optional go-iosecrets resolver adapter, explicit qualified EDB KeyProvider/key-use policy remains independent; no claimed Vault/rotation/AEAD from resolver | ACCEPTED |
 | ADR-129 | IAM/Centrix/Artifact and future components app-owned; independent compatibility, security, resource and cold-consumer gate for adapters | ACCEPTED |
 
-Next: Engine Qualification / PoC Design (раздел 30).
+Historical next topic: Engine Qualification (§30), superseded by ADR-140.
 
 
 
-## 30. Engine Qualification / PoC Design — архитектурное решение
+## 30. Engine Qualification / PoC Design — historical architecture
+
+> HISTORICAL ONLY: comparative candidate requirements, checkpoints C0–C8, 20% decision rule and pre-development gating superseded by [ADR-140](ADR-140.md). Original decisions preserved; applicable implementation correctness and durability retained in active roadmap. Do not execute this section.
 
 Дата: 2026-12-31. Статус: ACCEPTED — владелец утвердил ADR-130–139. Методика согласована; конкретные pins, стенды и численные пределы подлежат фиксации в EDB-FDN-001. Только архитектурная методика; не разрешение на выполнение EDB-FDN-001, PoC, реализацию, развёртывание VM, download/build/test/benchmark, теги либо спринты. Никаких новых measurements; profiles, durations, rates and thresholds below are discussion candidates. Approved architecture ADR-011–129 is the oracle contract, not evidence of passing implementation. §13–14 remain existing roadmap and AC register; this section refines qualification before their final consolidation. Final engine/driver/versions/profile/scope requires EDB-GATE-001 owner approval after reproducible evidence.
 
@@ -1740,9 +1740,13 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) is the consolidated index of ADR-001–139; detailed normative context remains in this document. Early ADR-005–008 were proposals and resolved in substance by ADR-130–139, not retroactively declared individually accepted; initial candidate decisions do not select a production driver.
-- [Roadmap](../ROADMAP.md) v1.0 is the single planning baseline, with explicit dependencies, closure gates, P0 and separate P1 tracks. Task execution requires separate owner instruction.
-- [EDB-FDN-001](../tasks/EDB-FDN-001.md) is an execution-ready design/preflight task specification, not executed. No module initialization/code/PoC/stress/fault/VM work.
-- [Backup API follow-up](BACKUP-API-DISCUSSION.md) preserves approved ADR-110–119: native physical Backup/Verify/Restore and logical Export/Import/recovery within root go-ioedb are mandatory P0. Further built-in local scheduling/retention/policy convenience is a discussion candidate only; it would need an explicit follow-up ADR clarifying ADR-110/129 and ownership. No new required dependency or automatic deletion/restore, no schedule enabled by default and no remote backup server in core. P0 backup API design must preserve explicit operation identity, durable artifact verification, generation fences, cancellation, lifecycle/maintenance admission and testability; application can call it directly or schedule it externally.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–140; historical statuses preserved.
+- [Roadmap v1.1](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
+- [EDB-FDN-001 v2](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
+- [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
+
+## 32. ADR-140 — Final SQLite Driver Selection & Simplified Qualification
+
+**ACCEPTED (Owner).** [Full normative decision](ADR-140.md). SQLite/ncruces sole selected driver; direct implementation with permanent focused integration tests; comparative PoC/Gate cancelled, never executed. No alternative runtime provider, custom VFS or comparative benchmark requirement. Prior conflicting comparison clauses explicitly superseded. All actual P0 safety and release requirements remain. FDN implementation authorized, execution NOT STARTED.
 
 **End of document.**

@@ -10,7 +10,7 @@ Root go-ioedb provides programmatic, context-aware operations available even for
 - Plan/Inspect and RestoreToNewPath; explicit authorized offline replacement with fenced ownership, crash-safe generation cutover, retained previous evidence, fresh StorageGeneration, preserved TTL and app security reconciliation. No auto-restore/reset.
 - Logical Export/Import separately with redacted portable vs authorized ciphertext recovery, staged validation, AAD/new identity rules.
 - Readiness, progress, typed operation result and errors, unknown outcome reconciliation by operation/BackupID, maintenance admission/concurrency/cancellation, quota and space preflight. Backup supports migration preflight and rehearsal.
-- Verify backup and restore on native amd64/arm64 plus crash/fault/key/TTL/CAS cases; no false PASS. EDB-POC-001/004 qualify native primitives, CORE-006 delivers root public capability, QA verifies actual implementation.
+- Verify backup and restore on native amd64/arm64 plus crash/fault/key/TTL/CAS cases; no false PASS. EDB-FDN-001 includes focused ncruces native backup/restore smoke; CORE-006 delivers root public capability, QA verifies actual implementation per ADR-140. No separate PoC.
 
 Illustrative shape only (not frozen signatures):
 ```go

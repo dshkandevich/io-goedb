@@ -1,8 +1,8 @@
-# go-ioedb — Consolidated ADR Register v1.0
+# go-ioedb — Consolidated ADR Register v1.1
 
-Date 2026-12-31. Source: [Foundation Design v1.0](EDB-FOUNDATION-DESIGN.md). **139 unique IDs, ADR-001 through ADR-139, no gaps.** All detailed ADR-011–139 are accepted by owner (129); ADR-001–010 are initial decisions/directions/proposals and scope constraints, preserved with their original status and later resolution. Neither architecture approval nor candidate selection is production qualification. No PoC or implementation started.
+Date 2026-12-31. Source: [Foundation Design v1.1](EDB-FOUNDATION-DESIGN.md). **140 unique IDs, ADR-001 through ADR-140, no gaps.** ADR-011–140 accepted by owner (130); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses, not the history. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
-Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Versions, numeric budgets and final provider remain subject to GATE. 
+Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
 | Range | Area | Source |
 | --- | --- | --- |
@@ -19,20 +19,21 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-100–109 | Security | §27 |
 | ADR-110–119 | Backup / Restore / Logical Export / Recovery | §28 |
 | ADR-120–129 | IOFabric Integration | §29 |
-| ADR-130–139 | Engine Qualification | §30 |
+| ADR-130–139 | Historical Engine Qualification (comparison superseded) | §30 |
+| [ADR-140](ADR-140.md) | Final selection and direct implementation | [ADR-140](ADR-140.md) / §32 |
 
 ## Initial decisions (original statuses preserved)
 
 | ADR | Decision | Original status | Resolution/reference |
 | --- | --- | --- | --- |
 | ADR-001 | Название `go-ioedb`, самостоятельная библиотека IOFabric | Согласовано владельцем | Name accepted; README |
-| ADR-002 | SQLite как основной кандидат embedded-движка | Согласовано владельцем | Primary candidate only; ADR-130/139 |
-| ADR-003 | `modernc.org/sqlite` как основной кандидат Go-драйвера без CGO | Согласовано владельцем | Primary candidate only; ADR-130/131/139 |
-| ADR-004 | Полное In-Memory хранение не является обязательным | Согласованное направление | ADR-079/130: RAM-only P1, conditional control |
-| ADR-005 | `ncruces/go-sqlite3` — альтернативный драйвер для сравнения | Предложено | ADR-130: full challenger |
-| ADR-006 | bbolt — лёгкая контрольная реализация, go-memdb — опциональный RAM-инструмент | Предложено | ADR-130: bbolt baseline; RAM control conditional |
+| ADR-002 | SQLite как основной кандидат embedded-движка | Согласовано владельцем | Final SQLite selection; ADR-140 |
+| ADR-003 | `modernc.org/sqlite` как основной кандидат Go-драйвера без CGO | Согласовано владельцем | Superseded by ncruces selection; ADR-140 |
+| ADR-004 | Полное In-Memory хранение не является обязательным | Согласованное направление | ADR-079/140: RAM-only P1, no control |
+| ADR-005 | `ncruces/go-sqlite3` — альтернативный драйвер для сравнения | Предложено | ADR-140: selected sole driver |
+| ADR-006 | bbolt — лёгкая контрольная реализация, go-memdb — опциональный RAM-инструмент | Предложено | ADR-140: controls excluded |
 | ADR-007 | Any Store v2 — наблюдение/эксперимент, без доверия критичным данным до квалификации | Предложено по итогам анализа | ADR-130: outside critical path |
-| ADR-008 | Один основной production provider после Foundation Gate, без обязательной поддержки нескольких движков | Предложено | ADR-130/139: one production driver after gate |
+| ADR-008 | Один основной production provider после Foundation Gate, без обязательной поддержки нескольких движков | Предложено | ADR-140: sole driver selected; no separate gate |
 | ADR-009 | `go-ioresource` остаётся независимой моделью, интеграция через опциональный адаптер | Согласованное направление | ADR-126: optional first-class P0 adapter |
 | ADR-010 | Существующие архитектуры ioKeryx, ioSynodos, ioCorax и иных продуктов не пересматриваются автоматически | Ограничение scope | ADR-129: application-owned adoption; no automatic migration |
 
@@ -220,7 +221,9 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-128 | Optional go-iosecrets resolver adapter, explicit qualified EDB KeyProvider/key-use policy remains independent; no claimed Vault/rotation/AEAD from resolver | ACCEPTED |
 | ADR-129 | IAM/Centrix/Artifact and future components app-owned; independent compatibility, security, resource and cold-consumer gate for adapters | ACCEPTED |
 
-## ADR-130–139 — Engine Qualification (§30)
+## ADR-130–139 — Historical Engine Qualification (§30)
+
+Original decisions preserved; comparative clauses superseded by ADR-140. Non-comparative production correctness, pinning and durability principles remain active.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -235,9 +238,15 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-138 | Existing EDB-FDN/POC/GATE stages refined with explicit checkpoints, evidence and required/conditional AC statuses, no auto execution | ACCEPTED |
 | ADR-139 | Non-compensating correctness/resource gates and reproducible materiality decision, owner-selected single driver, Core/QA remain separate | ACCEPTED |
 
+## ADR-140 — Final driver selection (§32)
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-140 | SQLite/ncruces sole driver; cancel separate PoC/Gate and comparative controls; FDN implementation with focused normal regression; preserve Core/QA/P1 contracts | ACCEPTED |
+
 ## Separate P1 / research decisions
 
 - ADR-036–039: Multikey first-class separate P1; object-array acceleration, composite/unique Multikey and FTS5 subject to further qualification.
 - ADR-049 advanced projection/aggregation/search by use case; ADR-079 RAM-only; ADR-080–089 Watch; ADR-098 Resumable Migration; ADR-105 Advanced Key Management; ADR-106 Blind Index. Six independent P1 implementation stages are scheduled in [Roadmap](../ROADMAP.md), other research not auto-committed.
 - ADR-110–119: native P0 Backup/Restore/Export/Recovery; incremental/PITR, salvage and live merge are deferred research. [Backup follow-up](BACKUP-API-DISCUSSION.md) is discussion only, does not amend current app-owned scheduling/retention policy.
-- ADR-130–139: EDB-FDN-001 design and EDB-GATE-001 qualification must be separately authorized; no runtime proof now.
+- ADR-140: FDN implementation authorized; historical EDB-POC-001–004 and EDB-GATE-001 cancelled, never run. No runtime proof now.
