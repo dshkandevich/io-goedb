@@ -1,6 +1,10 @@
 # EDB-ARCH-REVIEW-001 — Final architecture documentation audit
 
-Date: 2026-12-31. Status: **AUTHORIZED / NOT STARTED**. Scope: documentation-only independent review requested by owner before EDB-FDN-001 implementation. This is a preparatory review, not a new numbered P0 implementation/qualification stage. Architecture baseline ADR-001–215, Roadmap v2.0, FDN v2.9. No runtime evidence exists or is required for this task.
+Date: 2026-12-31. Status: **REVIEW COMPLETE / OWNER ACCEPTED**. Scope: documentation-only independent review requested by owner before EDB-FDN-001 implementation. This is a preparatory review, not a new numbered P0 implementation/qualification stage. Architecture baseline ADR-001–215, Roadmap v2.0, FDN v2.9. No runtime evidence exists or is required for this task.
+
+## Owner acceptance (2026-12-31)
+
+[Published report](../reports/EDB-ARCH-REVIEW-001.md) at commit c1e2b9a49a953adc417bbd7c7a0aeaaef022ba05, reviewed baseline 82cfafeda9d96cc8063744ee2d002e2a846a68b1, report blob d82f8284b90da1e1ce53dbb169cc2ee16ab56058. Owner accepted REVIEW COMPLETE (12/12 documentation AC; BLOCKER 0, HIGH 0, MEDIUM 2, LOW 1). F-01/F-02 resolved at contract level by [ADR-216–217](../architecture/ADR-216-217.md), runtime verification at CORE-007/QA-002 and P1-007 respectively. F-03 editorial synchronization applied in Foundation v2.1. Report remains immutable as historical evidence (its PENDING status reflects publication time). Owner released FDN hold: EDB-FDN-001 only authorized, implementation NOT STARTED; no CORE-001. The original task instructions below are retained as historical review scope, not a new task launch.
 
 ## Objective
 Read ALL tracked project documentation (not just README or latest ADR), identify contradictions, limitations, risks, omissions, overengineering, unclear ownership/invariants and acceptance gaps; distinguish historical/superseded text from current normative contract. Deliver evidence-backed actionable report; do not implement, silently change decisions, invent technical findings or expand FDN. Review independently and skeptically; do not assume owner-approved means logically correct.

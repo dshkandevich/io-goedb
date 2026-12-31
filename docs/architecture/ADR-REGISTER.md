@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v2.0
+# go-ioedb — Consolidated ADR Register v2.1
 
-Date 2026-12-31. Source: [Foundation Design v2.0](EDB-FOUNDATION-DESIGN.md). **215 unique IDs, ADR-001 through ADR-215, no gaps.** ADR-011–215 accepted by owner (205); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; ADR-189–198 accept Data Integrity, Constraints & Relationships; ADR-199–208 accept Revision History, Watch & Audit Integration; ADR-209–215 accept final BackupManager/CLI/operational boundaries; original history retained. ncruces selected; implementation authorized but NOT STARTED (launch held for docs audit); no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v2.1](EDB-FOUNDATION-DESIGN.md). **217 unique IDs, ADR-001 through ADR-217, no gaps.** ADR-011–217 accepted by owner (207); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; ADR-189–198 accept Data Integrity, Constraints & Relationships; ADR-199–208 accept Revision History, Watch & Audit Integration; ADR-209–215 accept final BackupManager/CLI/operational boundaries; ADR-216–217 close F-01/F-02 of accepted review; original history retained. ncruces selected; implementation authorized but NOT STARTED (docs audit accepted, hold released); no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -30,6 +30,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-189–198 | Data Integrity, Constraints & Relationships | [ADR-189–198](ADR-189-198.md) / §39 |
 | ADR-199–208 | Revision History, Watch / ChangeSet & Audit Integration | [ADR-199–208](ADR-199-208.md) / §40 |
 | ADR-209–215 | Final Architecture Baseline | [ADR-209–215](ADR-209-215.md) / §41 |
+| ADR-216–217 | Review Findings Closure | [ADR-216–217](ADR-216-217.md) / §42 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -390,6 +391,15 @@ Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved 
 | ADR-215 | Compatibility axes and documentation audit hold | ACCEPTED |
 
 [Normative details](ADR-209-215.md). [EDB-ARCH-REVIEW-001](../tasks/EDB-ARCH-REVIEW-001.md) documentation-only review; no new FDN AC/P0 implementation stage.
+
+## ADR-216–217 — Review Findings Closure (§42)
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-216 | StorageGenerationID-bound migration plan and approval (F-01; CORE-007) | ACCEPTED |
+| ADR-217 | Same-incarnation History Restore (F-02; P1-007) | ACCEPTED |
+
+[Normative details](ADR-216-217.md). Review accepted, F-03 editorial sync, FDN hold released. No additional FDN AC or stage.
 
 ## Separate P1 / research decisions
 

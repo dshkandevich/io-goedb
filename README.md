@@ -2,7 +2,7 @@
 
 Embedded document database for DVUE / IOFabric Go applications.
 
-**Status:** DEVELOPMENT AUTHORIZED — ADR-140–215 accepted; EDB-FDN-001 implementation NOT STARTED; documentation audit pending (launch held). No separate PoC.
+**Status:** DEVELOPMENT AUTHORIZED — ADR-140–217 accepted; EDB-FDN-001 implementation NOT STARTED; documentation audit OWNER ACCEPTED (launch hold released). No separate PoC.
 
 - Library name: `go-ioedb`; repository: `dshkandevich/io-goedb`.
 - SQLite + `github.com/ncruces/go-sqlite3`: selected sole production driver; implementation/verification pending.
@@ -33,15 +33,17 @@ Embedded document database for DVUE / IOFabric Go applications.
 
 - Revision History / Watch / Audit Integration (ADR-199–208): accepted; P0 mutation context/observer, P1 independent Watch and History, optional IOSignal audit mapping.
 
-- Final architecture baseline (ADR-209–215): optional Backup Manager/CLI, resource profiles, testkit and compatibility boundaries; independent docs review before implementation.
+- Final architecture baseline (ADR-209–215): optional Backup Manager/CLI, resource profiles, testkit and compatibility boundaries; independent docs review completed and accepted.
+
+- Review closure (ADR-216–217): generation-bound migration approval and same-incarnation History Restore; FDN launch authorized.
 
 ## Architecture
 
-- [Foundation Design v2.0 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
-- [Consolidated ADR Register — ADR-001–215](docs/architecture/ADR-REGISTER.md)
-- [Foundation Roadmap v2.0](docs/ROADMAP.md)
+- [Foundation Design v2.1 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+- [Consolidated ADR Register — ADR-001–217](docs/architecture/ADR-REGISTER.md)
+- [Foundation Roadmap v2.1](docs/ROADMAP.md)
 - [EDB-FDN-001 — detailed specification / 6 checkpoints, 30 AC](docs/tasks/EDB-FDN-001.md)
 - [EDB-ARCH-REVIEW-001 — documentation-only architecture audit](docs/tasks/EDB-ARCH-REVIEW-001.md)
 - [Native Backup API / Embedded Backup Policy discussion](docs/architecture/BACKUP-API-DISCUSSION.md) — native backup/restore P0; optional managed backup policy accepted in ADR-209–211, details deferred.
 
-[ADR-209–215 — Final Architecture Baseline](docs/architecture/ADR-209-215.md). [ADR-199–208 — Revision History, Watch & Audit](docs/architecture/ADR-199-208.md). [ADR-189–198 — Data Integrity](docs/architecture/ADR-189-198.md). [ADR-179–188 — Practical CRUD API](docs/architecture/ADR-179-188.md). [ADR-169–178 — Codec Extension Contract](docs/architecture/ADR-169-178.md). [ADR-160–168 — Application Bootstrap & Schema Manifest](docs/architecture/ADR-160-168.md). [ADR-153–159 — Unified Mutation Pipeline](docs/architecture/ADR-153-159.md). [ADR-152 — Description & Metadata](docs/architecture/ADR-152.md). [ADR-141–151 — Database Format & Ownership](docs/architecture/ADR-141-151.md). [ADR-140 — Final driver selection](docs/architecture/ADR-140.md). No Go module, driver pin or release has been initialized yet. EDB-FDN-001 authorization retained but launch held pending EDB-ARCH-REVIEW-001 report and owner decision; subsequent stages require separate approval.
+[ADR-216–217 — Review Findings Closure](docs/architecture/ADR-216-217.md). [ADR-209–215 — Final Architecture Baseline](docs/architecture/ADR-209-215.md). [ADR-199–208 — Revision History, Watch & Audit](docs/architecture/ADR-199-208.md). [ADR-189–198 — Data Integrity](docs/architecture/ADR-189-198.md). [ADR-179–188 — Practical CRUD API](docs/architecture/ADR-179-188.md). [ADR-169–178 — Codec Extension Contract](docs/architecture/ADR-169-178.md). [ADR-160–168 — Application Bootstrap & Schema Manifest](docs/architecture/ADR-160-168.md). [ADR-153–159 — Unified Mutation Pipeline](docs/architecture/ADR-153-159.md). [ADR-152 — Description & Metadata](docs/architecture/ADR-152.md). [ADR-141–151 — Database Format & Ownership](docs/architecture/ADR-141-151.md). [ADR-140 — Final driver selection](docs/architecture/ADR-140.md). No Go module, driver pin or release has been initialized yet. EDB-ARCH-REVIEW-001 [report](docs/reports/EDB-ARCH-REVIEW-001.md) REVIEW COMPLETE / OWNER ACCEPTED. Launch hold released; EDB-FDN-001 only authorized, subsequent stages require separate approval.

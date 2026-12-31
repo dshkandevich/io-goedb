@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 2.0\
+**Версия:** 2.1\
 **Дата:** 2026-12-31\
-**Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED / launch held pending EDB-ARCH-REVIEW-001 and owner decision. No separate PoC.\
+**Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED / review OWNER ACCEPTED, launch hold released. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v2.0 актуализирует v1.9 по ADR-209–215, сохраняя ADR-140–208.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v2.1 актуализирует v2.0 по ADR-216–217, сохраняет ADR-140–215 и синхронизирует F-03.
 
 > Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
@@ -77,7 +77,8 @@ Any Store v2 функционально очень интересен: доку�
 - Локальное постоянное хранилище, ACID, атомарные многоколлекционные изменения в одном экземпляре Store.
 - Typed CRUD, `Database / Namespace / Collection / Record`, безопасная регистрация схемы и индексов.
 - Уникальные, вторичные и составные индексы; поиск по зарегистрированным индексам и ограниченные выборки.
-- Конкурентное чтение, управляемое ожидание writer, отмена через context, понятные ошибки.
+- Конкурентное чтение, управляемое ожидание writer, отмена через context, понятные ошибки; atomic Batch, bounded query/pagination в CORE-002.
+- P0 resource limits, maintenance/checkpoint, diagnostics/optional telemetry, codec/schema evolution and representative qualification per relevant Core/QA (not FDN full qualification).
 - Optimistic concurrency / CAS (expected revision), отсутствие потерянных обновлений.
 - TTL, абсолютный `ExpiresAt`, исключение истёкших записей из чтения и транзакционная физическая очистка.
 - Определённые гарантии durable commit; явное поведение при I/O, ENOSPC и неопределённом исходе.
@@ -89,8 +90,8 @@ Any Store v2 функционально очень интересен: доку�
 ### P1 — после базовой квалификации
 
 - Watch / ChangeSet / notifications (локальная сигнализация, без обещания надёжной доставки).
-- Расширенные query operators только по подтверждённым потребностям, pagination, составные фильтры.
-- Bulk APIs, метрики, бенчмарки, ограничения размеров/памяти, maintenance/compaction, codec evolution.
+- Расширенные query operators, additional bulk/DX convenience (beyond P0 atomic Batch), multikey and optional tooling only by accepted scope/use case.
+- Revision History and other independent P1 features per current Roadmap; full P0 resource limits, maintenance, bounded query and telemetry are not deferred to P1.
 - Опциональный RAM-only Store и воспроизводимые кэши; deferred writes только при наличии use case и чёткой семантике.
 - CLI диагностики, экспорта и восстановления. FTS5 — опциональная возможность после проверки драйвера, не блокирует v0.1.
 
@@ -266,7 +267,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 13. Roadmap — от Foundation до v0.1.0
 
-Канонический план: [ROADMAP.md](../ROADMAP.md) v1.1. P0: EDB-FDN-001 → CORE-001..008 → QA-001..004 → REL-001. EDB-POC-001..004 и EDB-GATE-001 отменены до старта по ADR-140. FDN authorized / NOT STARTED, все последующие стадии требуют отдельного разрешения. CORE-005 Security, CORE-006 native Backup/Restore/Export/Recovery, CORE-007 Migrations, CORE-008 Integration; шесть независимых P1 сохраняются. No production readiness from selection alone.
+Канонический план: [ROADMAP.md](../ROADMAP.md). P0: EDB-FDN-001 → CORE-001..008 → QA-001..004 → REL-001. EDB-POC-001..004 и EDB-GATE-001 отменены до старта по ADR-140. FDN authorized / NOT STARTED, все последующие стадии требуют отдельного разрешения. CORE-005 Security, CORE-006 native Backup/Restore/Export/Recovery, CORE-007 Migrations, CORE-008 Integration; отдельные P1 по текущему Roadmap. No production readiness from selection alone.
 
 ## 14. Общий тестовый контракт PoC (historical)
 
@@ -322,7 +323,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 215 IDs, 205 detailed ADR-011–215 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 217 IDs, 207 detailed ADR-011–217 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) historical, optional manager scope accepted by ADR-209–211; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +341,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v2.0: ADR-140–215 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 authorization retained, launch held pending documentation audit and owner decision. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v2.1: ADR-140–217 ACCEPTED, SQLite/ncruces sole driver, documentation audit OWNER ACCEPTED, EDB-FDN-001 only authorized with hold released. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager post-P0 tooling.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -832,7 +833,7 @@ Explain(query) returns safe diagnostics: eligible declared indexes, engine plan 
 - Pagination on repeated keys/mixed ASC DESC/null buckets, exact stable order with no gaps or duplicate results on immutable dataset; reject invalid/incompatible cursor, document concurrent mutations and TTL behavior.
 - FindOne zero/one/multiple, Count vs actual, result cap failures, ctx deadline/cancel, statement/Rows finalization, read transaction/WAL impact; no leaked connections.
 - Injection adversarial tests including field names/path/predicate/cursor, no interpolation of user values, no secret logs, no query bypass of visibility.
-- Benchmarks 1k/10k/100k documents for indexed filters, combined sort/page, array scans, count and write contention; thresholds defined in EDB-FDN-001; no measured performance asserted.
+- Benchmarks 1k/10k/100k documents for indexed filters, combined sort/page, array scans, count and write contention; representative scope/thresholds defined in CORE-002/003 and QA-003, not Foundation; no measured performance asserted.
 
 ### 21.9. ADR register — решения владельца
 
@@ -966,7 +967,7 @@ API illustrative, no final signatures. No automatic combining concurrent indepen
 - CAS: N simultaneous expected-revision updates exactly one successful commit, update/delete races, ABA delete/recreate, expiration reuse, provisional token rollback, restore epoch; no blind overwrite or unique race. Verify semantic zero-row classification.
 - Batch: all-or-nothing on mid-operation validation/unique/CAS/IO errors, ignored error poison, callback error/panic, context cancel in queue/Tx/commit phases, no leaked connection or partial publish. Benchmark batch of 1/10/100 operations and separate vs batched commits with identical durability.
 - Crash/fault: process kill before/during/after commit and before acknowledgement, ENOSPC, IOERR, rollback failure, ambiguous commit/receipt; classify known/unknown outcomes and verify authoritative post-reopen state. Actual power-loss test separate from process kill. FULL/TX config on every connection. Verify WATCH publication only after commit and no external replay.
-- Resource: queue saturation and cancellation, fairness/starvation, foreground vs TTL maintenance, reader pool and long-reader/WAL pressure, shutdown with blocked callback, restart after errors. Measure median/p95/p99 wait/commit, throughput, RSS, WAL growth; budgets in EDB-FDN-001 before production gate. No test yet executed.
+- Resource: queue saturation and cancellation, fairness/starvation, foreground vs TTL maintenance, reader pool and long-reader/WAL pressure, shutdown with blocked callback, restart after errors. Measure median/p95/p99 wait/commit, throughput, RSS, WAL growth; bounded foundation checks only in FDN; full budgets/profiles in CORE-003 and QA-003 before production gate. No test yet executed.
 
 ### 22.8. ADR register — решения владельца
 
@@ -1340,11 +1341,11 @@ System migrations (internal built-in registry controlled by library, change Syst
 | Remove field/collection, irreversible transform | Mark destructive, explicit approval independent of ordinary apply; verified backup, impact report |
 | Internal catalog/envelope/physical format | Library-owned supported step; transactional engine operations only in P0; nontransactional physical maintenance separate |
 
-Separate Migration Builder/Registry from Schema Builder. Candidate typed API: Inspect(ctx, path), Plan(ctx, targetManifest, registry), Apply(ctx, approvedPlan, options), Status/History, Verify(ctx, planID). These are illustrative, not final signatures. Explicit migration lifecycle through dedicated maintenance open/handle, not ordinary CRUD callback or Open auto-upgrade option. Plan immutable and binds DatabaseID, exact source format/catalog/schema/index/codec fingerprints, target, ordered step IDs, transform contract IDs/versions, action classification, estimated row/byte/space budget, backup requirement, irreversible flags. Fingerprint canonical plan and descriptors using versioned algorithm. A transform ID/version and optional verified artifact/build identity track deployed code, do not claim a hash of metadata proves equivalence of arbitrary Go function behavior; never fingerprint function pointers. Reuse migration ID with changed definition is conflict, no edit of applied historical migration. Any changed source or target plan invalidates prior approval. Application bundles transforms explicitly in binary, no arbitrary SQL/script download or injection, no public generic SQL executor.
+Separate Migration Builder/Registry from Schema Builder. Candidate typed API: Inspect(ctx, path), Plan(ctx, targetManifest, registry), Apply(ctx, approvedPlan, options), Status/History, Verify(ctx, planID). These are illustrative, not final signatures. Explicit migration lifecycle through dedicated maintenance open/handle, not ordinary CRUD callback or Open auto-upgrade option. Plan immutable and binds DatabaseID, StorageGenerationID (ADR-216), exact source format/catalog/schema/index/codec fingerprints, target, ordered step IDs, transform contract IDs/versions, action classification, estimated row/byte/space budget, backup requirement, irreversible flags. Fingerprint canonical plan and descriptors using versioned algorithm. A transform ID/version and optional verified artifact/build identity track deployed code, do not claim a hash of metadata proves equivalence of arbitrary Go function behavior; never fingerprint function pointers. Reuse migration ID with changed definition is conflict, no edit of applied historical migration. Any changed source or target plan invalidates prior approval. Application bundles transforms explicitly in binary, no arbitrary SQL/script download or injection, no public generic SQL executor.
 
 ### 26.3. Preflight, exclusive lifecycle and readiness
 
-Proposed sequence: Inspect -> Plan/DryRun -> approve plan -> exclusive admission/quiesce -> revalidate exact source and current data under ownership -> create/verify consistent recovery artifact -> Apply -> Verify -> normal Open/register target -> Ready. DryRun is read-only, reports estimated workspace/records, index conflicts, validation failures, required backup, affected scopes, reversibility, locks and expected downtime, errors redacted. DryRun is not proof of success; data can change prior to exclusive admission, repeat correctness checks in actual migration. No dry-run mutation of target or production metadata; optional rehearsal on isolated verified backup copy separately named and owned.
+Proposed sequence: Inspect -> Plan/DryRun -> approve plan -> exclusive admission/quiesce -> revalidate exact source including StorageGenerationID (new generation invalidates prior approval; ADR-216) and current data under ownership -> create/verify consistent recovery artifact -> Apply -> Verify -> normal Open/register target -> Ready. DryRun is read-only, reports estimated workspace/records, index conflicts, validation failures, required backup, affected scopes, reversibility, locks and expected downtime, errors redacted. DryRun is not proof of success; data can change prior to exclusive admission, repeat correctness checks in actual migration. No dry-run mutation of target or production metadata; optional rehearsal on isolated verified backup copy separately named and owned.
 
 P0 exclusive whole-Database maintenance window, including schema/index-only steps. Stop new normal transaction admission, drain bounded active reads/writes (or fail/cancel per existing lifecycle), stop TTL cleanup, checkpoint/backup jobs as applicable; one controlled owner; do not hold writer across arbitrary user callbacks or external IO except specifically bounded migration transform contract. No concurrent independently opened process writing or reading incompatible schema: require verified supported ownership/fencing protocol of deployment, reject if exclusivity cannot be established; a process-local mutex does not prove cross-process exclusivity. No rolling mixed-version writes against same file, no file lock bypass or manually deleting lock/WAL sidecar. Separate independent Databases remain operational within resource budget. Stale collection handles, compiled queries, cached descriptors/codecs and pagination cursors invalidated by schema/manifest generation; normal readiness withheld until target registered/verified. Watch P1: terminate affected subscriptions or publish scope invalidation only after known commit, restart subscribers with fresh read; no fabricated per-row events for internal rewrite. Exclusive mode and system format compatibility apply even when Watch disabled.
 
@@ -1623,7 +1624,7 @@ go-ioiam owns identity, scope/authorization, audit/outbox and its persistence co
 
 ### 29.9. Integration qualification and deliverables
 
-Define explicit P0 adapter API requirements, independent release/version/dependency matrix and owner responsibilities in EDB-FDN-001; refine EDB-CORE-008 scope (formerly draft EDB-CORE-006) via consolidated roadmap and task specification. Source qualification includes exact released commits/tags, go.mod/Go toolchain requirements, dependency licenses/checksums, independent consumer with GOWORK=off no replace, module graph checks/go list -deps (root has only approved IOFabric dependency, no optional SDK/HTTP server or exporter unexpectedly brought by selected graph), CGO_ENABLED=0 Linux amd64/arm64 builds, measured binary size/RSS startup/read/write/maintenance with root and each adapter and combined service profile. Existing runtime may transitively select different iosignal versions: test MVS graph combinations no upgrade-by-surprise, do not modify released upstream libs silently. Adapter tests: health purity/timeout/required vs optional; runtime ownership/drain/cancel/reload and rollback readiness; telemetry nil/disabled/panic/full/slow hooks, no secrets and unknown outcomes distinct; config valid/invalid/reload/restart classification; secrets provider unavailable/wrong version/reload stale/revoked and nonce policy bounds; resource guards, ID/schema codec roundtrip, independent status/definition conflicts, lifecycle/deletion, no-op, revision history, restore-generation stale candidate, known/unknown outcomes and same-DB atomic outbox; one app passing app-owned auth/orchestration and another standalone utility with zero optional modules. No production service access, local/test fixtures only. Roadmap, adapter release ordering, exact signatures/budgets subject to owner approval and measured qualification. No implementation authorized.
+Define explicit P0 adapter API requirements, independent release/version/dependency matrix and owner responsibilities in CORE-008 and QA-004 per Roadmap/TZ; FDN only verifies root dependency boundary. Source qualification includes exact released commits/tags, go.mod/Go toolchain requirements, dependency licenses/checksums, independent consumer with GOWORK=off no replace, module graph checks/go list -deps (root has only approved IOFabric dependency, no optional SDK/HTTP server or exporter unexpectedly brought by selected graph), CGO_ENABLED=0 Linux amd64/arm64 builds, measured binary size/RSS startup/read/write/maintenance with root and each adapter and combined service profile. Existing runtime may transitively select different iosignal versions: test MVS graph combinations no upgrade-by-surprise, do not modify released upstream libs silently. Adapter tests: health purity/timeout/required vs optional; runtime ownership/drain/cancel/reload and rollback readiness; telemetry nil/disabled/panic/full/slow hooks, no secrets and unknown outcomes distinct; config valid/invalid/reload/restart classification; secrets provider unavailable/wrong version/reload stale/revoked and nonce policy bounds; resource guards, ID/schema codec roundtrip, independent status/definition conflicts, lifecycle/deletion, no-op, applicable revision token semantics (full Revision History only P1-007), restore-generation stale candidate, known/unknown outcomes and same-DB atomic outbox; one app passing app-owned auth/orchestration and another standalone utility with zero optional modules. No production service access, local/test fixtures only. Roadmap, adapter release ordering, exact signatures/budgets subject to owner approval and measured qualification. No implementation authorized.
 
 ### 29.10. Accepted ADRs
 
@@ -1737,14 +1738,14 @@ Both drivers get identical shared hard-gate scope at entry. Must pass all mandat
 | ADR-138 | Existing EDB-FDN/POC/GATE stages refined with explicit checkpoints, evidence and required/conditional AC statuses, no auto execution | ACCEPTED |
 | ADR-139 | Non-compensating correctness/resource gates and reproducible materiality decision, owner-selected single driver, Core/QA remain separate | ACCEPTED |
 
-Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авторизуемый design/preflight task; [ROADMAP](../ROADMAP.md) and [ADR register](ADR-REGISTER.md) published. PoC is NOT STARTED; no implementation, build, benchmark or VM launch authorized.
+Historical at ADR-130–139 selection time: Next was [EDB-FDN-001](../tasks/EDB-FDN-001.md) — separately authorized design/preflight task (superseded by ADR-140 direct implementation); [ROADMAP](../ROADMAP.md) and [ADR register](ADR-REGISTER.md) published. PoC is NOT STARTED; no implementation, build, benchmark or VM launch authorized.
 
-## 31. Consolidated baseline, roadmap and next Backup API discussion
+## 31. Consolidated baseline and roadmap
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–215; historical statuses preserved.
-- [Roadmap v1.6](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
-- [EDB-FDN-001 v2.5](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
-- [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–217; historical statuses preserved.
+- [Roadmap](../ROADMAP.md) is authoritative for 14 active P0-path items and seven independent P1.
+- [EDB-FDN-001](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; review accepted and hold released; no separate PoC.
+- [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy boundary accepted in ADR-209–211; separate tooling TZ and authorization.
 
 ## 32. ADR-140 — Final SQLite Driver Selection & Simplified Qualification
 
@@ -1752,7 +1753,7 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 33. ADR-141–151 — Database Format / System Catalog / UUIDv7 / Ownership / ioedb-cli
 
-**ACCEPTED (Owner).** Normative details in [ADR-141–151](ADR-141-151.md), superseding older conflicting proposals (especially arbitrary string RecordID, file-only open and unresolved ownership). Strict UUIDv7 for all service entity IDs with standard BLOB16 physical representation; domain keys independent; opaque revisions are not service IDs. Format marker + minimal catalog, actual required capabilities, stable private managed directory, permanent OS owner.lock, basic lifecycle and per-Database maintenance admission seam in FDN. Full catalog/manifest, codec/fingerprint, index/backup/migrations per Core; no root multi-owner server. ioedb-cli interactive query/meta/admin console after Core; exact language/task separately approved. Description semantics resolved by ADR-152 below. FDN v2.2 has 6 checkpoints, 30 AC; no independent PoC or technical PASS.
+**ACCEPTED (Owner).** Normative details in [ADR-141–151](ADR-141-151.md), superseding older conflicting proposals (especially arbitrary string RecordID, file-only open and unresolved ownership). Strict UUIDv7 for all service entity IDs with standard BLOB16 physical representation; domain keys independent; opaque revisions are not service IDs. Format marker + minimal catalog, actual required capabilities, stable private managed directory, permanent OS owner.lock, basic lifecycle and per-Database maintenance admission seam in FDN. Full catalog/manifest, codec/fingerprint, index/backup/migrations per Core; no root multi-owner server. ioedb-cli interactive query/meta/admin console after Core; exact language/task separately approved. Description semantics resolved by ADR-152 below. Current FDN has 6 checkpoints, 30 AC; no independent PoC or technical PASS.
 
 ## 34. ADR-152 — Description & Descriptive Metadata Policy
 
@@ -1784,6 +1785,10 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 41. ADR-209–215 — Final Architecture Baseline
 
-**ACCEPTED (Owner).** [ADR-209–215](ADR-209-215.md) normative architectural boundaries: optional explicitly enabled local BackupManager on native P0 API, safe retention/lifecycle/verification, independent CLI with SQL-like logical grammar over public API, operational profiles/budgets in Core, testkit and compatibility/release contract. Exact scheduling/profile/CLI details remain feature TZ; no P0 expansion. [EDB-ARCH-REVIEW-001](../tasks/EDB-ARCH-REVIEW-001.md) first: independent documentation-only audit, findings not normative changes. EDB-FDN-001 authorized/not started, launch held pending report and owner decision; no code/tests/PoC or new qualification gate.
+**ACCEPTED (Owner).** [ADR-209–215](ADR-209-215.md) normative architectural boundaries: optional explicitly enabled local BackupManager on native P0 API, safe retention/lifecycle/verification, independent CLI with SQL-like logical grammar over public API, operational profiles/budgets in Core, testkit and compatibility/release contract. Exact scheduling/profile/CLI details remain feature TZ; no P0 expansion. [EDB-ARCH-REVIEW-001](../tasks/EDB-ARCH-REVIEW-001.md) was the independent documentation-only audit; owner accepted report and released hold in §42; no code/tests/PoC or new qualification gate.
+
+## 42. ADR-216–217 — Review Findings Closure and Owner Acceptance
+
+**ACCEPTED (Owner).** [ADR-216–217](ADR-216-217.md) normative: StorageGenerationID-bound migration plan and approval with exclusive revalidation (CORE-007/QA-002); same-incarnation guarded History Restore only (P1-007). EDB-ARCH-REVIEW-001 REVIEW COMPLETE / OWNER ACCEPTED; 12/12 documentation AC, no FDN blockers; F-03 editorial stage/scope sync. FDN authorized NOT STARTED with hold released; execute only six checkpoints/30 AC and stop for Owner Acceptance. No additional P0 stage, PoC, runtime evidence or CORE-001 launch.
 
 **End of document.**
