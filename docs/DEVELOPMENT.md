@@ -36,3 +36,45 @@ Upstream references:
 
 Only synthetic, bounded local tests are part of FDN. There is no public document
 API, release stability promise, production qualification or CORE-001 launch.
+
+## Internal engine and owned lifecycle (FDN G1)
+
+Linux only. `internal/sqlite.Create(ctx, absoluteDirectory, Options)` exclusively
+creates a new final directory; `Open` requires the existing directory, stable
+lock and main file. No public raw SQLite handle/API exists. The internal callbacks
+are trusted foundation seams, not application extension hooks: propagate errors,
+finalize statements, do not retain/reenter/parallelize a connection. Public
+poisoned-mutation/CRUD semantics are Core work.
+
+One private 0700 directory contains `database.edb` (0600), native WAL/SHM and
+persistent `owner.lock` (0600). Component-by-component Linux openat/NOFOLLOW,
+owner/type/mode/nlink checks, directory inode registry and nonblocking flock
+precede driver access. Main opens via a held parent descriptor under `/proc/self/fd`;
+Linux procfs is required. Existing unsafe children are rejected. The upstream VFS
+creates new sidecars using process umask; inside the already private directory,
+new owned sidecars are tightened and verified as 0600 before Ready (no global
+umask change). No sidecars or owner.lock are manually deleted. Hostile same-UID,
+root, external rename/replacement and network filesystems are outside this model.
+
+Read-only preflight validates application_id, user_version and exact minimal
+catalog DDL plus metadata before any writable Open. Fixed application_id is
+`0x696f4544` (1768899908, ASCII `ioED`); no collision was found in the checked
+SQLite magic.txt registry. Format/user version 1; capability `["foundation.v1"]`.
+DatabaseID and StorageGenerationID are canonical UUIDv7 BLOB16. CreatedAt is UTC
+Unix microseconds. Database name: nonempty UTF-8 <=128 bytes; Description: optional
+UTF-8 <=4096 bytes, no structural semantics. CreatedBy `fdn-001`, catalog revision
+1. No future registry/P1 tables. Create commits catalog/identity atomically and
+syncs directory/parent before success; failed Create may retain an incomplete
+owned directory as evidence, never automatically adopted on Open.
+
+One writer, default two readers (explicit 1–8), 5-second operation deadline,
+100ms SQLite busy timeout. Every checkout verifies WAL/FULL, foreign keys,
+read_uncommitted=OFF and role query_only; cache 1MiB per connection, mmap off,
+temp_store MEMORY for bounded foundation fixtures, writer auto-checkpoint 1000
+pages. No global memory/SQLite settings or maintenance scheduler. Each connection
+is used by one goroutine at a time (selected SQLite compiles THREADSAFE=0).
+Close withdraws admission, waits in-flight operations, closes connections before
+ownership release. Timeout/BUSY preserves ownership; caller must retry Close after
+releasing a blocked callback/statement. Arbitrary Go callbacks cannot be forcibly
+cancelled. Known commit/known rollback/unknown are distinct; no callback replay.
+Errors retain safe typed SQLite/OS/context classification, not raw SQL or paths.
