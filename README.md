@@ -15,10 +15,11 @@ Embedded document database for DVUE / IOFabric Go applications.
 - TTL / Expiration / Cleanup (ADR-060–069): accepted.
 - RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (ADR-070–079): accepted; RAM-only is a separate P1 stage.
 - Watch / ChangeSet / Notifications (ADR-080–089): accepted; Watch is a separate P1 stage.
-- Migrations / Versioning (ADR-090–099): proposed, not yet approved.
+- Migrations / Versioning (ADR-090–099): accepted; Resumable Migration is a separate P1 stage.
+- Security / Encryption / Secret Integration (ADR-100–109): proposed, not yet approved.
 
 ## Architecture
 
-[Foundation Design v0.10 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+[Foundation Design v0.11 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
 
 No Go module, driver version or release has been initialized. Implementation, PoC and sprint execution require separate owner authorization.
