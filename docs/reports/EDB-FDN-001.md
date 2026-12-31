@@ -41,7 +41,7 @@ and its source SHA3-256; upstream WAL documentation identifies 3.51.3 as fixed
 lineage. Runtime source reconciliation belongs to G1. Licenses inspected: MIT
 (driver/generated module/IOErrors), SQLite public domain. No driver fork/custom VFS.
 
-G2–G5: NOT_RUN at this checkpoint. Each completed checkpoint will be committed,
+G3–G5: NOT_RUN at this checkpoint. Each completed checkpoint will be committed,
 pushed and read back before the next, without intermediate Owner Acceptance.
 Own containing commit SHA is recorded after commit in the next report increment
 and final handoff; no self-referential SHA is invented.
@@ -82,3 +82,26 @@ without weakening rejection of unsafe pre-existing children or changing global
 umask/VFS. The failing test cleanup also captured a subsequently reassigned nil
 handle; cleanup now retains the original handle. Focused rerun and full G1 group
 then passed. No accepted invariant waived; no benchmark or upstream suite run.
+
+### G2 / FDN-C02 — PASS
+
+G1 published/read back: `2b82026e6b7a7355537a7f6beca0ec4189e1b5c8`.
+AC-09–12/27: retained SQL-only fixture (not a public document collection API),
+CRUD/reopen, multi-row rollback and observer visibility, consistent snapshots,
+concurrent writers/readers, cancellation/reuse, ownership and unsafe paths.
+
+Command:
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -v ./internal/sqlite -run 'Test(Fixture|CommitVisibility|Concurrent|WriterCancellation|Independent|RejectUnsafe)' -timeout 60s`
+— PASS, 0.039s.
+
+Evidence: eight concurrent writers each commit 20 two-column updates; four
+concurrent readers reject partially changed state; final counters both exactly
+160. Channels establish precommit/read and snapshot/write interleavings. Forced
+rollback and panic leave prior state. A blocked writer makes a second attempt
+expire without invoking its callback; subsequent mutation succeeds. Independent
+DB B commits while A's writer is held. Child process receives OWNER_DENIED;
+same-process duplicate owner already tested G1. Modes 0700/0600 checked for
+root/main/lock/WAL/SHM. Directory/ancestor/main/lock symlinks, main/lock hardlinks
+and insecure existing mode rejected; Create through linked ancestor touches no
+destination. Permanent owner.lock is retained. All fixtures use t.TempDir,
+bounded contexts and channels, not sleep as a correctness oracle.
