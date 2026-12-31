@@ -391,6 +391,11 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 	if e = d.growthPreflight(conn, len(raw)); e != nil {
 		return zero, e
 	}
+	if q.kind == insertMutation || q.kind == replaceMutation {
+		if e = d.removeExpiredConflicts(conn, q, raw, nowTime); e != nil {
+			return zero, e
+		}
+	}
 	token, e := NewRecordID()
 	if e != nil {
 		return zero, rejection("EDB_IDENTITY_UNAVAILABLE")

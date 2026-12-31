@@ -371,3 +371,14 @@ one fresh time/snapshot; explicit ReadTx one point-time reference, may outlive d
 so Strict collections reject it. Strict ordinary reads require injected trusted clock.
 Eligibility checked inside writer, not guarantee fsync completes before deadline or
 record remains valid after return. App rechecks at external security effect.
+
+### Expired reuse / Consume (CORE-004 G2)
+
+Insert or eligible unique-changing Replace examines exact expired primary/native
+unique conflicts under same writer, same BINARY/NOCASE/presence/partial membership,
+bounded16 conflicts and configured bytes/count. Live/uncertain/budget failure aborts;
+all expired deletions roll back if any candidate/native constraint fails. New
+incarnation has fresh CreatedAt/revision; old CAS cannot consume it. Consume is
+CAS+visibility guarded physical delete and returns payload only after known commit.
+At most one committed success per incarnation, no exactly-once external side effect
+or protection from restoring old backups; app owns revocation/epoch/reconciliation.

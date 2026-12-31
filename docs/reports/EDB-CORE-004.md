@@ -40,3 +40,20 @@ monotonic elapsed regression/discontinuity, provider panic sanitized. C004-AC-06
 supporting PASS. Reuse/Consume concurrency and cleanup G2/G3 next.
 
 G0 published/readback `db5cd371315e3e209f441e7bfe4f54301a993905`.
+
+## G2 — exact expired conflicts / atomic Consume
+
+G1 publication SHA appended below. Shared executor evaluates exact primary and every
+native unique tuple conflict in same Tx, identical collation/presence/partial rules.
+Only truly expired conflicts removed with current revision/expiry/clock recheck;
+16-conflict + configured count/bytes budget, live/ambiguous/uncertain/budget failure
+aborts. Candidate and deletes same transaction; native UNIQUE final authority.
+New incarnation fresh creation/revision, old CAS invalid. Consume same delete guard,
+returns payload only after known commit, failed/unknown zero result/no replay.
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestTTLReuse|TestTTLNativeUnique|TestConcurrentUnique|TestPublicCRUD' -count=1 -timeout 60s`: PASS0.018s.
+Expired primary reuse/stale token, 8 concurrent Consume one winner, multiple native
+unique/NOCASE/partial/null policy, live competing unique conflict preserves expired
+and live rows (physical same-Tx rollback checked). No external exactly-once/restore
+revocation claim. C004-AC-11–15 supporting PASS; cleanup G3 next.
+
+G1 published/readback `242063a9452b59a484e10fb4b59529186221a429`.

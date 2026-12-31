@@ -2,6 +2,7 @@ package ioedb
 
 import (
 	"context"
+	"github.com/ncruces/go-sqlite3"
 	"sync"
 	"testing"
 	"time"
@@ -257,5 +258,89 @@ func TestTTLPolicyRequiredDisabledAndSnapshot(t *testing.T) {
 	}
 	if _, e = c.Get(ctx, r.ID); !isMissingError(e) {
 		t.Fatal("fresh read did not recheck time")
+	}
+}
+
+func TestTTLReuseConsumeAndStaleToken(t *testing.T) {
+	ctx := context.Background()
+	_, c, clock, _, _ := ttlFixture(t, TTLPolicy{})
+	old, e := c.Insert(ctx, basicModel{Name: "old"}, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	clock.advance(time.Second)
+	fresh, e := c.Insert(ctx, basicModel{Name: "new"}, InsertOptions{ID: old.ID, Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil || fresh.Revision == old.Revision || !fresh.CreatedAt.After(old.CreatedAt) {
+		t.Fatal("expired ID reuse", e)
+	}
+	if _, e = c.Consume(ctx, fresh.ID, old.Revision, MutationContext{}); e == nil {
+		t.Fatal("stale incarnation consumed")
+	}
+	var wg sync.WaitGroup
+	results := make(chan error, 8)
+	for range 8 {
+		wg.Go(func() { _, e := c.Consume(ctx, fresh.ID, fresh.Revision, MutationContext{}); results <- e })
+	}
+	wg.Wait()
+	close(results)
+	wins := 0
+	for e := range results {
+		if e == nil {
+			wins++
+		}
+	}
+	if wins != 1 {
+		t.Fatal("consume winners", wins)
+	}
+}
+func TestTTLNativeUniqueReuseAndRollback(t *testing.T) {
+	ctx := context.Background()
+	schema := indexSchema(t)
+	clock := &fakeClock{now: time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC), trusted: true}
+	m, _ := schema.Manifest("app", "items")
+	d, e := Create(ctx, t.TempDir()+"/db", Options{Name: "reuse", Manifest: m, Clock: clock})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer d.Close(ctx)
+	c, e := BindCollection(d, "app", "items", schema)
+	if e != nil {
+		t.Fatal(e)
+	}
+	v := indexModel{Key: "old", Group: 1, Active: true, Nested: schemaNested{"x"}, Optional: Presence[string]{Present: true, Value: "also"}}
+	old, e := c.Insert(ctx, v, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	live := v
+	live.Key = "live"
+	live.Group = 2
+	live.Optional = Presence[string]{Present: true, Value: "reserved"}
+	r, e := c.Insert(ctx, live, InsertOptions{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	clock.advance(time.Second)
+	v.Key = "OLD"
+	v.Optional = Presence[string]{Present: true, Value: "reserved"}
+	if _, e = c.Insert(ctx, v, InsertOptions{}); e == nil {
+		t.Fatal("live unique conflict deleted")
+	}
+	// Previous expired conflict must remain physically intact after failed candidate.
+	var physical storedRecord
+	if e = d.engine.Read(ctx, func(conn *sqlite3.Conn) error {
+		var err error
+		physical, err = readStored(conn, c.binding, old.ID, d.Metadata().GenerationID)
+		return err
+	}); e != nil || physical.revision != old.Revision {
+		t.Fatal("failed reuse deleted expired row", e)
+	}
+	if _, e = c.Get(ctx, r.ID); e != nil {
+		t.Fatal("live conflict removed")
+	}
+	v.Optional = Presence[string]{Present: true, Value: "also"}
+	fresh, e := c.Insert(ctx, v, InsertOptions{})
+	if e != nil || fresh.Revision == old.Revision {
+		t.Fatal("multiple native unique expired reuse", e)
 	}
 }
