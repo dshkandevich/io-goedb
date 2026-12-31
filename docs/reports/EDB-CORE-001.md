@@ -1,6 +1,6 @@
 # EDB-CORE-001 — implementation evidence
 
-Date: 2026-12-31. Technical result: **IN PROGRESS** (G0 PASS; G1–G4 pending).
+Date: 2026-12-31. Technical result: **PASS** — G0–G4, 24/24 mandatory AC.
 Owner Acceptance: **PENDING AT SPRINT LEVEL**. Entire Sprint 01 explicitly launched
 by Owner; no per-step acceptance gate. No release claim.
 
@@ -35,7 +35,7 @@ module `github.com/dshkandevich/io-goedb`. Production CGO0 Linux. No dependency 
 ADR mapping: 141–151 ownership/identity, 179 public lifecycle; GoDoc and developer
 notes describe limits and safe errors. Root remains experimental.
 
-## AC matrix (updated at each checkpoint)
+## G0 initial AC evidence (historical checkpoint state)
 
 | ID | Status | Evidence |
 | --- | --- | --- |
@@ -131,3 +131,74 @@ No reviewer or broad regression. G4 typed CRUD and mutation context next.
 G2 confirmed published/readback: `1f13e62d9988cb60c3ee6eb2e0215f23eb478fe1`.
 G3 final focused rerun after safe compatibility error and numeric canonicalization
 changes: same selector, exit0 PASS (0.017 s).
+
+## G4 — typed CRUD / shared mutation executor / step exit
+
+G3 published/readback `e161b8bda7f4f7effe6b5906aa21d467553b0553`.
+Root APIs: BindCollection[T], detached Record[T], Get/Exists, create-only Insert,
+guarded Replace/Delete, opaque serializable generation/revision, bounded frozen
+MutationContext with OperationID/optional ActorID. One internal applyMutation and
+one managed writer transaction; complete candidate validation, current guard,
+immutable checks, metadata/native constraints atomic. Typed return construction
+inside Tx before COMMIT, no published provisional result on failure/unknown.
+Unknown returns safe engine code, never replay. No-op/Tx/bulk expanded in CORE-002.
+Native payload is strictly canonical and validated on read; non-null unsupported
+expiry is rejected until CORE-004 activates it. No raw public SQL/hook/provider.
+
+First G4 test run FAIL: finalizer callback not wired into executor, yielding zero
+Insert result and missed rollback injection. Fixed callback invocation before COMMIT;
+repeated identical selector PASS. No false success retained. Failed attempt never
+published. Panic/cancel cleanup uses retained managed engine behavior.
+
+Commands/evidence:
+
+- `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . ./internal/sqlite -run 'TestPublic|ExampleCollection|TestCreateOpenLifecycle|TestCloseDrainTimeoutRetainsOwnership|TestWriterCancellationAndPanicRollback' -count=1 -timeout 60s`: corrected exit0 PASS; root0.020s/engine0.023s.
+- Final scoped closure: `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . ./internal/identity ./internal/sqlite -run 'TestPublic|TestSchema|TestCore|TestRegistry|TestManifest|TestUUIDv7|ExampleCollection|TestCreateOpenLifecycle|TestCloseDrainTimeoutRetainsOwnership|TestWriterCancellationAndPanicRollback|TestRejectUnsafePathsAndPermissions' -count=1 -timeout 60s`: exit0 PASS, root0.059s/identity0.002s/engine0.033s.
+- Same public API tests + ExampleCollection with child TMPDIR in owned Python TemporaryDirectory under /var/tmp (local ext-family disk): exit0 PASS, engine fixtures in actual local disk; test0.053s/total0.296s. No external infrastructure.
+- `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go build .` exit0 PASS; root dependency graph sole ncruces + mandatory IOFabric go-ioerrors. gofmt/diff checks PASS. go.mod/go.sum unchanged. Full suite/race/vet/cross-target matrix deferred to single S-G1 as prescribed.
+
+### Final 24 AC matrix
+
+| ID | Status | Direct evidence |
+| --- | --- | --- |
+| C001-AC-01 | PASS | G0 pre-sync; shared internal identity domains; go list acyclic graph |
+| C001-AC-02 | PASS | TestPublicLifecycle; TestCoreRejectFoundationAndAtomicBootstrap; explicit Manifest/format2 |
+| C001-AC-03 | PASS | PublicLifecycle, retained CloseDrain/Busy/unsafe paths; go-ioerrors taxonomy and cancellation |
+| C001-AC-04 | PASS | Focused retained lifecycle/identity/writer rollback guards; unchanged pins |
+| C001-AC-05 | PASS | TestCoreCatalogBindings; stable UUID BLOB IDs, scoped names and physical mapping/reopen |
+| C001-AC-06 | PASS | CatalogBindings; CatalogDriftNoRepair; resolved schema/field fingerprints; exact DDL |
+| C001-AC-07 | PASS | recordDDL + PublicCRUDIsolationCASReopen; separate envelope and per-collection table |
+| C001-AC-08 | PASS | CatalogBindings descriptions/reopen; ManifestComposition duplicates; schema/namespace validation |
+| C001-AC-09 | PASS | CoreRejectFoundationAndAtomicBootstrap injected DDL rollback; no Ready/no FDN upgrade |
+| C001-AC-10 | PASS | SchemaBuilderConstraints; SchemaManifestImmutability; typed shape/builder/tag/path rejection |
+| C001-AC-11 | PASS | SchemaExactTypesAndPresence; SchemaRawValidation; duplicate/unknown/type/null/zero |
+| C001-AC-12 | PASS | ExactTypesAndPresence/RawValidation bounds/time/duration/bytes/UUID/containers/aliases |
+| C001-AC-13 | PASS | BuilderConstraints + RawValidation: ranges/enum/length/depth/array; unsupported constraints reject |
+| C001-AC-14 | PASS | ExactTypesAndPresence defaults; RegistryTypedWireAndValidator; PublicValidatorMutationNoWrite |
+| C001-AC-15 | PASS | RegistryTypedWireAndValidator; immutable NewRegistry; custom wire roundtrip |
+| C001-AC-16 | PASS | RegistryManifestOpenCompatibility/DuplicatesAndMismatch; unsupported type/capability fail closed |
+| C001-AC-17 | PASS | ManifestComposition/SchemaManifestImmutability; order/Go names/descriptions excluded, semantics differ |
+| C001-AC-18 | PASS | CoreCatalogBindings/DriftNoRepair; ManifestStructuredMismatch; typed persisted bindings |
+| C001-AC-19 | PASS | CoreCatalogBindings Strict/Required retained extras and descriptions; Snapshot determinism |
+| C001-AC-20 | PASS | PublicCRUDIsolationCASReopen; wrong model/closed bind rejection; detached value and generated/explicit IDs |
+| C001-AC-21 | PASS | PublicCRUDIsolationCASReopen; ValidationCancelAndRollback; same-Tx guard, native rollback, no partial write |
+| C001-AC-22 | PASS | applyMutation sole executor; MutationContext validation/redaction; bounded IDs/text, no dedup claim |
+| C001-AC-23 | PASS | Three public mutation integration tests; native reopen/two namespaces/cancel; executable ExampleCollection |
+| C001-AC-24 | PASS | Scoped closure/build/graph, unchanged dependencies; this full report + atomic checkpoint publications |
+
+### Step Git / limits / next action
+
+Checkpoint commits: G0 `5bcd2191ebe070d36692c39d1aa29007a894edb4`,
+G1 `fc218857e2b416c1ba237cca24c0f2787c0ca60b`,
+G2 `1f13e62d9988cb60c3ee6eb2e0215f23eb478fe1`,
+G3 `e161b8bda7f4f7effe6b5906aa21d467553b0553`.
+All verified main remote/readback. G4 containing SHA supplied after push in next
+step report/final handoff. Source candidate parent G3; no self-referential SHA.
+Independent owner documentation `51964ca` included safely; no Sprint02 work.
+No native arm64 runtime or release claim (accepted FDN limit; QA-003 remains).
+ADR141–178/179–180/189–192/207 mapping implemented only current scope. Accepted ADR
+unchanged: implementation follows them. Source adds schema/catalog/registry/mutation
+files + tests/GoDoc/example; developer notes and task/roadmap/README updated.
+No indexes/query/Tx/bulk/TTL/protection/full backup/migrations/adapters/P1 enabled.
+Step Owner Acceptance PENDING AT SPRINT LEVEL. After G4 confirmed publication,
+next authorized action CORE-002 G0, without intermediate owner request.

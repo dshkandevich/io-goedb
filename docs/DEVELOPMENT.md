@@ -205,3 +205,27 @@ Manifest fingerprint excludes descriptions, local UUIDs, Go names/runtime option
 which still require their registered executable contracts. `CompatibilityError` via
 errors.As returns safe structural differences; successful `db.Differences()` includes
 informational description/extra differences. Snapshots contain no function/provider.
+
+### Typed CRUD (CORE-001 G4)
+
+See executable `ExampleCollection` in root tests: explicit schema → manifest →
+Create → BindCollection → Insert → guarded Replace → Close. Open with same manifest
+and registry reuses persisted IDs. Bind rejects wrong Go model/closed DB. Record[T]
+contains detached Value and independent ID/Revision/SchemaVersion/CreatedAt/UpdatedAt/
+ExpiresAt. Insert generates ID when zero, accepts a valid explicit UUIDv7, never
+replaces an existing row. Get/Exists distinguish NOT_FOUND from real failures.
+Replace/Delete require exact Revision read from current record; generation fence and
+non-reused random UUIDv7 token prevent stale writes and delete/reinsert ABA. Token
+text is opaque and can be transported via Marshal/ParseRevision; not authorization.
+Full candidate validation/default/codec/validator/current immutable checks share one
+internal executor. Invalid/cancelled/stale/native constraint failures leave no partial
+write. Results only after known commit; unknown requires caller reconciliation.
+No-op/Tx/Batch are CORE-002. Current expiry seam must remain NULL until CORE-004.
+
+MutationContext is copied, source/reason/correlation each ≤256 UTF-8 bytes with no
+control characters; zero OperationID generates correlation UUID, optional ActorID
+never inferred. String redacts all content; identifiers do not prove identity or
+deduplicate writes. Keep secrets out of application metadata. Error codes include
+NOT_FOUND/CONFLICT, EDB_REVISION_CONFLICT/IMMUTABLE_CONFLICT, EDB_VALIDATION_FAILED,
+EDB_SCHEMA_MISMATCH/MANIFEST_MISMATCH/INVALID_RECORD and inherited lifecycle/storage
+codes. Use go-ioerrors CodeOf/KindOf and errors.Is/As, not string parsing/retry guesses.

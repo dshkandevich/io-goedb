@@ -38,6 +38,8 @@ func safeError(err error) error {
 	if errors.As(err, &ec) {
 		code := ioerrors.Code("EDB_SQLITE_FAILURE")
 		switch sqlite3.ErrorCode(ec & 255) {
+		case sqlite3.CONSTRAINT:
+			return ioerrors.Wrap(ec, ioerrors.CodeConflict, "native constraint rejected", ioerrors.WithKind(ioerrors.KindConflict))
 		case sqlite3.BUSY, sqlite3.LOCKED:
 			code = "EDB_BUSY"
 		case sqlite3.READONLY:

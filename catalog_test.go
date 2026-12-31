@@ -2,6 +2,7 @@ package ioedb
 
 import (
 	"context"
+	"errors"
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
 	"github.com/ncruces/go-sqlite3"
 	"os"
@@ -173,5 +174,29 @@ func TestManifestComposition(t *testing.T) {
 	snap, e := a.Snapshot()
 	if e != nil || len(snap) == 0 {
 		t.Fatal(e)
+	}
+}
+
+func TestManifestStructuredMismatch(t *testing.T) {
+	ctx := context.Background()
+	d, _, p, o := basicDatabase(t)
+	if e := d.Close(ctx); e != nil {
+		t.Fatal(e)
+	}
+	changed := o.Manifest
+	changed.collections = append([]collectionDef(nil), changed.collections...)
+	changed.collections[0].Schema.Version++
+	_, e := Open(ctx, p, Options{Manifest: changed})
+	var mismatch *CompatibilityError
+	if !errors.As(e, &mismatch) {
+		t.Fatal("missing structured mismatch", e)
+	}
+	diff := mismatch.Differences()
+	if len(diff) == 0 || diff[0].Kind != "VersionMismatch" {
+		t.Fatal("version mismatch detail")
+	}
+	diff[0].Kind = "mutated"
+	if mismatch.Differences()[0].Kind == "mutated" {
+		t.Fatal("mutable diagnostic")
 	}
 }

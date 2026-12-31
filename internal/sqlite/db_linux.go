@@ -445,3 +445,10 @@ func (d *DB) Close(ctx context.Context) error {
 	d.mu.Unlock()
 	return e
 }
+
+// Ready reports admission state for internal public-handle binding.
+func (d *DB) Ready() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.draining && !d.closed && !d.unavailable
+}

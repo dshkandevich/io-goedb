@@ -1,6 +1,6 @@
 # EDB-CORE-001 — Document Core, Schema & Bootstrap (Sprint 01 / step 01.1)
 
-Date: 2026-12-31. Status: **IN PROGRESS — G0–G3 complete; G4 pending**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **TECHNICAL PASS — G0–G4 / 24 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Use accepted FDN implementation a354e734644b6d49ef373bad8285d31761acbe30 and its later governance commits; extend in place. Deliver independently usable typed database/collection APIs and canonical document persistence on one SQLite engine.
@@ -77,3 +77,5 @@ Report: `docs/reports/EDB-CORE-001.md` (to be created by executor, not a pre-exi
 ## Execution evidence
 
 Owner launched Sprint 01 on 2026-12-31. Starting main `7ccc4098636d02cc8af04fb02f25eea739e4a80c`. G0 lifecycle/package boundary implemented; see [step report](../reports/EDB-CORE-001.md). Owner Acceptance PENDING AT SPRINT LEVEL.
+
+Step completed: all 24 AC PASS; [full report](../reports/EDB-CORE-001.md). G4 publication checked before CORE-002.

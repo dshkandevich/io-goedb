@@ -78,7 +78,20 @@ func recordDDL(name string) string {
 }
 
 func rejection(code ioerrors.Code) error {
-	return ioerrors.New(code, "database operation rejected", ioerrors.WithPublicMessage("database operation rejected"))
+	kind := ioerrors.KindValidation
+	switch code {
+	case "EDB_REVISION_CONFLICT", "EDB_IMMUTABLE_CONFLICT":
+		kind = ioerrors.KindConflict
+	case "EDB_INVALID_RECORD", "EDB_INVALID_CATALOG", "EDB_COMMIT_OUTCOME_UNKNOWN", "EDB_CLOCK_UNAVAILABLE", "EDB_IDENTITY_UNAVAILABLE":
+		kind = ioerrors.KindAvailability
+	}
+	if code == ioerrors.CodeNotFound {
+		kind = ioerrors.KindNotFound
+	}
+	if code == ioerrors.CodeConflict {
+		kind = ioerrors.KindConflict
+	}
+	return ioerrors.New(code, "database operation rejected", ioerrors.WithKind(kind), ioerrors.WithPublicMessage("database operation rejected"))
 }
 func validKey(s string) bool {
 	if len(s) < 1 || len(s) > 128 || !utf8.ValidString(s) || strings.HasPrefix(s, "_ioedb_") {
