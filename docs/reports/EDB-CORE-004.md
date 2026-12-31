@@ -57,3 +57,22 @@ and live rows (physical same-Tx rollback checked). No external exactly-once/rest
 revocation claim. C004-AC-11–15 supporting PASS; cleanup G3 next.
 
 G1 published/readback `242063a9452b59a484e10fb4b59529186221a429`.
+
+## G3 — indexed bounded cleanup / opt-in single worker
+
+G2 publication SHA appended below. Native system expiry index `(expires_at,id)`
+with static nullable predicate, bounded ordered SELECT LIMIT (no optional DELETE
+ORDER BY LIMIT). One same-writer transaction selects and rechecks expiry/revision
+through common executor; failure/unknown no successful count. Round-robin collections,
+count/bytes/time bound, release writer between chunks. Worker only explicit Interval>0,
+zero default disables automatic scheduler; immediate bounded startup pass then timer,
+cooperative cancellation/drain before native/owner release. No per-record goroutines.
+Known committed deleted/selected oldest lag/last success/duration; ClockReady in health.
+Observer safe metadata Reason Expired only on confirmed physical deletion, no deadline
+crossing event. Not durable audit/revocation/secure erase.
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestTTLIndexedCleanup|TestTTL|TestPublicLifecycle' -count=1 -timeout 60s`: PASS0.038s.
+Native expiry EXPLAIN uses system index, bounded one-row cleanup leaves touched live
+row, committed Expired metadata/count, explicit worker startup on reopen and observed
+Close/done no worker leak. C004-AC-16–20 supporting PASS. G4 integrity/integration next.
+
+G2 published/readback `37044f430e0ee3e7d9c4b1475375830795c17b08`.

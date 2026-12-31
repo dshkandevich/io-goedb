@@ -382,3 +382,16 @@ incarnation has fresh CreatedAt/revision; old CAS cannot consume it. Consume is
 CAS+visibility guarded physical delete and returns payload only after known commit.
 At most one committed success per incarnation, no exactly-once external side effect
 or protection from restoring old backups; app owns revocation/epoch/reconciliation.
+
+### Cleanup worker (CORE-004 G3)
+
+CleanupExpired(ctx,limit) selects due `(expires_at,id)` via native system index and
+rechecks exact revision/expiry/clock in same admitted writer Tx/common executor.
+Count/bytes/time bounded, whole chunk rollback/unknown no success count, round-robin
+collections and release writer between chunks. Options.Cleanup.Interval0 disables
+automatic work; positive10ms–1h enables one opt-in worker, initial bounded pass then
+interval. Limit default32/capped by batch, timeout50ms (1ms–1s). Close cancels/joins
+worker before native drain/owner release, retry after timeout. CleanupStats known
+committed deletion total and last selected-backlog lag/time/duration, not full backlog
+count. Expired observer reason only confirmed physical deletion, no event at deadline
+or durable audit. No per-record timer or automatic VACUUM.

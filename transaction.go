@@ -22,6 +22,7 @@ const (
 // CommitMetadata is bounded best-effort correlation, not an audit or durable event.
 // It intentionally carries no payload, query values or caller metadata strings.
 type CommitMetadata struct {
+	Reason      string
 	DatabaseID  DatabaseID
 	OperationID OperationID
 	Mutations   int
@@ -164,7 +165,7 @@ func (d *Database) observe(mc MutationContext, n int) {
 		}
 	}()
 	select {
-	case d.observer <- CommitMetadata{d.Metadata().DatabaseID, mc.OperationID, n}:
+	case d.observer <- CommitMetadata{Reason: observerReason(mc), DatabaseID: d.Metadata().DatabaseID, OperationID: mc.OperationID, Mutations: n}:
 	default:
 		d.observerDropped.Add(1)
 	}
@@ -266,3 +267,10 @@ func (c *TxCollection[T]) Delete(ctx context.Context, id RecordID, guard Revisio
 }
 
 func isMissingError(e error) bool { return ioerrors.CodeOf(e) == ioerrors.CodeNotFound }
+
+func observerReason(mc MutationContext) string {
+	if mc.Reason == "Expired" {
+		return "Expired"
+	}
+	return "Mutation"
+}

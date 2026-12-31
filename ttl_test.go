@@ -3,6 +3,7 @@ package ioedb
 import (
 	"context"
 	"github.com/ncruces/go-sqlite3"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -342,5 +343,89 @@ func TestTTLNativeUniqueReuseAndRollback(t *testing.T) {
 	fresh, e := c.Insert(ctx, v, InsertOptions{})
 	if e != nil || fresh.Revision == old.Revision {
 		t.Fatal("multiple native unique expired reuse", e)
+	}
+}
+
+func TestTTLIndexedCleanupAndWorkerDrain(t *testing.T) {
+	ctx := context.Background()
+	d, c, clock, path, o := ttlFixture(t, TTLPolicy{})
+	events := make(chan CommitMetadata, 8)
+	d.observer = events
+	first, e := c.Insert(ctx, basicModel{Name: "due"}, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	touched, e := c.Insert(ctx, basicModel{Name: "touched"}, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, _ = first, touched
+	clock.advance(500 * time.Millisecond)
+	touched, e = c.Touch(ctx, touched.ID, touched.Revision, 2*time.Second, MutationContext{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	clock.advance(500 * time.Millisecond)
+	result, e := d.CleanupExpired(ctx, 1)
+	if e != nil || result.Deleted != 1 {
+		t.Fatal("cleanup", result, e)
+	}
+	if _, e = c.Get(ctx, touched.ID); e != nil {
+		t.Fatal("cleanup deleted touched live row")
+	}
+	_, total := d.CleanupStats()
+	if total != 1 {
+		t.Fatal("known deleted")
+	}
+	reason := false
+	for len(events) > 0 {
+		if (<-events).Reason == "Expired" {
+			reason = true
+		}
+	}
+	if !reason {
+		t.Fatal("missing committed Expired metadata")
+	}
+	planned := false
+	if e = d.engine.Read(ctx, func(conn *sqlite3.Conn) error {
+		s, _, e := conn.Prepare("EXPLAIN QUERY PLAN SELECT id FROM " + c.binding.Physical + " WHERE expires_at IS NOT NULL AND expires_at<=0 ORDER BY expires_at,id LIMIT 1")
+		if e != nil {
+			return e
+		}
+		defer s.Close()
+		for s.Step() {
+			if strings.Contains(s.ColumnText(3), ttlIndexName(c.binding.Physical)) {
+				planned = true
+			}
+		}
+		return s.Err()
+	}); e != nil || !planned {
+		t.Fatal("expiry index plan", e)
+	}
+	clock.advance(2 * time.Second)
+	if e = d.Close(ctx); e != nil {
+		t.Fatal(e)
+	}
+	o.Cleanup = CleanupOptions{Interval: time.Hour, Limit: 1}
+	o.Observer = events
+	reopened, e := Open(ctx, path, o)
+	if e != nil {
+		t.Fatal(e)
+	}
+	select {
+	case event := <-events:
+		if event.Reason != "Expired" {
+			t.Fatal("worker event")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("worker did not perform startup cleanup")
+	}
+	if e = reopened.Close(ctx); e != nil {
+		t.Fatal(e)
+	}
+	select {
+	case <-reopened.cleanup.done:
+	default:
+		t.Fatal("worker leak")
 	}
 }

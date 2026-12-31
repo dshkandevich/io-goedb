@@ -11,6 +11,7 @@ import (
 // Options configures an owned database. ReadWrite is the only supported mode.
 // Zero Readers selects two; an explicit value must be between one and eight.
 type Options struct {
+	Cleanup           CleanupOptions
 	Clock             Clock
 	MaxClockSkew      time.Duration
 	Resources         ResourceOptions
@@ -26,6 +27,8 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
+	cleanup         cleanupState
+	cleanupOptions  CleanupOptions
 	clock           clockState
 	storageFull     atomic.Bool
 	maintenance     maintenanceState
@@ -77,6 +80,10 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if o.MaxClockSkew < time.Microsecond || o.MaxClockSkew > time.Minute {
 		return nil, rejection("EDB_CLOCK_OPTIONS")
 	}
+	o.Cleanup, e = normalizeCleanup(o.Cleanup, o.Resources.BatchRecords)
+	if e != nil {
+		return nil, e
+	}
 	m, e := Compose(o.Manifest)
 	if e != nil {
 		return nil, e
@@ -106,6 +113,7 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if source == nil {
 		source = systemClock{time.Now()}
 	}
+	d.cleanupOptions = o.Cleanup
 	d.clock = clockState{source: source, explicit: o.Clock != nil, maxSkew: o.MaxClockSkew}
 	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -115,6 +123,7 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 		}
 		return nil, e
 	}
+	d.startCleanup()
 	return d, nil
 }
 
@@ -127,4 +136,9 @@ func (d *Database) Metadata() Metadata { return d.engine.Metadata() }
 
 // Close withdraws admission and drains operations before releasing ownership.
 // A timeout or BUSY preserves ownership; callers may retry Close.
-func (d *Database) Close(ctx context.Context) error { return d.engine.Close(ctx) }
+func (d *Database) Close(ctx context.Context) error {
+	if e := d.stopCleanup(ctx); e != nil {
+		return e
+	}
+	return d.engine.Close(ctx)
+}
