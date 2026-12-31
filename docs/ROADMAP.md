@@ -1,6 +1,6 @@
-# go-ioedb — Foundation Roadmap v1.1
+# go-ioedb — Foundation Roadmap v1.2
 
-Date 2026-12-31. Status: **DEVELOPMENT AUTHORIZED / EDB-FDN-001 NOT STARTED**. [ADR-140](architecture/ADR-140.md): SQLite/ncruces is the selected sole production driver; no separate PoC or Engine Gate. [Foundation Design v1.1](architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](architecture/ADR-REGISTER.md), [EDB-FDN-001](tasks/EDB-FDN-001.md). Root mandatory IOFabric dependency go-ioerrors only. Exact pins established during FDN. No technical qualification or release claim.
+Date 2026-12-31. Status: **DEVELOPMENT AUTHORIZED / EDB-FDN-001 NOT STARTED**. [ADR-140](architecture/ADR-140.md): SQLite/ncruces is the selected sole production driver; no separate PoC or Engine Gate. [Foundation Design v1.1](architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](architecture/ADR-REGISTER.md), [EDB-FDN-001](tasks/EDB-FDN-001.md). [ADR-141–151](architecture/ADR-141-151.md) accepted: format/catalog, UUIDv7 identities, managed directory/ownership and interactive CLI architectural boundary. Root mandatory IOFabric dependency go-ioerrors only. Exact pins established during FDN. No technical qualification or release claim.
 
 ## Rules and dependency graph
 
@@ -13,7 +13,7 @@ Date 2026-12-31. Status: **DEVELOPMENT AUTHORIZED / EDB-FDN-001 NOT STARTED**. [
 
 | Task | Scope / gate | Status |
 | --- | --- | --- |
-| [EDB-FDN-001](tasks/EDB-FDN-001.md) | Reusable module/internal ncruces integration, exact pins, explicit lifecycle, WAL/FULL, minimal CRUD/Tx/concurrency/crash/backup smoke, CGO-free builds, Git/evidence — 6 checkpoints, 24 AC | AUTHORIZED / NOT STARTED |
+| [EDB-FDN-001](tasks/EDB-FDN-001.md) | Reusable module/internal ncruces integration, exact pins, format marker, minimal catalog, UUIDv7 primitive, private managed directory and owner lock, explicit lifecycle/admission, WAL/FULL, minimal CRUD/Tx/concurrency/crash/backup smoke, CGO-free builds, Git/evidence — 6 checkpoints, 30 AC | AUTHORIZED / NOT STARTED |
 
 Historical EDB-POC-001, EDB-POC-002, EDB-POC-003, EDB-POC-004 and EDB-GATE-001: **CANCELLED / SUPERSEDED (never started)** per ADR-140. No execution, comparative harness or alternate driver fallback.
 
@@ -23,12 +23,12 @@ All depend transitively on accepted EDB-FDN-001 and each previous stage accepted
 
 | Task | Scope / ADR mapping | Exit evidence |
 | --- | --- | --- |
-| EDB-CORE-001 | Extend FDN module/internal engine; go-ioerrors, public Options/lifecycle and owned files; catalog, stable Database/Namespace/Collection/Record identity, schema builder/type system, codecs, bounded basic typed CRUD (ADR-011–030, 101, 120–122); provisional internal write path, no final API stability claim | Create/Open explicit, no silent reset; type/codec/schema/identity and path permission tests, root dependency/cgo checks |
-| EDB-CORE-002 | Native indices, bounded typed query compiler, visibility hook, keyset cursors, Tx/ReadTx/WriteTx/CAS/Batch/admission, known commit/rollback/unknown, confirmed post-commit boundary (ADR-031–059) | Independent query oracle; scope/uniqueness/null/missing/compound, atomic multi-collection, CAS/ABA, cancellation/errors/unknown outcome; no Watch implementation |
+| EDB-CORE-001 | Extend FDN module/internal engine; go-ioerrors, public Options/lifecycle and owned files; full catalog registries, stable typed UUIDv7 Database/Namespace/Collection/Record identities, versioned schema descriptors/fingerprint, schema builder/type system, codecs, bounded basic typed CRUD (ADR-011–030, 101, 120–122); provisional internal write path, no final API stability claim | Create/Open explicit, no silent reset; type/codec/schema/identity and path permission tests, root dependency/cgo checks |
+| EDB-CORE-002 | Native indices, bounded typed query compiler, visibility hook, keyset cursors, Tx/ReadTx/WriteTx/CAS/Batch/admission, known commit/rollback/unknown, confirmed post-commit boundary and shared admission (ADR-031–059, 150) | Independent query oracle; scope/uniqueness/null/missing/compound, atomic multi-collection, CAS/ABA, cancellation/errors/unknown outcome; no Watch implementation |
 | EDB-CORE-003 | Durable WAL/FULL, verified per-connection config and pool, disk/RAM budgets, coordinated checkpoint/maintenance/health snapshot, fail-closed open/crash/error mapping (ADR-070–078, 101, 123) | Typed maintenance and safe admission, long reader/space/I/O cases, safe close/connection recycling and documented limitations |
 | EDB-CORE-004 | Absolute TTL, trusted clock, visibility across all read paths, CAS Touch/Consume, bounded indexed cleanup sharing writer; no foreground implicit TTL renewal (ADR-060–069) | Expiry/clock/restart/ABA/unique re-use, consume race and cleanup/resource evidence; no mandatory new SDK |
 | EDB-CORE-005 | Security and Protected Fields, strict query/path restrictions, standard AEAD candidate, AAD, injected KeyProvider, independent key-use accounting, bounded key lifecycle primitive and fail-closed crypto (ADR-100–109) | No plaintext via ordinary API/SQL/WAL/logs, wrong key/tag/context failure, provider readiness and nonce policy. Full protected re-encryption workflow gated on verified backup + migration lifecycle in 006/007; no Blind Index/Advanced KMS |
-| EDB-CORE-006 | **Native Backup / Verify / Restore / Logical Export / Import / Recovery in root** (ADR-110–119, 108); complete local immutable artifact, online/quiesced, trust/verification, isolated restore, offline crash-safe replacement, new generation, TTL/key/security and staged import | Standalone API usable without optional modules; concurrent backup consistent, restore drill, artifact verification/faults, stale CAS fence, absolute TTL, protected export modes, no auto reset/overwrite; restore readiness requires caller reconciliation |
+| EDB-CORE-006 | **Native Backup / Verify / Restore / Logical Export / Import / Recovery in root** (ADR-110–119, 108); complete local immutable artifact, online/quiesced, trust/verification, isolated restore, offline crash-safe replacement inside stable owned directory, new UUIDv7 generation, TTL/key/security and staged import | Standalone API usable without optional modules; concurrent backup consistent, restore drill, artifact verification/faults, stale CAS fence, absolute TTL, protected export modes, no auto reset/overwrite; restore readiness requires caller reconciliation |
 | EDB-CORE-007 | Explicit Migration Manager, immutable plans/fingerprints, verified exact-source backup from 006, atomic bounded steps/ledger, strict schema/codec/index evolution, generation/revision semantics, bounded offline re-encryption workflow from 005, no resumable stage (ADR-090–099, 105) | Rehearsal, dry-run, migration/backup ordering, crash/unknown/compatibility, key retirement/restore test; no implicit schema change, no destructive defaults |
 | EDB-CORE-008 | IOFabric integration (ADR-120–129): isolated health/runtime/telemetry/resource/secrets optional Go modules, ioconfig mapping/example, native diagnostics/testkit and documentation | Separate consumer graphs and versions, resource all-guard CAS/existing semantics, lifecycle ownership, sanitized bounded telemetry, key provider/secret policy; root standalone, no mandatory external runtime, no Watch/P1 |
 
@@ -57,7 +57,10 @@ Result: 14 active P0-path items (1 Foundation + 8 Core + 5 QA/release); 5 former
 
 P1 numbering is identity not mandatory total order; owner selects work independently; shared key contracts and actual dependencies qualify before execution. No P1 code or release tags in P0 merely because architecture is accepted.
 
-## Deferred research / discussion (not mandatory stages)
+## Additional tooling and deferred research (not mandatory stages)
+
+- **ioedb-cli** (ADR-151): interactive query and meta/admin console, read-only by default, public API only, offline under ownership or verified artifacts; future optional local active-owner transport. Syntax and dedicated implementation stage to be separately approved after Core; does not add a P0 FDN deliverable.
+- Optional catalog Description policy and scope, and convenience APIs/manifest/patch details for later discussion; no new mandatory work from discussion alone.
 
 - [Native Backup API follow-up](architecture/BACKUP-API-DISCUSSION.md) — P0 local API mandatory by ADR-110–119/CORE-006; **future embedded backup scheduling / local retention convenience** separately discuss, with app-owned scheduling/retention current normative contract. No automatic backup/deletion or restore from config unless explicitly approved by subsequent ADR. Incremental/differential/PITR, live merge, salvage/manual recovery research, external artifact bridge independent. No blocking P0 by extra automation.
 - FTS5, advanced query/projection/aggregation, broader multikey; optional hardware/whole-file security and future storage integrations only after use-case/qualification.
@@ -65,4 +68,4 @@ P1 numbering is identity not mandatory total order; owner selects work independe
 
 ## Current authorization
 
-ADR-140 and roadmap/spec updates approved; EDB-FDN-001 implementation authorized. No runtime execution or tests implied by this documentation commit. Execute FDN only, publish evidence and stop with Owner Acceptance PENDING. No separate PoC, CORE-001 auto-launch, release/tag or product changes.
+ADR-140–151 and roadmap/spec updates approved; EDB-FDN-001 implementation authorized. No runtime execution or tests implied by this documentation commit. Execute FDN only, publish evidence and stop with Owner Acceptance PENDING. No separate PoC, CORE-001 auto-launch, release/tag or product changes.

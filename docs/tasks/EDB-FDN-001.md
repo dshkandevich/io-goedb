@@ -1,18 +1,18 @@
 # EDB-FDN-001 — Foundation implementation (ncruces)
 
-Date: 2026-12-31. Version: 2.0. Status: **AUTHORIZED / NOT STARTED** (owner selected ncruces and requested transition to development). Technical acceptance: NOT RUN. Owner Acceptance of implementation: PENDING.
+Date: 2026-12-31. Version: 2.1. Status: **AUTHORIZED / NOT STARTED** (owner selected ncruces and requested transition to development). Technical acceptance: NOT RUN. Owner Acceptance of implementation: PENDING.
 
-Authority: [ADR-140](../architecture/ADR-140.md) overrides comparative qualification and former v1.0 design-only scope. [Foundation Design](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md), [Roadmap](../ROADMAP.md). No separate PoC or Engine Gate.
+Authority: [ADR-140](../architecture/ADR-140.md) overrides comparative qualification and former v1.0 design-only scope. [Foundation Design](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md), [Roadmap](../ROADMAP.md). [ADR-141–151](../architecture/ADR-141-151.md) are normative for format, UUIDv7 identity, managed directory, exclusive ownership, lifecycle and future CLI. No separate PoC or Engine Gate.
 
 ## 1. Goal and scope
 
 Deliver reusable, buildable Go foundation in this repository, using SQLite via `github.com/ncruces/go-sqlite3` as the sole driver, CGO-free Linux amd64/arm64. Do not write a disposable prototype: internal engine and tests are retained by Core. Root mandatory IOFabric dependency: `go-ioerrors` only. No driver registry, generic storage abstraction, custom VFS, modernc, bbolt or benchmark tournament. No existing product changes or public release.
 
-FDN owns module/package layout, dependency pins, error and internal storage integration, explicit safe open/create/close, connection policy, and small integration smoke for CRUD/Tx/concurrent read-write/restart/backup. Full public Database/Namespace/Collection/Record, schema/CRUD begins CORE-001; indices/query/Tx/CAS CORE-002; resource management CORE-003; TTL CORE-004; encryption CORE-005; native Backup/Verify/Restore/Export/Import/Recovery CORE-006; migration CORE-007; optional adapters CORE-008. FDN native backup primitive is not a public Backup API or complete restore implementation. Do not expose a premature stable API or build scaffolding for speculative providers.
+FDN owns module/package layout, dependency pins, typed UUIDv7 identity generation/validation/serialization, format marker and minimal _ioedb_database catalog/bootstrap, capability compatibility, private managed directory, exclusive owner.lock, safe open/create/close and basic lifecycle/admission seam, connection policy, and small integration smoke for CRUD/Tx/concurrent read-write/restart/backup. Full catalog registries, schema fingerprints, advanced modes, migration/backup Manager and ioedb-cli remain later scope; optional Description policy is pending discussion. Full public Database/Namespace/Collection/Record, schema/CRUD begins CORE-001; indices/query/Tx/CAS CORE-002; resource management CORE-003; TTL CORE-004; encryption CORE-005; native Backup/Verify/Restore/Export/Import/Recovery CORE-006; migration CORE-007; optional adapters CORE-008. FDN native backup primitive is not a public Backup API or complete restore implementation. Do not expose a premature stable API or build scaffolding for speculative providers.
 
 Use repository's actual module naming convention and verified released go-ioerrors module path (do not guess a private import, do not use permanent replace). If no canonical EDB module path is available, propose repository-derived path and document it before creating go.mod; if conflict with organization convention, stop for owner. Pin compatible released Go/driver versions and checksum graph. Establish actual SQLite version/source ID and required compile capability, including upstream WAL-reset fix lineage; if not verifiable, block only affected work and report. Do not claim security superiority or power-loss durability from smoke.
 
-## 2. Checkpoint protocol (G0–G5, 24 AC)
+## 2. Checkpoint protocol (G0–G5, 30 AC)
 
 Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HEAD and clean worktree; preserve unrelated changes. Record baseline and task status. Each completed checkpoint: run only relevant deterministic validation, document actual results (including command, arch, version and evidence), commit atomically, push/read back authorized branch (main unless project rules require approved branch). Stop dependent work on mandatory FAIL/BLOCKED after reasonable focused diagnosis/fix within task; no endless review loops, no independent reviewer per checkpoint. A single cumulative self-review at G5. Never mark skipped tests PASS. Avoid actual user data, network services, root privileges, VM provisioning, physical-power simulation or external host changes. Use temp directories, synthetic fixtures, bounded timeouts/cleanup. Do not start CORE-001 or another stage after FDN closure without explicit owner instruction.
 
@@ -20,19 +20,21 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 
 | ID | Acceptance criterion and evidence |
 | --- | --- |
-| FDN-AC-01 | Pre-sync recorded: repo/branch/starting HEAD, clean or unrelated changes preserved; ADR-140 and roadmap scope confirmed. |
+| FDN-AC-01 | Pre-sync recorded: repo/branch/starting HEAD, clean or unrelated changes preserved; ADR-140–151 and roadmap scope confirmed. |
 | FDN-AC-02 | Root Go module and package/internal layout exist; chosen canonical path/toolchain documented, no release tag or premature stable API. |
 | FDN-AC-03 | Exact released ncruces and go-ioerrors versions pinned, go.sum/module graph verified; no permanent replace, alternative drivers or optional IOFabric SDKs in root graph. |
 | FDN-AC-04 | Record SQLite upstream/fix provenance and license/source references; basic dependency and version verification succeeds; no fabricated runtime identity. |
+| FDN-AC-25 | Shared RFC 9562 UUIDv7 generator/parser with typed service IDs; canonical JSON/text and 16-byte binary representation, reject Nil/other-version/wrong-variant/invalid explicit ID, document no strict commit order or auth semantics. No arbitrary service string ID. |
 
 ### G1 / FDN-C01 — Internal SQLite foundation
 
 | ID | Acceptance criterion and evidence |
 | --- | --- |
 | FDN-AC-05 | Internal driver integration builds CGO-free; runtime reports sqlite_version(), sqlite_source_id(), required JSON/transaction capabilities; pin and actual source reconciled. |
-| FDN-AC-06 | Explicit Create/Open respect owned local paths, existing/missing file semantics, fail closed for corrupt/invalid input; no silent create/reset on Open or overwrite on Create. |
+| FDN-AC-06 | Explicit Create/Open use private managed Database directories, with one active database.edb, native sidecars and stable owner.lock; validate local ownership/paths/identity, missing/existing semantics and fail closed for corrupt/invalid input; no silent create/reset on Open or overwrite on Create. |
 | FDN-AC-07 | Verify WAL and synchronous=FULL on managed role connections including fresh/recycled connections; bounded busy/context policy, foreign_keys where applicable, one managed writer and bounded readers. No durability relaxation. |
-| FDN-AC-08 | Close releases owned connections/resources, handles errors and prohibits use after close; root error semantics use go-ioerrors, no raw secret/path leakage on public boundary; test valid and invalid life cycle. |
+| FDN-AC-08 | Close drains admissions, releases owned connections/resources before OS owner lock, handles errors and prohibits use after close; root error semantics use go-ioerrors, no raw secret/path leakage on public boundary; test valid and invalid life cycle. |
+| FDN-AC-26 | Atomic minimal catalog/bootstrap with fixed documented ioEDB application_id, DatabaseID and StorageGenerationID UUIDv7, format/version metadata and actual required capabilities; verified reopen preserves identity. Foreign SQLite, incompatible format/unknown required capability and incomplete catalog rejected without mutation/reset. |
 
 ### G2 / FDN-C02 — Minimal permanent integration tests
 
@@ -42,6 +44,7 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 | FDN-AC-10 | Successful multi-row transaction commits; forced rollback leaves previous data intact and no partial change; observer reads only committed state. |
 | FDN-AC-11 | Controlled concurrent readers and serialized writers finish without lost writes or inconsistent snapshots; bounded lock/cancel case returns safe error, subsequent connection works. |
 | FDN-AC-12 | Focused tests run on isolated temp paths with deterministic expected values, bounded waits and no sleeps as correctness oracle; tests remain in normal regression suite. |
+| FDN-AC-27 | Independent managed databases operate independently; duplicate owner in same process and separate process denied, unsafe alias/hard-link/symlink paths rejected under managed-root policy; persistent owner.lock and safe private permissions. Relevant focused tests use temp dirs only. |
 
 ### G3 / FDN-C03 — Restart and native backup smoke
 
@@ -50,7 +53,8 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 | FDN-AC-13 | Child-process crash test synchronizes on confirmed durable commit and uncommitted transaction; terminate child, reopen, committed marker retained and uncommitted marker absent; evidence states process crash only. |
 | FDN-AC-14 | Missing/corrupt database and unsuccessful storage/open path fail closed without destructive reset; report real limitations, no emulated power-loss claims. |
 | FDN-AC-15 | Minimal internal ncruces Online Backup primitive uses bounded/cancellable source/destination lifecycle, validates consistent snapshot while normal writer operates; no raw live file copy. |
-| FDN-AC-16 | Open/copy restore into new isolated path, integrity check plus expected committed fixture contents; source unchanged, no overwrite/live cutover, failure/cancellation never reports complete artifact. Full artifact/restore contract remains CORE-006. |
+| FDN-AC-16 | Open verified snapshot in new isolated directory using internal staging/inspection with integrity check, expected committed fixture contents and captured DatabaseID/generation; source unchanged, no overwrite/live cutover, failure/cancellation never reports complete artifact. This is snapshot smoke, not activation of writable restore; fresh generation/cutover and full artifact/restore contract remain CORE-006. |
+| FDN-AC-28 | Child crash releases cooperating ownership without deleting owner.lock; reopen under new owner retains DatabaseID/generation, failed open releases resources safely. No unsafe release while driver access remains active; FDN admission seam supports later maintenance without exposing full recovery APIs. |
 
 ### G4 / FDN-C04 — Build and regression
 
@@ -60,19 +64,21 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 | FDN-AC-18 | Execute normal Go integration tests on available native Linux target; native second architecture smoke if available without provisioning. If unavailable, explicitly mark that runtime evidence NOT_RUN and track mandatory native amd64/arm64 QA-003; not a FDN blocker for absent second target. No emulation as native proof. |
 | FDN-AC-19 | `go test ./...`, `go vet ./...`, `go mod verify`, formatting/diff checks pass; race test on supported available toolchain (CGO allowed only for race instrumentation, not production binary), otherwise exact limitation and QA follow-up. |
 | FDN-AC-20 | Dependency graph proves sole SQLite driver and root mandatory IOFabric go-ioerrors; no alternative driver/custom VFS/optional adapter imports or unused speculative abstractions. |
+| FDN-AC-29 | Minimal catalog IDs persist as 16-byte BLOB in standard byte order, exact canonical roundtrip and versions/capabilities validated across reopen; basic safe Inspect/preflight does not create, repair or enable writes, unsupported modes fail explicitly. |
 
 ### G5 / FDN-C05 — Documentation / Git handoff
 
 | ID | Acceptance criterion and evidence |
 | --- | --- |
 | FDN-AC-21 | Minimal developer docs describe actual build/run, dependency/SQLite identity, internal API and limits; no production readiness/performance claim or stable API promise. |
-| FDN-AC-22 | Map all 24 AC to actual evidence and dispositions; old PoC functional coverage mapped to Core/QA per ADR-140; no skipped mandatory checks marked PASS. |
+| FDN-AC-22 | Map all 30 AC to actual evidence and dispositions; old PoC functional coverage mapped to Core/QA per ADR-140; no skipped mandatory checks marked PASS. |
 | FDN-AC-23 | Final cumulative review confirms task scope, no secret/fixture DB/binary tracked, clean diff, valid links, all applicable deterministic checks; commits and remote provenance preserved. |
 | FDN-AC-24 | Publish on authorized branch, verify remote HEAD and files, clean worktree (or disclose preserved unrelated edits); issue REPORT with status and Owner Acceptance PENDING; stop before CORE-001. |
+| FDN-AC-30 | Document managed directory/lock lifetime, format/UUIDv7 and actual capability/lifecycle boundaries; preserve no automatic restore and library-mediated access. Trace ADR-141–151 to FDN/Core/optional CLI, with no deferred feature claimed implemented. |
 
 ## 3. Deliverables and acceptance
 
-Root go.mod/go.sum; minimal root package and internal implementation; persistent regression tests/fixtures (synthetic only); updated README/developer notes; `docs/reports/EDB-FDN-001.md` containing checkpoint results, 24 AC matrix, commands and reproducible evidence, exact pins/SQLite source ID, architecture matrix, limitations and Git provenance. Lightweight task status/checkpoint evidence may be kept in the same report; do not generate redundant qualification manifests. Keep large logs/artifacts outside Git.
+Root go.mod/go.sum; minimal root package and internal implementation; persistent regression tests/fixtures (synthetic only); updated README/developer notes; `docs/reports/EDB-FDN-001.md` containing checkpoint results, 30 AC matrix, commands and reproducible evidence, exact pins/SQLite source ID, architecture matrix, limitations and Git provenance. Lightweight task status/checkpoint evidence may be kept in the same report; do not generate redundant qualification manifests. Keep large logs/artifacts outside Git.
 
 Technical PASS requires each mandatory AC satisfied as written (including honest conditional coverage labels in AC-18/19). Otherwise PARTIAL/FAIL/BLOCKED, with concrete blockers. No separate PoC, no exhaustive upstream test reproduction, no comparative metrics, no VM deployment, no tagging, no QA/P1/Core auto-launch. Full P0 conformance belongs to Core and QA; product-specific hardware/power claims require evidence on actual target. Owner Acceptance remains separate from technical status and Git publication.
 

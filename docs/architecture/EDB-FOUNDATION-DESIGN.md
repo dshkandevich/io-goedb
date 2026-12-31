@@ -2,13 +2,13 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.1\
+**Версия:** 1.2\
 **Дата:** 2026-12-31\
 **Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.1 актуализирует v1.0 по ADR-140.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.2 актуализирует v1.1 по ADR-141–151, сохраняя ADR-140.
 
-> Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
+> Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
 ## 1. Зачем создаём go-ioedb
 
@@ -322,7 +322,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 140 IDs, 130 detailed ADR-011–140 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 151 IDs, 141 detailed ADR-011–151 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +340,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.1: ADR-140 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.2: ADR-140–151 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -357,22 +357,22 @@ Database (SQLite database + catalog)
 
 | Уровень | Логическая модель | Физическое представление |
 | --- | --- | --- |
-| Database | Независимая база приложения | SQLite-файл и его штатные WAL/SHM sidecars |
+| Database | Независимая база приложения | Managed Database directory: один главный SQLite-файл, штатные WAL/SHM sidecars, owner.lock |
 | Namespace | Плоская логическая область | Запись системного каталога |
 | Collection | Типизированное множество документов | Отдельная SQL-таблица |
 | Record | Документ + системные метаданные | Строка таблицы |
 
-Предварительно: устойчивые UUID у Database, Namespace и Collection; имена отделены от идентичности. Record ID — неизменяемая строка, уникальная внутри коллекции. Автоматическая либо явная генерация; UUIDv7 рассматривается, но не утверждён. Полный адрес записи: Database / Namespace / Collection / Record ID.
+ADR-145: все служебные ID строго UUIDv7 (Database, Namespace, Collection, Record, Index, Field, Schema, StorageGeneration и остальные service entity IDs), физически BLOB16 стандартного порядка байтов, внешний канонический UUID-текст. RecordID неизменяем, генерируется либо явно передаётся валидный UUIDv7. Имена и внешние доменные идентификаторы отдельно от служебной идентичности, допускаются в payload и индексах. Полный адрес: Database / Namespace / Collection / Record ID.
 
 ### 18.2. Database
 
 - Управляет открытием, закрытием, пулом соединений, транзакциями, каталогом, миграциями, TTL worker, WAL/checkpoint, backup/restore, health и статистикой.
 - Несколько независимых экземпляров в одном процессе допустимы. Например, config.db, state.db и recovery.db для ioKeryx; отдельная volatile база — опциональное будущее расширение. Это примеры, не изменение текущей архитектуры продукта.
 - ACID между коллекциями одной базы, но не между независимыми Database. Данные, требующие единой транзакции, размещаются в одной базе.
-- Create: ошибка, если база существует; Open: ошибка, если не существует; OpenOrCreate: только явно выбранный режим. Никакого silent reset.
-- Метаданные: DatabaseID, Name, FormatVersion, CreatedAt, системная SchemaVersion; InstanceGeneration — возможная дополнительная характеристика restore. DatabaseID не зависит от пути файла. Семантика backup, restore и clone ещё обсуждается.
+- Create: ошибка, если база существует; Open: ошибка, если не существует. Никакого silent reset/implicit create. Explicit Create/Open only in initial FDN; OpenOrCreate not required.
+- Метаданные: DatabaseID, Name, FormatVersion, CreatedAt, системная SchemaVersion; StorageGenerationID (UUIDv7) обязателен, сохраняется при Open/Close, обновляется при активации restore, новый DatabaseID для независимого clone; DatabaseID не зависит от пути файла. ADR-142/145/115.
 - Конфигурация durability и ресурсов задаётся на уровне базы, не переключается на лету между коллекциями.
-- Модель владения файлом и cross-process access уточнить до Foundation gate.
+- ADR-147–150: private managed directory, persistent owner.lock / Linux flock и локальная identity registry, one cooperating owner, explicit Open modes/lifecycle, unified per-DB maintenance admission.
 
 ### 18.3. Namespace
 
@@ -397,7 +397,7 @@ Database (SQLite database + catalog)
 
 ```go
 type Record[T any] struct {
-    ID            string
+    ID            RecordID
     Revision      Revision
     SchemaVersion uint32
     CreatedAt     time.Time
@@ -407,7 +407,7 @@ type Record[T any] struct {
 }
 ```
 
-- ID — строка; автоматическая генерация либо caller-supplied ID. Не зависит от SQLite rowid. Неизменяем после создания.
+- ID — типизированный UUIDv7; automatic or caller-supplied valid UUIDv7 only. BLOB16 physical, canonical UUID text externally, independent of SQLite rowid; immutable. Domain natural names/legacy IDs in payload/indexes, not service ID.
 - Revision — непрозрачный CAS-токен; обновление и проверка expected revision в одной транзакции. Не совпадает с доменной revision, schema version или временем.
 - ABA: удаление/истечение записи и повторное создание с тем же ID не должно позволять старому CAS-токену обновить новую запись. Физический формат токена и поведение после restore уточнить.
 - CreatedAt, UpdatedAt, SchemaVersion, ExpiresAt и Revision управляются библиотекой; приложение владеет payload. Импорт/миграция — отдельные проверяемые пути.
@@ -441,25 +441,26 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 
 ### 18.6. System Catalog
 
-Предложение зарезервировать префикс _ioedb_ и держать каталог вместе с таблицами пользовательских коллекций:
+ADR-144 reserves _ioedb_ and stores the catalog with collection tables; FDN only minimal bootstrap, full catalog in Core:
 
 | Таблица-кандидат | Назначение |
 | --- | --- |
 | _ioedb_database | Метаданные базы |
 | _ioedb_namespaces | Реестр Namespace |
 | _ioedb_collections | Реестр Collection, mapping логического имени к физической таблице |
+| _ioedb_schemas | Versioned schema descriptors separate from collection identity |
 | _ioedb_indexes | Декларации индексов |
 | _ioedb_migrations | История миграций |
 | c_<collection UUID> | Отдельная физическая таблица коллекции |
 
-Связь каталога, DDL, миграции и обеспечивающие целостность ограничения квалифицировать. Пользовательские операции не могут изменять системный каталог напрямую.
+Каталог и transactional DDL/data changes атомарны; drift несовместимой структуры SQLite не исправляется обычным Open. Пользовательские операции не могут изменять системный каталог напрямую.
 
 ### 18.7. ADR register — решения владельца
 
 | ADR | Решение | Статус |
 | --- | --- | --- |
 | ADR-012 | Четыре уровня Database / Namespace / Collection / Record | ACCEPTED |
-| ADR-013 | Один persistent Database — один основной SQLite-файл | ACCEPTED |
+| ADR-013 | Один persistent Database — один основной SQLite-файл внутри managed directory | ACCEPTED |
 | ADR-014 | Независимые Database в одном приложении | ACCEPTED |
 | ADR-015 | Плоский Namespace с собственным UUID | ACCEPTED |
 | ADR-016 | Typed Collection с отдельной таблицей; физический layout уже принят ADR-011 | ACCEPTED |
@@ -805,7 +806,7 @@ Both conditions must match same object. Multiple independent Any calls may match
 
 ### 21.6. Ordering, keyset pagination and cursor
 
-Default OrderBy Record ID ascending (stable BINARY order); all explicit sort append ID as deterministic tie-breaker unless already present. Sort only declared scalar/meta paths with supported comparison policy; array/object order unsupported P0. Proposed for optional sort fields: explicit Missing/Null bucket after present values by default, distinct ordering within bucket (null before missing), direction applies to present values; alternate policy may be deferred. Keyset support for optional/mixed direction requires correct lexicographic predicates with identical type, presence, collation, sort direction and tie-breaker; qualify plan. If not qualified, reject unsupported sort rather than silently produce invalid cursor. Do not use naive tuple comparison on mixed directions/NULL.
+Default OrderBy Record ID ascending (UUIDv7 canonical BLOB byte order, not commit order); all explicit sort append ID as deterministic tie-breaker unless already present. Sort only declared scalar/meta paths with supported comparison policy; array/object order unsupported P0. Proposed for optional sort fields: explicit Missing/Null bucket after present values by default, distinct ordering within bucket (null before missing), direction applies to present values; alternate policy may be deferred. Keyset support for optional/mixed direction requires correct lexicographic predicates with identical type, presence, collation, sort direction and tie-breaker; qualify plan. If not qualified, reject unsupported sort rather than silently produce invalid cursor. Do not use naive tuple comparison on mixed directions/NULL.
 
 Cursor-based/keyset pagination primary:
 ```text
@@ -868,7 +869,7 @@ Go goroutines
 ```
 
 - Baseline qualification: persistent WAL with synchronous=FULL on correctly behaving local filesystem/storage, connection-scoped PRAGMAs verified on every appropriate connection, foreign_keys=ON when used, read_uncommitted=OFF. Separate logical pools/roles with bounded concurrency, one active writer per Database plus limited reader connections. No global process-wide writer mutex across independent Database.
-- P0 one owning process/one writable Database handle per physical database, explicit detection/protection against accidental duplicate owners/aliases (including symlinks, path variations; actual OS-lock/identity protocol to qualify). External raw writes/multiprocess writable access unsupported in P0. Read-only inspection only under explicitly safe documented procedure. SQLite locks remain authoritative; admission is not a replacement for them.
+- P0 one owning process/one writable Database handle per physical database, explicit detection/protection against accidental duplicate owners/aliases (including symlinks, path variations; ADR-147–148: stable managed-directory owner.lock flock and process-local physical identity registry). External raw writes/multiprocess writable access unsupported in P0. Read-only inspection only under explicitly safe documented procedure. SQLite locks remain authoritative; admission is not a replacement for them.
 - No async accepted-as-durable queue. Caller waits for commit result, admission supplies backpressure; FIFO-style fairness as policy candidate, not hard order guarantee; no unbounded goroutine/queue, context cancel while waiting must not enter callback after rejection. Pending/active/closing state, bounded admission capacity and wait limits; queue-full/timeout classified. Default capacity/read pool size set after Edge/server benchmark.
 - TTL/maintenance batches release writer between chunks; no unbounded background transaction or default priority inversion/starvation. Migrations use exclusive managed lifecycle and cannot interleave incompatible schema operations. Checkpoint policy defined separately; long read transactions can pin WAL.
 - BEGIN IMMEDIATE-equivalent for planned writes (verify ncruces/database/sql behavior on pinned version, do not mix pooled calls and manual transaction SQL). ReadTx uses read-only connection/semantic guard; no escalation read -> write; attempting write fails. A write Tx can read and write on same pinned connection, sees own changes. SQLite WAL snapshots hide uncommitted changes from independent readers; new reads after confirmed commit see committed data absent later changes.
@@ -1114,7 +1115,7 @@ Next: RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24,
 
 Resource profile (Edge/Balanced/Server/Custom) does not change durability flags or TTL/security semantics. No silent auto-switch from file to RAM, FULL to NORMAL, memory to disk on resource pressure, or database reset. OFF/MEMORY journal for persistent critical file not supported. No mandatory whole DB warm-up / second in-memory index; memory scales with active workload/cache, not only file size (verify).
 
-One independent persistent Database = one main SQLite file plus standard -wal/-shm sidecars, controlled temp and backup artifacts; local qualified filesystem with correct locks and flush, no network FS or sync-folder assumptions. Database identity, format and configuration validation on Create/Open; no silent PRAGMA failure. Page size candidate 4096 bytes on create, evaluate alternatives 4096/8192 etc. Page size not adjustable hot in WAL, format migration explicit; no change without owner/space/backup preflight.
+One independent persistent Database = private stable managed directory with one main database.edb, standard -wal/-shm sidecars and permanent owner.lock, controlled temp and backup artifacts per ADR-147; local qualified filesystem with correct locks and flush, no network FS or sync-folder assumptions. Database identity, format and configuration validation on Create/Open; no silent PRAGMA failure. Page size candidate 4096 bytes on create, evaluate alternatives 4096/8192 etc. Page size not adjustable hot in WAL, format migration explicit; no change without owner/space/backup preflight.
 
 ### 24.2. Memory accounting and limits
 
@@ -1521,7 +1522,7 @@ ReplaceExisting is explicit destructive plan: preflight exact target identity an
 
 ### 28.6. Restore identity, CAS, TTL and security
 
-Persistent fresh random storage/restore incarnation for each authorized restore/replacement (qualified non-reuse contract) separate from stable DatabaseID and runtime Watch epoch. Effective public Revision candidate combines persistent generation plus opaque per-record mutation token; snapshot can preserve internal stored tokens but all stale effective revisions from before restore rejected, including unaffected records, without bulk rewriting ciphertext. Never use restore generation bound to backed-up historical counter alone; generate new on staging, persist before activation; no guarantee against out-of-band file rollback or attacker rolling back external trust. If same-identity recovery at another location, fence original writer; key usage reservation/active writer policy external to snapshot, fresh qualified reservation or fresh key version, do not reset nonce accounting. Absolute ExpiresAt, CreatedAt and logical UpdatedAt preserved, current trusted time determines visibility, not backup time; strict TTL fails closed when time trust unresolved. Restore cannot magically know post-snapshot revocations/consumed codes/deleted records: application must invalidate/reconcile security epochs, tokens, sessions, revocation and external effects before writable Ready. No replay of Watch, new runtime epoch and resync, stale handles/cursors invalidated. Same data identity vs independently writable clone explicitly distinguished.
+Persistent fresh UUIDv7 StorageGenerationID for each authorized restore/replacement (qualified non-reuse contract) separate from stable DatabaseID and runtime Watch epoch. Effective public Revision candidate combines persistent generation plus opaque per-record mutation token; snapshot can preserve internal stored tokens but all stale effective revisions from before restore rejected, including unaffected records, without bulk rewriting ciphertext. Never use restore generation bound to backed-up historical counter alone; generate new on staging, persist before activation; no guarantee against out-of-band file rollback or attacker rolling back external trust. If same-identity recovery at another location, fence original writer; key usage reservation/active writer policy external to snapshot, fresh qualified reservation or fresh key version, do not reset nonce accounting. Absolute ExpiresAt, CreatedAt and logical UpdatedAt preserved, current trusted time determines visibility, not backup time; strict TTL fails closed when time trust unresolved. Restore cannot magically know post-snapshot revocations/consumed codes/deleted records: application must invalidate/reconcile security epochs, tokens, sessions, revocation and external effects before writable Ready. No replay of Watch, new runtime epoch and resync, stale handles/cursors invalidated. Same data identity vs independently writable clone explicitly distinguished.
 
 ### 28.7. Logical export and import
 
@@ -1740,13 +1741,17 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–140; historical statuses preserved.
-- [Roadmap v1.1](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
-- [EDB-FDN-001 v2](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–151; historical statuses preserved.
+- [Roadmap v1.2](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
+- [EDB-FDN-001 v2.1](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
 - [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
 
 ## 32. ADR-140 — Final SQLite Driver Selection & Simplified Qualification
 
 **ACCEPTED (Owner).** [Full normative decision](ADR-140.md). SQLite/ncruces sole selected driver; direct implementation with permanent focused integration tests; comparative PoC/Gate cancelled, never executed. No alternative runtime provider, custom VFS or comparative benchmark requirement. Prior conflicting comparison clauses explicitly superseded. All actual P0 safety and release requirements remain. FDN implementation authorized, execution NOT STARTED.
+
+## 33. ADR-141–151 — Database Format / System Catalog / UUIDv7 / Ownership / ioedb-cli
+
+**ACCEPTED (Owner).** Normative details in [ADR-141–151](ADR-141-151.md), superseding older conflicting proposals (especially arbitrary string RecordID, file-only open and unresolved ownership). Strict UUIDv7 for all service entity IDs with standard BLOB16 physical representation; domain keys independent; opaque revisions are not service IDs. Format marker + minimal catalog, actual required capabilities, stable private managed directory, permanent OS owner.lock, basic lifecycle and per-Database maintenance admission seam in FDN. Full catalog/manifest, codec/fingerprint, index/backup/migrations per Core; no root multi-owner server. ioedb-cli interactive query/meta/admin console after Core; exact language/task separately approved. Description semantics beyond existing optional metadata remain open for discussion. FDN v2.1 has 6 checkpoints, 30 AC; no independent PoC or technical PASS.
 
 **End of document.**

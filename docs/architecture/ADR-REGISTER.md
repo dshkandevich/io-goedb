@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.1
+# go-ioedb — Consolidated ADR Register v1.2
 
-Date 2026-12-31. Source: [Foundation Design v1.1](EDB-FOUNDATION-DESIGN.md). **140 unique IDs, ADR-001 through ADR-140, no gaps.** ADR-011–140 accepted by owner (130); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses, not the history. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v1.2](EDB-FOUNDATION-DESIGN.md). **151 unique IDs, ADR-001 through ADR-151, no gaps.** ADR-011–151 accepted by owner (141); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -21,6 +21,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-120–129 | IOFabric Integration | §29 |
 | ADR-130–139 | Historical Engine Qualification (comparison superseded) | §30 |
 | [ADR-140](ADR-140.md) | Final selection and direct implementation | [ADR-140](ADR-140.md) / §32 |
+| ADR-141–151 | Format/catalog/UUIDv7/ownership/interactive CLI | [ADR-141–151](ADR-141-151.md) / §33 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -48,13 +49,13 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR | Decision | Status |
 | --- | --- | --- |
 | ADR-012 | Четыре уровня Database / Namespace / Collection / Record | ACCEPTED |
-| ADR-013 | Один persistent Database — один основной SQLite-файл | ACCEPTED |
+| ADR-013 | Один persistent Database — один основной SQLite-файл в managed directory (ADR-147) | ACCEPTED |
 | ADR-014 | Независимые Database в одном приложении | ACCEPTED |
-| ADR-015 | Плоский Namespace с собственным UUID | ACCEPTED |
+| ADR-015 | Плоский Namespace с собственным UUIDv7 (ADR-145) | ACCEPTED |
 | ADR-016 | Typed Collection с отдельной таблицей; физический layout уже принят ADR-011 | ACCEPTED |
 | ADR-017 | Логические имена отдельно от физических имён | ACCEPTED |
 | ADR-018 | Record Envelope, независимый от payload | ACCEPTED |
-| ADR-019 | Автоматический либо явный Record ID | ACCEPTED |
+| ADR-019 | Автоматический либо явный строго UUIDv7 Record ID (ADR-145; ранее произвольная строка superseded) | ACCEPTED |
 | ADR-020 | Обязательный Revision/CAS, защита от ABA | ACCEPTED (детализация P0) |
 | ADR-021 | TTL записи плюс default policy коллекции | ACCEPTED |
 | ADR-022 | Встроенный System Catalog | ACCEPTED |
@@ -243,6 +244,24 @@ Original decisions preserved; comparative clauses superseded by ADR-140. Non-com
 | ADR | Decision | Status |
 | --- | --- | --- |
 | ADR-140 | SQLite/ncruces sole driver; cancel separate PoC/Gate and comparative controls; FDN implementation with focused normal regression; preserve Core/QA/P1 contracts | ACCEPTED |
+
+## ADR-141–151 — Format / identity / ownership / CLI (§33)
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-141 | ioEDB application format, application_id plus catalog verification, explicit no-overwrite Create and fail-closed Open | ACCEPTED |
+| ADR-142 | Canonical database metadata, stable DatabaseID and fresh UUIDv7 StorageGenerationID on restore activation | ACCEPTED |
+| ADR-143 | Persist actually required versioned capabilities, reject unsupported ordinary access | ACCEPTED |
+| ADR-144 | System Catalog, separate schema registry, atomically consistent physical structure, explicit drift/maintenance | ACCEPTED |
+| ADR-145 | Strict RFC 9562 UUIDv7 typed service/entity IDs, BLOB16 canonical byte order, no string/natural-key service ID, generated physical names | ACCEPTED |
+| ADR-146 | Independent format/schema/index/codec/backup/export versions, deterministic canonical fingerprints | ACCEPTED |
+| ADR-147 | Private managed Database directory, one active main SQLite file, stable owner.lock, portable independent backup | ACCEPTED |
+| ADR-148 | Exclusive cooperative Linux OS ownership lock plus process-local identity registry, no stale-lock unlink | ACCEPTED |
+| ADR-149 | Explicit open modes and lifecycle, safe offline/verified artifact external inspection; no live direct multi-owner access | ACCEPTED |
+| ADR-150 | Unified per-Database maintenance/admission and drain boundary, no global mutex or speculative scheduler | ACCEPTED |
+| ADR-151 | ioedb-cli interactive query/meta/admin console through public APIs; separate syntax/task after Core; optional future active-owner transport | ACCEPTED |
+
+Normative details: [ADR-141–151](ADR-141-151.md). Description expansion/policy remains open discussion; no additional FDN scope.
 
 ## Separate P1 / research decisions
 
