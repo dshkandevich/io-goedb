@@ -86,6 +86,8 @@ Technical PASS requires each mandatory AC satisfied as written (including honest
 
 Owner accepted EDB-ARCH-REVIEW-001 and released hold. EDB-FDN-001 G0–G5 completed with technical PASS; see [evidence report](../reports/EDB-FDN-001.md). Owner Acceptance ACCEPTED as PASS on 2026-12-31. Stop; separately agree the detailed CORE-001 TZ and authorize its launch. CORE-001 NOT STARTED / NOT AUTHORIZED. Preserve native root Backup/Restore and optional embedded backup automation boundaries per ADR-110–119 and ADR-209–211; not FDN work.
 
+**Subsequent delivery organization (2026-12-31):** the next separately launched batch is [EDB-SPRINT-001](EDB-SPRINT-001.md), CORE-001–004 sequentially, not four separate owner launches. This changes delivery organization only; FDN acceptance and evidence unchanged. Sprint 01 is specified, not started or authorized.
+
 ## 5. Owner acceptance
 
 2026-12-31 (Europe/Moscow): owner accepts EDB-FDN-001 with status **PASS / OWNER ACCEPTED**. All six checkpoints G0–G5 and 30/30 FDN AC accepted within their written scope. Native Linux amd64 PASS, CGO-free amd64/arm64 builds and test-binary compilation PASS; native arm64 NOT_RUN is the explicitly permitted AC-18 limitation, not a waiver of QA-003. Normal tests, race, vet and module verification reported PASS. No additional FDN tests, driver qualification, separate PoC or Foundation Hardening Sprint requested.
