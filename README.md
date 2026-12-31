@@ -1,0 +1,17 @@
+# go-ioedb
+
+Embedded document database for DVUE / IOFabric Go applications.
+
+**Status:** DISCOVERY — architecture design; no implementation or PoC started.
+
+- Library name: `go-ioedb`; repository: `dshkandevich/io-goedb`.
+- SQLite + `modernc.org/sqlite`: approved primary candidate, production qualification pending.
+- Hybrid JSON document model with a physical table per collection.
+- Database / Namespace / Collection / Record hierarchy (ADR-012–023 accepted).
+- Schema & Type System (ADR-024–030): proposed, not yet approved.
+
+## Architecture
+
+[Foundation Design v0.3 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+
+No Go module, driver version or release has been initialized. Implementation, PoC and sprint execution require separate owner authorization.
