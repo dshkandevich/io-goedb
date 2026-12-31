@@ -359,3 +359,15 @@ sticky uncertainty until explicit ReauthorizeClock. Strict requires injected sou
 Default general clock assumes correctly maintained OS wall time; no persisted floor,
 clock attestation or universal no-resurrection after DB+clock rollback. App owns
 trusted continuity/readiness after reboot/restore and security epoch reconciliation.
+
+### TTL visibility / expiry operations (CORE-004 G1)
+
+InsertOptions.Expiry selects TTL/ExpiresAt/NoExpiry; typed Batch InsertOp accepts
+optional ExpiryOptions, InsertItem carries Expiry. Relative TTL computed after writer
+admission. Touch/SetExpiry/ClearExpiry use same current CAS/visibility guard; expiry
+preserved on ordinary Replace, no implicit sliding. Every ordinary read path excludes
+expires_at≤effective time independently of cleanup and outside user NOT/OR. GetMany
+one fresh time/snapshot; explicit ReadTx one point-time reference, may outlive deadline,
+so Strict collections reject it. Strict ordinary reads require injected trusted clock.
+Eligibility checked inside writer, not guarantee fsync completes before deadline or
+record remains valid after return. App rechecks at external security effect.

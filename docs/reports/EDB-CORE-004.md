@@ -23,3 +23,20 @@ inside writer, mutually exclusive explicit options, no hidden reset/renewal.
 before/at deadline, read/replace/reopen no reset, invalid precision/options, jump
 uncertainty/reauthorization, CAS Touch/Set/Clear and read-path visibility supporting
 C004-AC-01–05. G1 complete boundary/strict/queued/snapshot checks next.
+
+## G1 — central visibility / scoped time / expiry CAS
+
+G0 published/readback SHA appended below. One operation time on ordinary Get/Find/
+Count/GetMany, mandatory SQL expiry outside Boolean AST; bound ReadTx freezes first
+reference time, strict collection rejects historical snapshot, ordinary strict
+GetMany fresh bounded snapshot. Write temporal guards inside admitted Tx, fresh time
+per mutation. Touch/Set/Clear CAS preserve CreatedAt/payload, change revision/time only
+when expiry changes. No expired Touch/Replace/Delete/Consume revival.
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestTTL|TestBulk|TestCriticalPressure|TestBoundedNative' -count=1 -timeout 60s`: exit0 PASS0.036s.
+Boundary/default/explicit override/null expiry/reopen; all read APIs and NOT query;
+strict untrusted read/mutation denial, point-time snapshot, required/disabled reject,
+queued writer relative deadline based on admission time. Clock health observes trust,
+monotonic elapsed regression/discontinuity, provider panic sanitized. C004-AC-06–10
+supporting PASS. Reuse/Consume concurrency and cleanup G2/G3 next.
+
+G0 published/readback `db5cd371315e3e209f441e7bfe4f54301a993905`.

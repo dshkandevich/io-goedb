@@ -78,7 +78,7 @@ func (d *Database) effectiveTime(strict bool) (time.Time, error) {
 	s := &d.clock
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	o := s.source.Observe()
+	o := observeClock(s.source)
 	wall := o.Wall.UTC().Truncate(time.Microsecond)
 	if strict && !s.explicit || !o.Trusted || o.Elapsed < 0 || wall.Year() < 1 || wall.Year() > 9999 {
 		s.uncertain = true
@@ -112,7 +112,7 @@ func (d *Database) ReauthorizeClock() error {
 	s := &d.clock
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	o := s.source.Observe()
+	o := observeClock(s.source)
 	if !o.Trusted || o.Wall.Year() < 1 || o.Wall.Year() > 9999 || o.Elapsed < 0 {
 		return rejection("EDB_CLOCK_UNCERTAIN")
 	}
@@ -128,12 +128,7 @@ func (d *Database) ReauthorizeClock() error {
 	s.uncertain = false
 	return nil
 }
-func (d *Database) ClockReady() bool {
-	s := &d.clock
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return !s.uncertain
-}
+func (d *Database) ClockReady() bool { _, e := d.effectiveTime(false); return e == nil }
 
 // ExpiryOptions is a mutually exclusive explicit insertion policy; zero uses default.
 // Duration precision is microseconds. Deadlines are stored as absolute UTC microseconds.
@@ -267,4 +262,13 @@ func (c *Collection[T]) Consume(ctx context.Context, id RecordID, guard Revision
 		return Record[T]{}, e
 	}
 	return result, nil
+}
+
+func observeClock(c Clock) (o TimeObservation) {
+	defer func() {
+		if recover() != nil {
+			o = TimeObservation{}
+		}
+	}()
+	return c.Observe()
 }

@@ -165,3 +165,97 @@ func TestTTLVisibilityAllPathsAndExpiryCAS(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestTTLStrictSnapshotAndQueuedWriterTime(t *testing.T) {
+	ctx := context.Background()
+	d, c, clock, _, _ := ttlFixture(t, TTLPolicy{DefaultTTL: time.Second, Strict: true})
+	r, e := c.Insert(ctx, basicModel{Name: "strict"}, InsertOptions{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = d.ReadTx(ctx, func(scoped context.Context, tx *ReadTx) error {
+		tc, e := Bind(tx, c)
+		if e != nil {
+			return e
+		}
+		if _, e = tc.Get(scoped, r.ID); e == nil {
+			t.Error("strict historical expiry snapshot accepted")
+		}
+		return nil
+	}); e != nil {
+		t.Fatal(e)
+	}
+	if rows, e := c.GetMany(ctx, []RecordID{r.ID}); e != nil || !rows[0].Found {
+		t.Fatal("ordinary strict GetMany", e)
+	}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, e := d.WriteTx(ctx, MutationContext{}, func(context.Context, *WriteTx) error { close(entered); <-release; return nil })
+		done <- e
+	}()
+	<-entered
+	result := make(chan Record[basicModel], 1)
+	errs := make(chan error, 1)
+	go func() { r, e := c.Insert(ctx, basicModel{Name: "queued"}, InsertOptions{}); result <- r; errs <- e }()
+	clock.advance(5 * time.Second)
+	close(release)
+	if e = <-done; e != nil {
+		t.Fatal(e)
+	}
+	queued := <-result
+	if e = <-errs; e != nil {
+		t.Fatal(e)
+	}
+	if queued.ExpiresAt == nil || !queued.ExpiresAt.Equal(clock.Observe().Wall.Add(time.Second)) {
+		t.Fatal("TTL computed before writer admission")
+	}
+	clock.mu.Lock()
+	clock.trusted = false
+	clock.mu.Unlock()
+	if _, e = c.Get(ctx, queued.ID); e == nil {
+		t.Fatal("untrusted strict read")
+	}
+	if _, e = c.Consume(ctx, queued.ID, queued.Revision, MutationContext{}); e == nil {
+		t.Fatal("untrusted consume")
+	}
+}
+func TestTTLPolicyRequiredDisabledAndSnapshot(t *testing.T) {
+	ctx := context.Background()
+	_, required, _, _, _ := ttlFixture(t, TTLPolicy{Mode: "Required"})
+	if _, e := required.Insert(ctx, basicModel{Name: "missing expiry"}, InsertOptions{}); e == nil {
+		t.Fatal("required bypass")
+	}
+	if _, e := required.Insert(ctx, basicModel{Name: "no expiry"}, InsertOptions{Expiry: ExpiryOptions{NoExpiry: true}}); e == nil {
+		t.Fatal("NoExpiry required bypass")
+	}
+	_, disabled, _, _, _ := ttlFixture(t, TTLPolicy{Mode: "Disabled"})
+	if _, e := disabled.Insert(ctx, basicModel{Name: "expiry"}, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}}); e == nil {
+		t.Fatal("disabled bypass")
+	}
+	d, c, clock, _, _ := ttlFixture(t, TTLPolicy{})
+	r, e := c.Insert(ctx, basicModel{Name: "snapshot"}, InsertOptions{Expiry: ExpiryOptions{TTL: time.Second}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = d.ReadTx(ctx, func(scoped context.Context, tx *ReadTx) error {
+		tc, e := Bind(tx, c)
+		if e != nil {
+			return e
+		}
+		if _, e = tc.Get(scoped, r.ID); e != nil {
+			return e
+		}
+		clock.advance(time.Second)
+		if _, e = tc.Get(scoped, r.ID); e != nil {
+			return e
+		}
+		return nil
+	}); e != nil {
+		t.Fatal("bounded point time snapshot", e)
+	}
+	if _, e = c.Get(ctx, r.ID); !isMissingError(e) {
+		t.Fatal("fresh read did not recheck time")
+	}
+}

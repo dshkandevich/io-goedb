@@ -97,6 +97,7 @@ func (d *Database) pressure(s engine.StorageStats) string {
 
 // Health reports operational pressure/admission, not proof of record integrity.
 type Health struct {
+	ClockReady      bool
 	Ready           bool
 	Pressure        string
 	ObserverDropped uint64
@@ -110,7 +111,13 @@ func (d *Database) Health(ctx context.Context) (Health, error) {
 	if d.storageFull.Load() {
 		s.Pressure = "Critical"
 	}
-	return Health{d.engine.Ready() && !d.storageFull.Load(), s.Pressure, s.ObserverDropped}, nil
+	clockReady := d.ClockReady()
+	for _, b := range d.catalog {
+		if b.Def.Schema.TTL.Strict && !d.clock.explicit {
+			clockReady = false
+		}
+	}
+	return Health{ClockReady: clockReady, Ready: d.engine.Ready() && !d.storageFull.Load() && clockReady, Pressure: s.Pressure, ObserverDropped: s.ObserverDropped}, nil
 }
 
 func (d *Database) growthPreflight(c *sqlite3.Conn, bytes int) error {

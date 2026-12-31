@@ -1,6 +1,6 @@
 # EDB-CORE-004 — TTL, Expiry & Atomic Consume (Sprint 01 / step 01.4)
 
-Date: 2026-12-31. Status: **IN PROGRESS — G0 complete; G1–G4 pending**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **IN PROGRESS — G0–G1 complete; G2–G4 pending**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-003 published technical PASS. Integrate absolute expiry, visibility/clock, transactional reuse and bounded cleanup into the SAME catalog/query/mutation/admission architecture; no side TTL engine.

@@ -3,6 +3,7 @@ package ioedb
 import (
 	"context"
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
+	"github.com/ncruces/go-sqlite3"
 	"strings"
 )
 
@@ -18,29 +19,32 @@ func (c *Collection[T]) GetMany(ctx context.Context, ids []RecordID) ([]ManyResu
 	}
 	frozen := append([]RecordID(nil), ids...)
 	out := make([]ManyResult[T], len(ids))
-	e := c.db.ReadTx(ctx, func(scoped context.Context, tx *ReadTx) error {
-		tc, e := Bind(tx, c)
+	e := c.db.engine.Read(ctx, func(conn *sqlite3.Conn) error {
+		now, e := c.db.visibilityTime(c.binding)
 		if e != nil {
 			return e
 		}
 		bytes := 0
 		for i, id := range frozen {
-			r, e := tc.Get(scoped, id)
+			if !id.Valid() {
+				return rejection("INVALID_ARGUMENT")
+			}
+			stored, e := c.db.visibleStored(conn, c.binding, id, now)
 			if isMissingError(e) {
 				continue
 			}
 			if e != nil {
 				return e
 			}
-			raw, e := c.schema.Encode(r.Value, false)
+			record, e := decodeRecord(c.schema, stored)
 			if e != nil {
 				return e
 			}
-			bytes += len(raw)
-			if bytes > c.db.resources.BatchBytes {
+			bytes += len(stored.raw)
+			if bytes > c.db.resources.ResultBytes {
 				return rejection("EDB_RESULT_LIMIT")
 			}
-			out[i] = ManyResult[T]{true, r}
+			out[i] = ManyResult[T]{true, record}
 		}
 		return nil
 	})
@@ -71,12 +75,19 @@ type BatchError struct {
 
 func (e *BatchError) Error() string { return "atomic batch operation rejected" }
 func (e *BatchError) Unwrap() error { return e.cause }
-func InsertOp[T any](c *Collection[T], id RecordID, value T) Operation {
+func InsertOp[T any](c *Collection[T], id RecordID, value T, expiry ...ExpiryOptions) Operation {
+	var ex ExpiryOptions
+	if len(expiry) > 1 {
+		return Operation{err: rejection("EDB_EXPIRY_OPTIONS")}
+	}
+	if len(expiry) == 1 {
+		ex = freezeExpiry(expiry[0])
+	}
 	raw, e := c.schema.Encode(value, true)
 	if id == (RecordID{}) && e == nil {
 		id, e = NewRecordID()
 	}
-	return Operation{c.db, mutationRequest{kind: insertMutation, binding: c.binding, id: id, raw: raw}, e}
+	return Operation{c.db, mutationRequest{kind: insertMutation, binding: c.binding, id: id, raw: raw, expiry: ex}, e}
 }
 func ReplaceOp[T any](c *Collection[T], id RecordID, guard Revision, value T) Operation {
 	raw, e := c.schema.Encode(value, false)
@@ -133,8 +144,9 @@ func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...
 }
 
 type InsertItem[T any] struct {
-	ID    RecordID
-	Value T
+	Expiry ExpiryOptions
+	ID     RecordID
+	Value  T
 }
 type ReplaceItem[T any] struct {
 	ID       RecordID
@@ -149,7 +161,7 @@ type DeleteItem struct {
 func (c *Collection[T]) InsertMany(ctx context.Context, items []InsertItem[T], mc MutationContext) ([]Record[T], error) {
 	ops := make([]Operation, len(items))
 	for i, x := range items {
-		ops[i] = InsertOp(c, x.ID, x.Value)
+		ops[i] = InsertOp(c, x.ID, x.Value, x.Expiry)
 	}
 	return c.many(ctx, ops, mc)
 }
@@ -317,7 +329,11 @@ func (c *Collection[T]) getOrCreate(ctx context.Context, id RecordID, indexName 
 			}
 		}
 		if target.Valid() {
-			r, err := readStored(tx.state.conn, c.binding, target, c.db.Metadata().GenerationID)
+			now, err := c.db.visibilityTime(c.binding)
+			if err != nil {
+				return err
+			}
+			r, err := c.db.visibleStored(tx.state.conn, c.binding, target, now)
 			if err == nil {
 				provisional, err = decodeRecord(c.schema, r)
 				return err
