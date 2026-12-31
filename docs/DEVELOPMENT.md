@@ -1,4 +1,4 @@
-# Foundation developer notes
+# Developer guide — experimental Sprint 01 candidate
 
 ## Module and toolchain decision (FDN G0)
 
@@ -34,370 +34,196 @@ Upstream references:
 - [SQLite WAL-reset fix](https://sqlite.org/wal.html#the_wal_reset_bug): fixed in 3.51.3 and listed backports; the selected 3.55.0 lineage is later. This does not certify absence of other faults.
 - [SQLite application ID registry](https://github.com/sqlite/sqlite/blob/master/magic.txt)
 
-Only synthetic, bounded local tests are part of FDN. There is no public document
-API, release stability promise, production qualification or CORE-001 launch.
+## Current API and format
 
-## Internal engine and owned lifecycle (FDN G1)
+Sprint 01 CORE-001–004 implementation submitted for cumulative gate, Owner Acceptance
+PENDING. [Reports](reports/EDB-CORE-001.md), [002](reports/EDB-CORE-002.md),
+[003](reports/EDB-CORE-003.md), [004](reports/EDB-CORE-004.md). No release/stable API,
+complete P0 or production claim. Root package ioedb; no external runtime/daemon/SDK.
 
-Linux only. `internal/sqlite.Create(ctx, absoluteDirectory, Options)` exclusively
-creates a new final directory; `Open` requires the existing directory, stable
-lock and main file. No public raw SQLite handle/API exists. The internal callbacks
-are trusted foundation seams, not application extension hooks: propagate errors,
-finalize statements, do not retain/reenter/parallelize a connection. Public
-poisoned-mutation/CRUD semantics are Core work.
+Create/Open(ctx, absoluteDirectory, Options) require an explicit nonempty Manifest;
+Open never creates, migrates, repairs or resets. Current Core format/user_version4,
+application_id0x696f4544, required core.v1/indexes.v1/ttl.v1. Earlier experimental
+Core2/3 and minimal FDN1 reject public Core Open; no migration guarantee. FDN1 internal
+fixtures retained. IDs database/generation/namespace/collection/schema/field/index/
+record/operation are typed UUIDv7 BLOB16 with canonical lowercase text, not auth or
+commit ordering. Schema/format/codec/API versions independent. Catalog+DDL bootstrap
+atomic; failed Create may retain incomplete private evidence, never adopt/reset.
 
-One private 0700 directory contains `database.edb` (0600), native WAL/SHM and
-persistent `owner.lock` (0600). Component-by-component Linux openat/NOFOLLOW,
-owner/type/mode/nlink checks, directory inode registry and nonblocking flock
-precede driver access. Main opens via a held parent descriptor under `/proc/self/fd`;
-Linux procfs is required. Existing unsafe children are rejected. The upstream VFS
-creates new sidecars using process umask; inside the already private directory,
-new owned sidecars are tightened and verified as 0600 before Ready (no global
-umask change). No sidecars or owner.lock are manually deleted. Hostile same-UID,
-root, external rename/replacement and network filesystems are outside this model.
+Linux cooperating ownership: private0700 directory, database.edb/WAL/SHM/owner.lock0600,
+component NOFOLLOW checks, inode registry + stable flock. Never unlink sidecars/lock;
+Close withdraws admission/drains/closes native handles before owner release, retry
+on timeout/BUSY. Linux procfs required. Hostile same-UID/root/external replacement,
+raw SQLite/multi-process access/network/sync folders unsupported. Conservative FS
+admission ext-family/XFS/btrfs/tmpfs/overlayfs is not production qualification.
+Inspect is offline owned metadata-only preflight, not full verification or live bypass.
+Native runtime sidecars may change. One writer/bounded readers, WAL/FULL all roles.
 
-Read-only preflight validates application_id, user_version and exact minimal
-catalog DDL plus metadata before any writable Open. Fixed application_id is
-`0x696f4544` (1768899908, ASCII `ioED`); no collision was found in the checked
-SQLite magic.txt registry. Format/user version 1; capability `["foundation.v1"]`.
-DatabaseID and StorageGenerationID are canonical UUIDv7 BLOB16. CreatedAt is UTC
-Unix microseconds. Database name: nonempty UTF-8 <=128 bytes; Description: optional
-UTF-8 <=4096 bytes, no structural semantics. CreatedBy `fdn-001`, catalog revision
-1. No future registry/P1 tables. Create commits catalog/identity atomically and
-syncs directory/parent before success; failed Create may retain an incomplete
-owned directory as evidence, never automatically adopted on Open.
+## Schema, codecs and manifest
 
-One writer, default two readers (explicit 1–8), 5-second operation deadline,
-100ms SQLite busy timeout. Every checkout verifies WAL/FULL, foreign keys,
-read_uncommitted=OFF and role query_only; cache 1MiB per connection, mmap off,
-temp_store MEMORY for bounded foundation fixtures, writer auto-checkpoint 1000
-pages. No global memory/SQLite settings or maintenance scheduler. Each connection
-is used by one goroutine at a time (selected SQLite compiles THREADSAFE=0).
-Close withdraws admission, waits in-flight operations, closes connections before
-ownership release. Timeout/BUSY preserves ownership; caller must retry Close after
-releasing a blocked callback/statement. Arbitrary Go callbacks cannot be forcibly
-cancelled. Known commit/known rollback/unknown are distinct; no callback replay.
-Errors retain safe typed SQLite/OS/context classification, not raw SQL or paths.
+Use NewSchema[T](version).Field("json.path",FieldOptions{Required:true}).Build(), then
+schema.Manifest("namespace","collection"), Compose selected modules and Options.Manifest.
+See executable ExampleCollection and TestSprintComposition. BindCollection never
+creates structure; it checks declared type/schema/persisted identity and closed scope.
 
-## Snapshot primitive (FDN G3)
+Tagged Go struct shape + separate builder; json:"-" excluded, embedded/ambiguous/
+untagged/unsupported shapes rejected. Names ASCII letters/digits/_/-,1–128 bytes,
+_ioedb_ reserved; paths depth/length bounded, no arbitrary SQL/JSON paths. Descriptions
+UTF-8≤4096 bytes, excluded from structural fingerprint. Schema immutable/versioned;
+aggregate fingerprint excludes local IDs/Go names/runtime/descriptions, persisted
+schema fingerprint separately binds resolved identities. Strict comparison rejects
+extras, Required retains compatible untouched extras but still requires their codecs/
+validators. CompatibilityError via errors.As returns safe missing/version/hash/extra/
+description differences; no executable migration. Snapshot serializable/non-executable.
 
-`DB.Snapshot(ctx, newDirectory)` is internal only. It acquires one bounded reader,
-establishes an explicit source read snapshot and uses ncruces BackupInit/Step(16)
-with context checks and finish. The destination must be absent; staging creates
-its own fresh lock (never copied from source), private main, read-only integrity
-inspection and file/directory sync. Returned metadata is captured source identity
-and generation. Errors never report a completed snapshot and may leave incomplete
-owned staging evidence. This is not a portable artifact bundle/publish protocol,
-writable restore activation, fresh restore generation or Backup Manager. The
-locally generated staging lock is not part of the backed-up database image.
+Required/nullable/default independent. Optional/nullable use Presence[T] with explicit
+Present/Null/Value. Ordinary pointers that conflate states rejected; omitempty not
+policy. Missing differs from null/false/zero/empty. Static typed defaults create-only
+missing, never read/replace/null backfill. Strict duplicate/unknown/type validation.
+Standard string UTF-8 byte lengths, bool, exact signed integers/uint≤MaxInt64, finite
+float, Base64 bytes (decoded byte bound), time UTC fixed six fractional digits (reject
+submicrosecond payload precision), duration exact signed ns, UUIDv7 soft refs, enums/
+aliases/objects/arrays/string maps. Documents≤64KiB, depth16/elements1024, fields128/object.
+No patterns/strong refs/protected/decimal/infrastructure fallback. Immutable guards
+same Tx; ambiguous immutable paths inside array/map elements rejected.
 
-Regression uses channels and a killed child process after acknowledged commit
-and uncommitted marker. It proves process-crash recovery only, not OS/power loss.
-A focused native passive-checkpoint/write regression is included for the selected
-WAL integration; it is not the rare upstream WAL-reset fault reproducer.
+RegisterCodec[T](Codec[T]{Name,Version,Parameters,Wire,Capabilities,Validate,Encode,Decode})
+and RegisterValidator[T](name,version,pureFunction), then NewRegistry and Options.Registry.
+Custom wire canonical scalar string/int/float/bool; exact name/version/parameters/wire/
+capability required. StandardCapabilities explicit. Missing/mismatched executables fail
+closed, no global init or dynamic code from catalog. Functions pure/deterministic/bounded,
+no DB/provider/external IO; errors/panics sanitized, application contract still matters.
+Use schema.WithRegistry for standalone Encode/CanonicalJSON/Decode. Semantic function
+change requires explicit version/migration; fingerprint does not prove code identity.
 
-## Build, inspect and supported evidence (FDN G4)
+## CRUD, transactions and queries
 
-Run from the repository with normal private-module access configured:
+Record[T] detached Value plus ID/opaque Revision/SchemaVersion/CreatedAt/UpdatedAt/ExpiresAt.
+Insert create-only generated/valid explicit UUID; Get/Exists distinguish missing/errors.
+Replace/Delete exact generation/revision guard inside same writer Tx; fresh non-reused
+UUID token prevents delete/reinsert ABA. Marshal/ParseRevision is transport, not auth.
+Canonical no-op validates guard first and preserves revision/time/indexes/event.
+All writes share internal executor, no public SQL/hook/blind overwrite. Full candidate
+validation/codec/validator/immutable/native unique failure aborts atomically.
 
-```sh
-GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test ./... -timeout 60s
-GOTOOLCHAIN=go1.27.5 GOWORK=off go vet ./...
-GOTOOLCHAIN=go1.27.5 GOWORK=off go mod verify
-GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=1 go test -race ./... -timeout 120s
-GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
-GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...
-```
+ReadTx(ctx,func(scoped context.Context,*ReadTx)error) / WriteTx(ctx,MutationContext,
+func(scoped context.Context,*WriteTx)error): Bind(tx,collection), use scoped context/
+methods, no nested/reentry/cross-DB/background/parallel use. Detectable misuse rejected;
+Go cannot force arbitrary callback termination or detect every parent-context misuse.
+Keep callbacks pure/bounded, no external IO. Any failed required mutation poisons
+write commit even ignored; first failure retained. Tx-bound per-operation MutationContext must be zero (transaction boundary owns it);
+nonzero override rejects and poisons instead of being silently ignored. Expected negative reads may be
+handled. Callback results provisional until Committed; NotApplied/Committed/Unknown
+separate, no callback replay. Unknown requires app reconciliation, not blind retry.
 
-Cross-compile test binaries with `go test -c -o /absolute/owned/temp/directory/ ./...`
-for each target; remove them with the owning temporary-directory lifecycle.
-The report records actual cross-build and native/race evidence. Root package has
-no runtime database API/tests; the identity and internal engine suites are retained.
-Ordinary Open accepts only empty/ReadWrite Mode; other modes are explicitly
-unsupported. `internal/sqlite.Inspect` is offline, ownership-protected read-only
-catalog preflight; it does not create missing paths or change catalog/data. Native
-SQLite may create/update runtime SHM under ownership. It is not full verification
-and cannot inspect a live independently owned DB. Snapshot verification separately
-uses read-only integrity_check on its isolated copy.
+GetMany one fresh snapshot/order/duplicates/per-key missing; typed prepared operations
+and Batch/InsertMany/ReplaceMany/DeleteMany atomic, duplicate targets rejected,
+max128/1MiB/no chunks. BatchError safe ordinal. GetOrCreate ID/declared native unique
+tuple inside writer, existing unchanged, supplied default (no lazy callback). Unique
+lookup partial terms currently Eq conjunction; other partial lookup rejects explicitly.
 
-Filesystem admission currently accepts local ext-family, XFS, btrfs, tmpfs and
-overlayfs magic values, rejects other types (including NFS/CIFS/FUSE). This is a
-conservative admission policy, not production qualification of those filesystems.
-FDN runtime evidence is native Linux amd64, tmpfs fixtures and a repeated native
-engine regression on local ext-family /var/tmp. No arm64 native target was supplied;
-mandatory native arm64 verification remains QA-003. No emulation, OS/power crash,
-production-host, hardware-flush or performance qualification. tmpfs is not durable
-across reboot; process-crash tests and ext filesystem smoke do not certify power
-safety. Linux procfs and cooperative private ownership are required.
+WithIndexes declares versioned scalar/nested/composite/sort/unique native B-tree,
+BINARY default/explicit ASCII NOCASE, AllValues/PresentOnly/NonNullOnly; SQL NULLs
+remain distinct. Bounded static partial conjunction, no clock/SQL/projection/multikey.
+Shared path expression generator, Open verifies actual index DDL and never rebuilds.
 
-Ownership registry holds live owner/native resources until explicit successful
-Close; it is not merely a boolean alias marker. An uncertain startup/inspection
-cleanup retains ownership/resources fail closed rather than allowing a file
-finalizer to unlock an active native resource. A failed operation may therefore
-require process-level recovery after evidence/reconciliation; there is no auto
-unlock or reset. Native failure injection of every cleanup path is later QA work.
+Select(Filter).Limit(n).OrderBy(Sort...).AllowScan().After(cursor) immutable. Zero
+Filter invalid; All explicit. Eq/Ne/ordered only present non-null; Not complement,
+Ne excludes missing/null. Presence operators distinct; Between inclusive; empty
+And true/Or/In false, empty NotIn only present non-null. Literal string operators,
+correlated Any and array membership (one traversal, no multikey acceleration).
+AST depth12/nodes128/In64. Nonqualified query/sort/array/substring requires AllowScan;
+LIMIT result bound, context work bound, no exact scanned-row guarantee. Find bounded
+Page/lookahead/no count; FindOne exactly one regardless user Limit, First deterministic,
+Count separate, Iterate one detached bounded page outside admission. Required non-null
+scalar sort only, ID tie-break, forward keyset with DB/collection/generation/schema/
+filter/sort/typed tuple binding. Cursor8192 bytes and contains sort values, neither auth
+nor confidentiality; app protects trust boundary. Each page new snapshot/time, concurrent
+changes can skip/repeat; no web-request-spanning Tx.
 
-## Sprint 01 lifecycle (CORE-001 G0)
+MutationContext copied/frozen at Tx boundary: UUIDv7 OperationID generated if omitted,
+optional caller ActorID/kind, source/reason/correlation/description≤256 UTF-8 bytes/no
+controls. Not authentication/dedup; String redacts. Never put secrets in metadata.
+Options.Observer application-owned metadata-only channel, nonblocking handoff outside
+writer after known commit, nil no-op default; drops (full/closed) counted. No library
+callback worker, Watch/History/durable audit or guaranteed delivery.
+Errors: go-ioerrors CodeOf/KindOf/errors.Is/As, safe typed native/OS/context causes;
+NOT_FOUND/CONFLICT/revision/validation/schema/limits/closed/storage/unknown distinct.
+No raw SQL/binds/payload/sensitive paths in library errors, no write retry hint as authority.
 
-Root now imports the internal engine; shared identity domains live in
-`internal/identity`, with the same root aliases and one UUID implementation.
-`Create(ctx, absoluteDirectory, Options{Name: "app"})`, `Open`, offline `Inspect`,
-`Metadata`, and retryable draining `Close` are public experimental operations.
-This checkpoint exposes the retained Foundation lifecycle, not completed Core
-readiness or schema/manifest support; later checkpoints add mandatory bootstrap.
-No raw connection or SQL is public. Options accept only empty/ReadWrite Mode,
-1–8 readers (zero selects 2), name UTF-8 1–128 bytes, description ≤4096 bytes.
+## Resources, maintenance and integrity
 
-Errors use go-ioerrors `CodeOf`/`KindOf` and `errors.Is/As`:
-`EDB_INVALID_OPTIONS`, unsafe path, unsupported mode/format/capability are
-validation; owned/ownership unavailable are conflict; closed/draining/busy/storage
-failures are availability. Context cancellation/deadline preserve standard causes.
-Format/catalog corruption fails closed. Never parse an error string or replay a
-write on an unknown outcome. Document not-found/revision errors arrive with CRUD.
+Balanced defaults2 readers/cache1024KiB each/pending32; Edge1/512/16,
+Server4/4096/64, Custom. Named Edge/Server reject conflicting overrides. Cache64–65536KiB,
+readers1–8,pending1–256 includes active+waiting. Busy100ms (1ms–1s), deadline5s
+(1ms–30s,busy≤deadline), native auto-checkpoint1000 (1–100000), mmap0, temp FILE with
+private pinned Linux VFS temp creation. Defaults engineering choices, not measured SLA.
+Record/batch/result can be lowered within64KiB/128+1MiB/1000+1MiB; no RSS/global GC/
+GOMEMLIMIT/umask/environment override. ResourceEstimate cache suggestions + explicit
+workspace, native FDN backup one extra target/default2000KiB cache estimate and16-page
+workspace. Excludes runtime/native overhead/application/OS cache, not hard memory cap.
 
-### Core format 2 bootstrap (G1)
+Main MaxPages native ceiling checked on writer checkout; cannot lower below existing.
+Reserve16MiB/warning-free64MiB/critical-free16MiB/WAL target64MiB/temp target16MiB/
+workspace1MiB default, targets not quota/reserved capacity. Same-writer conservative
+growth admission; critical preserves safe reads/checkpoint/delete where possible.
+Deletes can fail for space. StorageFull fault explicit RecheckStorage, no replay/
+reset/delete-live/durability downgrade. Native page-limit FULL differs from host ENOSPC.
 
-Public Create/Open require an explicit nonempty Manifest (builder added in G2).
-Core uses user_version/format_version 2 and required capability core.v1, rather
-than minimal Foundation format 1. No automatic upgrade; use a new owned directory.
-Namespace/collection/schema/field UUIDs live in authoritative SQLite catalog tables.
-One c_<collection UUID hex> STRICT table contains BLOB16 ID/revision, UTC microsecond
-created/updated timestamps, integer schema version, nullable expiry seam and JSON
-payload. No system metadata is part of payload. Bootstrap marker/catalog/DDL commit
-atomically under ownership. Failed Create can retain an incomplete private directory;
-never reuse it with Open/reset. Description limits 4096 UTF-8 bytes; names use ASCII
-letters/digits/underscore/hyphen, 1–128 bytes, reserved _ioedb_ prefix rejected.
-Open performs structural catalog/physical checks, never migration or record repair.
+Checkpoint Passive/Full/Restart/Truncate shared writer outside Tx, bounded native
+busy/context, progress/Deferred not corruption. Native auto-checkpoint stays enabled,
+no manual WAL/SHM unlink. Stats never checkpoints: current physical bytes/pages/free,
+logical frames cached at LastCheckpoint.At, cumulative writer wait, reader occupancy
+age (not exact snapshot establishment), health pressure/trust. No hard WAL cap.
+Verify Quick/FullVerify one read snapshot; native SQLite/catalog/DDL/index/codec/
+validator, Full actual envelope/canonical records/TTL with explicit record budget.
+Per-check PASS/FAIL/NOT_CHECKED, Full budget exhaustion not PASS, no repair. Protected
+key checks NOT_CHECKED until005. Maintain Optimize explicit bounded native statistics;
+Vacuum/IncrementalVacuum/Rebuild reject missing backup/configuration/migration lifecycle.
 
-### Strict schemas (G2)
+## TTL, clock and cleanup
 
-Use `NewSchema[T](version).Field("json.path", FieldOptions{Required:true}).Build()`;
-then `schema.Manifest("namespace", "collection")` and `Compose` selected modules.
-Every exported stored field has an explicit JSON tag; `json:"-"` excluded. Embedded,
-ambiguous, arbitrary interface/pointer shapes are rejected. Required/nullable/default
-are independent. Optional/nullable fields use `Presence[T]{Present:true, Null:true}`
-or `{Present:true,Value:zero}`; absent Present means missing. omitempty is not policy.
-`Encode`/`CanonicalJSON`/`Decode` validate canonical wire; detached values cannot write.
-Bounds: documents64KiB, depth16, elements1024, fields128/object; UTF-8 string byte
-length, decoded bytes length, container element count. Timestamps fixed UTC six
-fractional digits, submicroseconds rejected; signed integer/duration exact, uint≤MaxInt64,
-finite floats, canonical Base64 and UUIDv7. Standard nil slice/map is JSON null and
-needs nullable Presence; use empty slice/map for empty. Static defaults must have the
-exact field Go type; applied only missing on create. Pure validators/typed custom
-codecs are explicit per-DB registry contracts in G3; no global init or SQL/provider IO.
+WithTTL version1 Optional(default)/Required/Disabled, explicit DefaultTTL/MinTTL/MaxTTL/
+MaxLifetime/Strict. InsertOptions.Expiry (also InsertItem/optional InsertOp argument)
+TTL/ExpiresAt/NoExpiry mutually exclusive. Absolute UTC microseconds, duration precision
+microseconds, reject already expired/overflow/ranges, no clamp/sliding/restart renewal.
+Relative deadline after writer admission. Touch/Set/Clear current CAS; ordinary Replace
+preserves expiry. All reads expiry predicate outside user NOT/OR regardless cleanup.
+ReadTx freezes first expiry reference; strict forbids historical snapshot; ordinary
+GetMany fresh bounded snapshot. Writer guard eligibility inside Tx does not promise
+fsync before deadline or validity after return; app rechecks at external effect.
 
-### Registry / compatibility (G3)
+Clock.Observe wall/elapsed/trust, MaxClockSkew1s (1us–1min), nondecreasing effective time,
+sticky uncertainty until explicit ReauthorizeClock; provider errors/panics fail closed.
+Strict injected trusted source required. General default assumes correct OS wall time.
+No persisted floor/attestation or universal no-resurrection after DB+clock rollback;
+app reestablishes trustworthy continuity/revocation epoch after reboot/restore.
 
-`RegisterCodec[T](Codec[T]{Name,Version,Parameters,Wire,Capabilities,Validate,Encode,Decode})`
-returns a registration; `RegisterValidator[T](name, version, pureFunction)` returns
-validator registration. `NewRegistry(codecs,validators)` freezes exact declarations;
-pass `Options.Registry` explicitly. Schema builder FieldOptions references exact codec
-name/version/parameters/wire/capabilities; Validator references name/version. Runtime
-function changes require a new contract version. Functions must be pure/bounded;
-library sanitizes their errors/panics but cannot enforce absence of application IO.
-Use `schema.WithRegistry(registry)` for standalone validation. Standard codecs need
-no registration; `StandardCapabilities` documents comparison/index qualification.
-Custom wire is canonical standard scalar string/int/float/bool; specialized projections
-and arbitrary decimal/infrastructure/protected semantics are unsupported here.
+Expired reuse only exact primary/all-native unique conflicts, identical collation/
+presence/partial rules, bounded16/count/bytes; live/uncertain/budget failure aborts.
+All deletes/candidate native constraints atomic, fresh incarnation CreatedAt/revision.
+Consume guarded physical delete, payload only known commit, at most one success per
+incarnation; no exactly-once external effect/restore revocation/secure erase.
 
-Manifest fingerprint excludes descriptions, local UUIDs, Go names/runtime options.
-`Options.Comparison` Strict (zero) rejects extras; Required retains compatible extras,
-which still require their registered executable contracts. `CompatibilityError` via
-errors.As returns safe structural differences; successful `db.Differences()` includes
-informational description/extra differences. Snapshots contain no function/provider.
+CleanupExpired indexed ordered due selection and same-Tx revision/expiry/clock recheck,
+count/bytes/time/fairness bound, no DELETE ORDER BY LIMIT dependency. Worker opt-in
+Options.Cleanup.Interval>0 (10ms–1h), zero default disabled; initial bounded pass then
+interval, one worker, no per-record timer. Limit32/capped by batch, timeout50ms (1ms–1s).
+Close cancels/joins before native drain/owner release; timeout retryable. CleanupStats
+known committed deletes/last selected-backlog lag/time/duration, not full backlog count.
+Observer Reason Expired only confirmed physical deletion, no deadline/audit guarantee.
 
-### Typed CRUD (CORE-001 G4)
+## Verification and remaining boundaries
 
-See executable `ExampleCollection` in root tests: explicit schema → manifest →
-Create → BindCollection → Insert → guarded Replace → Close. Open with same manifest
-and registry reuses persisted IDs. Bind rejects wrong Go model/closed DB. Record[T]
-contains detached Value and independent ID/Revision/SchemaVersion/CreatedAt/UpdatedAt/
-ExpiresAt. Insert generates ID when zero, accepts a valid explicit UUIDv7, never
-replaces an existing row. Get/Exists distinguish NOT_FOUND from real failures.
-Replace/Delete require exact Revision read from current record; generation fence and
-non-reused random UUIDv7 token prevent stale writes and delete/reinsert ABA. Token
-text is opaque and can be transported via Marshal/ParseRevision; not authorization.
-Full candidate validation/default/codec/validator/current immutable checks share one
-internal executor. Invalid/cancelled/stale/native constraint failures leave no partial
-write. Results only after known commit; unknown requires caller reconciliation.
-No-op/Tx/Batch are CORE-002. Current expiry seam must remain NULL until CORE-004.
+Run pinned Go with GOWORK=off: CGO0 go test ./... -count=1 -timeout120s, go vet ./...,
+go mod verify; CGO1 instrumentation go test -race ./... -count=1 -timeout180s.
+CGO0 GOOS=linux GOARCH=amd64/arm64 go build ./...; test-binary compile to owned temp
+with go test -c -o /absolute/owned/temp/ ./.... Cross-build is not native runtime.
+Actual commands/results in cumulative sprint report, no inferred PASS from this guide.
 
-MutationContext is copied, source/reason/correlation each ≤256 UTF-8 bytes with no
-control characters; zero OperationID generates correlation UUID, optional ActorID
-never inferred. String redacts all content; identifiers do not prove identity or
-deduplicate writes. Keep secrets out of application metadata. Error codes include
-NOT_FOUND/CONFLICT, EDB_REVISION_CONFLICT/IMMUTABLE_CONFLICT, EDB_VALIDATION_FAILED,
-EDB_SCHEMA_MISMATCH/MANIFEST_MISMATCH/INVALID_RECORD and inherited lifecycle/storage
-codes. Use go-ioerrors CodeOf/KindOf and errors.Is/As, not string parsing/retry guesses.
-
-### Native indexes (CORE-002 G0)
-
-`schema.WithIndexes(IndexSpec{Name,Fields,Unique,Presence,Partial,Description})` freezes
-explicit declarations. Fields use registered scalar dot paths, BINARY default or ASCII
-NOCASE for strings, ASC/DESC; composite key order significant. Native UNIQUE nulls
-remain distinct. Presence is AllValues (default), PresentOnly or NonNullOnly. Partial
-terms form a bounded deterministic conjunction; no SQL/time/provider expression.
-DDL and query share validated path generation; index IDs persist across reopen.
-Open rejects DDL/catalog drift and never rebuilds. Current Core format3 adds required
-indexes.v1; old experimental Core format2 requires a new synthetic database, no upgrade.
-
-### Query predicates (CORE-002 G1)
-
-Filters snapshot typed operands at construction; zero Filter invalid, All explicit.
-Eq/Ne/comparison apply only present non-null scalars; Not is total complement, Ne
-excludes null/missing. IsNull/IsMissing/ExistsField/IsNotNull are distinct. Empty And
-true, Or/In false, empty NotIn true only present non-null. Between inclusive.
-String StartsWith/Contains/EndsWith are literal BINARY operations (no wildcard/regex),
-Any uses same-element correlation, one array traversal only, no multikey acceleration.
-Schema paths validated; values bound, never public SQL. Limits depth12/nodes128/In64.
-
-### Results / cursors (CORE-002 G2)
-
-`Select(filter).Limit(n).OrderBy(Sort{...}).AllowScan().After(cursor)` is immutable.
-Find returns Page with Items/HasMore/NextCursor; no implicit Count. FindOne demands
-exactly one even when caller Limit1; First deterministic. Iterate visits one bounded
-detached page outside admission. Default ID ascending, qualified scalar sort appends
-ID tie-breaker; required non-null paths only, optional sorts rejected. Rows1–1000,
-result bytes1MiB, cursor8192 bytes. Nonqualified filters/sorts require AllowScan;
-LIMIT bounds results, context bounds work. Default primary-key listing is allowed.
-Cursors bind DB/collection/generation/schema/filter/sort and typed last tuple. They
-contain sort values and are neither auth nor confidential: application signs/encrypts
-or keeps server-side handles when crossing trust boundaries. New snapshot/time each
-page; concurrent changes can cause gaps/repeats. No web-request-spanning transaction.
-
-### Transactions / observer (CORE-002 G3)
-
-`db.ReadTx(ctx,func(scoped context.Context,tx *ReadTx)error)` and
-`db.WriteTx(ctx,MutationContext,func(scoped context.Context,tx *WriteTx)error)` pin
-one connection. Bind(tx,collection), use only scoped context and bound methods.
-No nested/reentry/cross-DB/background/parallel use; detected wrong context/closed/
-concurrent use rejected. Go cannot forcibly stop arbitrary callbacks; keep them pure
-and bounded, no external IO. Mutation error poisons commit even if ignored. Expected
-negative reads may be handled. Results in callback provisional until Committed;
-NotApplied/Unknown distinct, no replay. Sequential same-record edits use new provisional
-guard. Canonical no-op validates original guard first, preserves revision/time/indexes.
-Optional Options.Observer is an application-owned channel of metadata-only commits:
-nonblocking best-effort handoff outside writer, nil default, drops counted by
-ObserverDropped. Consumer manages its own lifecycle; closed channel never changes
-commit result. No library callback goroutine, Watch, audit or durable delivery.
-
-### Bulk / GetOrCreate (CORE-002 G4)
-
-GetMany preserves input order/duplicates in one snapshot, missing per key and true
-errors distinct. Prepared InsertOp/ReplaceOp/DeleteOp, db.Batch, InsertMany/ReplaceMany/
-DeleteMany share guarded executor; duplicate targets rejected, max128 records/1MiB,
-managed deadline, atomic rollback, no hidden chunks. BatchError exposes safe ordinal.
-GetOrCreate by ID or declared unique tuple runs inside one writer Tx; existing row
-unchanged, supplied defaults validated, no lazy external callback. Unique partial
-lookup supports Eq conjunctions; other partial lookup predicates explicitly reject.
-Native UNIQUE remains final authority. No expired key reuse before004.
-
-### Resource profiles (CORE-003 G0)
-
-Options.Resources validates Balanced(default:2 readers/cache1024KiB each/pending32),
-Edge(1 reader/cache512KiB/pending16), Server(4/cache4096KiB/pending64), Custom. Named
-Edge/Server reject conflicting explicit connection options; no durability change.
-Busy default100ms (1ms–1s), deadline5s (1ms–30s, busy≤deadline), auto-checkpoint1000
-(1–100000), cache64–65536KiB/connection, admission1–256, readers1–8. Core temp FILE,
-mmap0/FULL/FK/query-only roles verified on reuse. ResourceEstimate sums suggested
-caches and explicit1MiB workspace, excludes RSS/application/native/OS page cache.
-Record max64KiB, batch128/1MiB, results1000/1MiB; configurable lower bounds enforced.
-Pending includes active and waiting calls; reject overflow, never spawn queued workers.
-Reserve16MiB/warning-free64MiB/critical-free16MiB/WAL target64MiB/temp target16MiB
-are engineering targets, not reserved space or filesystem quota. No global memory/GC/
-umask/environment overrides. Native arm64/resources target qualification remains QA003.
-
-### Checkpoint / stats (CORE-003 G1)
-
-Checkpoint(ctx,Passive/Full/Restart/Truncate) shares writer admission outside Tx;
-bounded busy/context, result reports log/checkpointed frames and Deferred. No WAL/SHM
-unlink, no extra connection or worker; native auto-checkpoint remains active. Stats
-never checkpoints: physical bytes/page/free metrics current, logical frame progress
-cached from LastCheckpoint.At. OldestRead is connection occupancy age (not proof of
-SQLite snapshot creation time); WriterWait cumulative admission time. WAL target not
-hard cap. Long readers can defer progress; release them before explicit truncate.
-
-### Disk admission / faults (CORE-003 G2)
-
-Connections.MaxPages bounds main logical pages only; actual writer PRAGMA checked
-each checkout, cannot lower under existing page_count. Separate free/reserve/WAL/temp/
-workspace targets are not quotas/reserved capacity. Native growth preflight in shared
-executor uses conservative byte estimate and current filesystem metrics; races outside
-owner can invalidate it. Critical blocks new growth, safe reads/checkpoint/delete may
-continue but deletion can itself require space and fail. StorageFull retains fault
-health; explicit RecheckStorage only clears after safe metrics. No replay/delete/reset/
-durability downgrade. Page-limit test is native SQLITE_FULL, not actual host ENOSPC
-or power loss. Full physical/hardware qualification remains QA.
-
-### Verification / maintenance (CORE-003 G3)
-
-Verify(ctx,Quick/FullVerify,maxRecords) uses one bounded read snapshot. Native SQLite
-physical check, catalog/DDL/index/runtime contracts always; Full scans actual bounded
-records. Each check PASS/FAIL/NOT_CHECKED; Quick does not prove payloads. Full record
-budget exhaustion is not PASS. Protected/key checks deferred, TTL added004. No repair,
-mutation or schema overwrite; sidecars may be maintained by SQLite under ownership.
-Maintain(ctx,Optimize) is explicit bounded planner statistics work, not compaction.
-Vacuum/IncrementalVacuum/RebuildIndexes fail until verified backup/configuration/
-exclusive migration prerequisites exist. Freelist reuse remains native default.
-
-CORE-003 lifecycle: native auto-checkpoint stays within managed writer; explicit
-maintenance drains with ordinary operations before owner release. No detached worker
-until TTL004. Timeout preserves ownership and retryable Close. Internal FDN native
-backup estimate separately includes one target connection/cache suggestion2000KiB
-and16×4096 page workspace; these estimates exclude native/Go overhead and are not
-hard memory caps or full public Backup qualification.
-
-### TTL policy / clock (CORE-004 G0)
-
-Current Core format4 requires ttl.v1 and never upgrades prior Core formats. WithTTL
-selects version1 Optional(default)/Required/Disabled, static DefaultTTL/MinTTL/MaxTTL/
-MaxLifetime and Strict. All expiry options mutually exclusive, UTC microsecond
-precision, already expired/invalid ranges rejected; no clamp/sliding/reset. Relative
-deadline computed after writer admission. Clock.Observe supplies wall/elapsed/trust;
-MaxClockSkew default1s (1us–1min) detects discontinuity, nondecreasing effective time,
-sticky uncertainty until explicit ReauthorizeClock. Strict requires injected source.
-Default general clock assumes correctly maintained OS wall time; no persisted floor,
-clock attestation or universal no-resurrection after DB+clock rollback. App owns
-trusted continuity/readiness after reboot/restore and security epoch reconciliation.
-
-### TTL visibility / expiry operations (CORE-004 G1)
-
-InsertOptions.Expiry selects TTL/ExpiresAt/NoExpiry; typed Batch InsertOp accepts
-optional ExpiryOptions, InsertItem carries Expiry. Relative TTL computed after writer
-admission. Touch/SetExpiry/ClearExpiry use same current CAS/visibility guard; expiry
-preserved on ordinary Replace, no implicit sliding. Every ordinary read path excludes
-expires_at≤effective time independently of cleanup and outside user NOT/OR. GetMany
-one fresh time/snapshot; explicit ReadTx one point-time reference, may outlive deadline,
-so Strict collections reject it. Strict ordinary reads require injected trusted clock.
-Eligibility checked inside writer, not guarantee fsync completes before deadline or
-record remains valid after return. App rechecks at external security effect.
-
-### Expired reuse / Consume (CORE-004 G2)
-
-Insert or eligible unique-changing Replace examines exact expired primary/native
-unique conflicts under same writer, same BINARY/NOCASE/presence/partial membership,
-bounded16 conflicts and configured bytes/count. Live/uncertain/budget failure aborts;
-all expired deletions roll back if any candidate/native constraint fails. New
-incarnation has fresh CreatedAt/revision; old CAS cannot consume it. Consume is
-CAS+visibility guarded physical delete and returns payload only after known commit.
-At most one committed success per incarnation, no exactly-once external side effect
-or protection from restoring old backups; app owns revocation/epoch/reconciliation.
-
-### Cleanup worker (CORE-004 G3)
-
-CleanupExpired(ctx,limit) selects due `(expires_at,id)` via native system index and
-rechecks exact revision/expiry/clock in same admitted writer Tx/common executor.
-Count/bytes/time bounded, whole chunk rollback/unknown no success count, round-robin
-collections and release writer between chunks. Options.Cleanup.Interval0 disables
-automatic work; positive10ms–1h enables one opt-in worker, initial bounded pass then
-interval. Limit default32/capped by batch, timeout50ms (1ms–1s). Close cancels/joins
-worker before native drain/owner release, retry after timeout. CleanupStats known
-committed deletion total and last selected-backlog lag/time/duration, not full backlog
-count. Expired observer reason only confirmed physical deletion, no event at deadline
-or durable audit. No per-record timer or automatic VACUUM.
-
-CORE-004 integrity: Quick checks TTL policies/system index, Full also actual envelope
-expiry policy/range/max lifetime. Protected/key checks remain explicitly NOT_CHECKED
-until005. Absolute deadlines survive native Close/reopen, no restart reset. Tests prove
-process-local behavior/local native disk, not physical power/restore revocation.
-No persisted time floor/attestation; strict app clock readiness/continuity required.
+Native Linux amd64/local ext-family and tmpfs fixtures; native arm64 NOT_RUN per
+accepted FDN limitation, mandatory QA003. No physical power/OS crash/hardware flush/
+performance/production SLA proof. tmpfs not reboot durable. Native internal FDN
+Snapshot is not full public Backup/Verify-artifact/Restore activation/Manager.
+Security005/backup006/migration007/adapters008/QA/CLI/P1/release remain later scope.
+STOP before Sprint02/Core005; Owner Acceptance PENDING.

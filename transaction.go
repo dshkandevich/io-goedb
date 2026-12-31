@@ -3,6 +3,7 @@ package ioedb
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
@@ -28,7 +29,9 @@ type CommitMetadata struct {
 	Mutations   int
 }
 type txContextKey struct{}
+type txFailure struct{ err error }
 type txState struct {
+	firstFailure               atomic.Pointer[txFailure]
 	readTime                   time.Time
 	mu                         sync.Mutex
 	db                         *Database
@@ -99,6 +102,10 @@ func (s *txState) enter(ctx context.Context, write bool) (func(), error) {
 		s.mu.Unlock()
 		return nil, rejection("EDB_TX_READ_ONLY")
 	}
+	if failure := s.firstFailure.Load(); failure != nil {
+		s.mu.Unlock()
+		return nil, failure.err
+	}
 	if s.poison != nil {
 		s.mu.Unlock()
 		return nil, s.poison
@@ -144,6 +151,9 @@ func (d *Database) WriteTx(ctx context.Context, mc MutationContext, fn func(cont
 		defer state.mu.Unlock()
 		if err != nil {
 			return err
+		}
+		if failure := state.firstFailure.Load(); failure != nil {
+			return failure.err
 		}
 		return state.poison
 	})
@@ -211,11 +221,12 @@ func (c *TxCollection[T]) Find(ctx context.Context, q Query) (Page[T], error) {
 func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id RecordID, guard Revision, value *T, expiry ExpiryOptions) (Record[T], error) {
 	unlock, e := c.state.enter(ctx, true)
 	if e != nil {
+		c.state.failMutation(e)
 		return Record[T]{}, e
 	}
 	defer unlock()
 	s := c.state
-	fail := func(err error) (Record[T], error) { s.poison = err; return Record[T]{}, err }
+	fail := func(err error) (Record[T], error) { s.failMutation(err); s.poison = err; return Record[T]{}, err }
 	s.operations++
 	if s.operations > s.db.resources.BatchRecords {
 		return fail(rejection("EDB_BATCH_LIMIT"))
@@ -256,12 +267,27 @@ func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id Reco
 	return result, nil
 }
 func (c *TxCollection[T]) Insert(ctx context.Context, value T, o InsertOptions) (Record[T], error) {
+	if o.Mutation != (MutationContext{}) {
+		e := rejection("EDB_TX_MUTATION_CONTEXT")
+		c.state.failMutation(e)
+		return Record[T]{}, e
+	}
 	return c.mutate(ctx, insertMutation, o.ID, Revision{}, &value, freezeExpiry(o.Expiry))
 }
-func (c *TxCollection[T]) Replace(ctx context.Context, id RecordID, guard Revision, value T, _ MutationContext) (Record[T], error) {
+func (c *TxCollection[T]) Replace(ctx context.Context, id RecordID, guard Revision, value T, mc MutationContext) (Record[T], error) {
+	if mc != (MutationContext{}) {
+		e := rejection("EDB_TX_MUTATION_CONTEXT")
+		c.state.failMutation(e)
+		return Record[T]{}, e
+	}
 	return c.mutate(ctx, replaceMutation, id, guard, &value, ExpiryOptions{})
 }
-func (c *TxCollection[T]) Delete(ctx context.Context, id RecordID, guard Revision, _ MutationContext) error {
+func (c *TxCollection[T]) Delete(ctx context.Context, id RecordID, guard Revision, mc MutationContext) error {
+	if mc != (MutationContext{}) {
+		e := rejection("EDB_TX_MUTATION_CONTEXT")
+		c.state.failMutation(e)
+		return e
+	}
 	_, e := c.mutate(ctx, deleteMutation, id, guard, nil, ExpiryOptions{})
 	return e
 }
@@ -273,4 +299,10 @@ func observerReason(mc MutationContext) string {
 		return "Expired"
 	}
 	return "Mutation"
+}
+
+func (s *txState) failMutation(e error) {
+	if s.write && e != nil {
+		s.firstFailure.CompareAndSwap(nil, &txFailure{e})
+	}
 }

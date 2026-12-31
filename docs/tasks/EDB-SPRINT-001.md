@@ -1,6 +1,6 @@
 # EDB-SPRINT-001 — Database Core & Storage
 
-Date: 2026-12-31. Status: **IN PROGRESS / OWNER LAUNCHED 2026-12-31**. Parent batch for existing CORE-001–004; no new functional stage or ADR. Scope approved by owner as the delivery organization; execution begins only on separate owner launch of this entire TZ. FDN-001 PASS / OWNER ACCEPTED; accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`, acceptance commit `401b8fa7b94de97a4cfdd3c5378bf8f1aedc503c`. Read current main, not a stale baseline. [FDN acceptance](EDB-FDN-001.md#5-owner-acceptance); [roadmap](../ROADMAP.md); [AGENTS.md](../../AGENTS.md); [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md); [ADR register](../architecture/ADR-REGISTER.md).
+Date: 2026-12-31. Status: **IMPLEMENTATION COMPLETE / S-G1 PENDING / OWNER ACCEPTANCE PENDING**. Parent batch for existing CORE-001–004; no new functional stage or ADR. Scope approved by owner as the delivery organization; execution begins only on separate owner launch of this entire TZ. FDN-001 PASS / OWNER ACCEPTED; accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`, acceptance commit `401b8fa7b94de97a4cfdd3c5378bf8f1aedc503c`. Read current main, not a stale baseline. [FDN acceptance](EDB-FDN-001.md#5-owner-acceptance); [roadmap](../ROADMAP.md); [AGENTS.md](../../AGENTS.md); [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md); [ADR register](../architecture/ADR-REGISTER.md).
 
 ## 1. Goal
 
@@ -50,6 +50,8 @@ Sprint 02: CORE-005 protected/encrypted values, CORE-006 full root Backup/Verify
 
 ## 7. Handoff
 
-Once separately authorized, Codex executes the entire Sprint 01 in order on current main, following all four step TZ and writing four independent implementation reports plus one sprint report. No per-step owner acceptance; stop only at real blocker or at final sprint gate for owner. **Current status: SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED. CORE-001–004 NOT STARTED.** This specification does not initiate implementation.
+Once separately authorized, Codex executes the entire Sprint 01 in order on current main, following all four step TZ and writing four independent implementation reports plus one sprint report. No per-step owner acceptance; stop only at real blocker or at final sprint gate for owner. **Current execution: Owner launched Sprint01; CORE-001–004 self-verified PASS reports published. S-G1 pending. Owner Acceptance PENDING.** STOP before Sprint02/Core005.
 
 Execution update 2026-12-31: Owner explicitly launched all of Sprint 01. CORE-001 G0 complete, remaining checkpoints pending; CORE-002–004 wait for predecessor PASS. Earlier planning launch restrictions above are historical; no intermediate owner gate inside this authorized batch. Owner Acceptance PENDING.
+
+Cumulative gate status and final independent reviewer dispositions will be recorded in `docs/reports/EDB-SPRINT-001.md`.

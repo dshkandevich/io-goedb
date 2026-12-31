@@ -24,7 +24,10 @@ const (
 )
 
 // Difference is safe structural metadata, never a document value.
-type Difference struct{ Scope, Kind string }
+type Difference struct {
+	Scope, Kind      string
+	Expected, Actual string
+}
 
 // Manifest is immutable after composition. It contains no executable snapshot.
 type Manifest struct{ collections []collectionDef }
@@ -85,7 +88,7 @@ func rejection(code ioerrors.Code) error {
 	switch code {
 	case "EDB_REVISION_CONFLICT", "EDB_IMMUTABLE_CONFLICT":
 		kind = ioerrors.KindConflict
-	case "EDB_INVALID_RECORD", "EDB_INVALID_CATALOG", "EDB_COMMIT_OUTCOME_UNKNOWN", "EDB_CLOCK_UNAVAILABLE", "EDB_IDENTITY_UNAVAILABLE":
+	case "EDB_INVALID_RECORD", "EDB_INVALID_CATALOG", "EDB_COMMIT_OUTCOME_UNKNOWN", "EDB_CLOCK_UNAVAILABLE", "EDB_CLOCK_UNCERTAIN", "EDB_IDENTITY_UNAVAILABLE", "EDB_CLOSED_OR_UNAVAILABLE", "EDB_STORAGE_FULL", "EDB_DISK_PRESSURE":
 		kind = ioerrors.KindAvailability
 	}
 	if code == ioerrors.CodeNotFound {
@@ -494,26 +497,26 @@ func bindCatalog(ctx context.Context, d *Database, m Manifest, mode ComparisonMo
 			selected[k] = true
 			got, ok := actual[k]
 			if !ok {
-				d.differences = append(d.differences, Difference{k, "Missing"})
+				d.differences = append(d.differences, Difference{Scope: k, Kind: "Missing"})
 				continue
 			}
 			if want.Schema.Version != got.Def.Schema.Version {
-				d.differences = append(d.differences, Difference{k, "VersionMismatch"})
+				d.differences = append(d.differences, Difference{Scope: k, Kind: "VersionMismatch", Expected: fmtInt(int(want.Schema.Version)), Actual: fmtInt(int(got.Def.Schema.Version))})
 				continue
 			}
 			if structural(want) != structural(got.Def) {
-				d.differences = append(d.differences, Difference{k, "FingerprintMismatch"})
+				d.differences = append(d.differences, Difference{Scope: k, Kind: "FingerprintMismatch", Expected: structural(want), Actual: structural(got.Def)})
 				continue
 			}
 			if hash(want.Schema) != hash(got.Def.Schema) || want.Description != got.Def.Description || want.NamespaceDescription != got.Def.NamespaceDescription {
-				d.differences = append(d.differences, Difference{k, "DescriptionChanged"})
+				d.differences = append(d.differences, Difference{Scope: k, Kind: "DescriptionChanged"})
 			}
 			got.Def.model = want.model
 			actual[k] = got
 		}
 		for k := range actual {
 			if !selected[k] {
-				d.differences = append(d.differences, Difference{k, "Extra"})
+				d.differences = append(d.differences, Difference{Scope: k, Kind: "Extra"})
 			}
 		}
 		sort.Slice(d.differences, func(i, j int) bool { return d.differences[i].Scope < d.differences[j].Scope })

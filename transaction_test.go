@@ -233,3 +233,26 @@ func TestTransactionCrossDBPanicAndExpectedMissing(t *testing.T) {
 		t.Fatal("panic partial commit")
 	}
 }
+
+func TestIgnoredWrongContextMutationPoisonsTransaction(t *testing.T) {
+	ctx := context.Background()
+	d, c, _, _ := basicDatabase(t)
+	id, _ := NewRecordID()
+	outcome, e := d.WriteTx(ctx, MutationContext{}, func(scoped context.Context, tx *WriteTx) error {
+		tc, e := Bind(tx, c)
+		if e != nil {
+			return e
+		}
+		if _, e = tc.Insert(scoped, basicModel{Name: "must rollback"}, InsertOptions{ID: id}); e != nil {
+			return e
+		}
+		_, _ = tc.Insert(ctx, basicModel{Name: "invalid context"}, InsertOptions{})
+		return nil
+	})
+	if outcome != NotApplied || e == nil {
+		t.Fatal("wrong-context failed mutation not poisoned")
+	}
+	if yes, e := c.Exists(ctx, id); e != nil || yes {
+		t.Fatal("partial commit")
+	}
+}
