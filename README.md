@@ -11,10 +11,11 @@ Embedded document database for DVUE / IOFabric Go applications.
 - Schema & Type System (ADR-024–030): accepted; separate Schema Builder.
 - Index Management (ADR-031–039): accepted; Multikey is a separate P1 stage.
 - Query Engine (ADR-040–049): accepted.
-- Transactions / Concurrency / CAS / Batch (ADR-050–059): proposed, not yet approved.
+- Transactions / Concurrency / CAS / Batch (ADR-050–059): accepted.
+- TTL / Expiration / Cleanup (ADR-060–069): proposed, not yet approved.
 
 ## Architecture
 
-[Foundation Design v0.6 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+[Foundation Design v0.7 — ADR, requirements, discussion, roadmap and planned qualification](docs/architecture/EDB-FOUNDATION-DESIGN.md)
 
 No Go module, driver version or release has been initialized. Implementation, PoC and sprint execution require separate owner authorization.

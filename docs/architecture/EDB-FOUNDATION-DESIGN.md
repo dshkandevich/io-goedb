@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.6\
+**Версия:** 0.7\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management и Query Engine; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine и Transactions; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.6 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.7 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Transactions / Concurrency / CAS / Batch (раздел 22), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать TTL / Expiration / Cleanup (раздел 23), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -520,8 +520,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 3. Schema & Type System — ACCEPTED (ADR-024–030, отдельный Schema Builder).
 4. Index Management — ACCEPTED (ADR-031–039, Multikey отдельно P1).
 5. Query Engine — ACCEPTED (ADR-040–049).
-6. Transactions / Concurrency / CAS / Batch — PROPOSED (раздел 22).
-7. TTL / expiration / cleanup (включая unique-reuse).
+6. Transactions / Concurrency / CAS / Batch — ACCEPTED (ADR-050–059).
+7. TTL / Expiration / Cleanup — PROPOSED (раздел 23).
 8. RAM / disk / page cache / WAL / checkpoint.
 9. Watch / ChangeSet / notifications.
 10. Migrations / versioning.
@@ -894,9 +894,9 @@ References: [SQLite row values](https://www.sqlite.org/rowvalue.html), [SELECT /
 
 Next: Transactions / Concurrency / CAS / Batch (раздел 22).
 
-## 22. Transactions / Concurrency / CAS / Batch — архитектурное предложение
+## 22. Transactions / Concurrency / CAS / Batch — архитектурное решение
 
-Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию/PoC/спринты. Основные инварианты из ADR-011–023, ADR-031–039 и ADR-040–049 сохраняются: SQLite — единственный authoritative engine; одна транзакция охватывает несколько коллекций/namespace одной Database; CAS и native unique constraints; mutation/metadata/index projection atomically. Не обещать транзакции между независимыми Database, внешними системами или RAM cache.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-050–059. Детали API, лимиты и физический формат подлежат квалификации. Не разрешение на реализацию/PoC/спринты. Основные инварианты из ADR-011–023, ADR-031–039 и ADR-040–049 сохраняются: SQLite — единственный authoritative engine; одна транзакция охватывает несколько коллекций/namespace одной Database; CAS и native unique constraints; mutation/metadata/index projection atomically. Не обещать транзакции между независимыми Database, внешними системами или RAM cache.
 
 ### 22.1. Один writer, несколько readers
 
@@ -1009,23 +1009,135 @@ API illustrative, no final signatures. No automatic combining concurrent indepen
 - Crash/fault: process kill before/during/after commit and before acknowledgement, ENOSPC, IOERR, rollback failure, ambiguous commit/receipt; classify known/unknown outcomes and verify authoritative post-reopen state. Actual power-loss test separate from process kill. FULL/TX config on every connection. Verify WATCH publication only after commit and no external replay.
 - Resource: queue saturation and cancellation, fairness/starvation, foreground vs TTL maintenance, reader pool and long-reader/WAL pressure, shutdown with blocked callback, restart after errors. Measure median/p95/p99 wait/commit, throughput, RSS, WAL growth; budgets in EDB-FDN-001 before production gate. No test yet executed.
 
-### 22.8. Proposed ADRs
+### 22.8. ADR register — решения владельца
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-050 | WAL baseline with single active writer per Database, bounded concurrent readers and explicit P0 owner contract | PROPOSED |
-| ADR-051 | Context-aware bounded writer admission and backpressure; shared maintenance admission | PROPOSED |
-| ADR-052 | ReadTx/WriteTx callback API; same pinned connection, transaction-bound collections, no nested/escalation P0 | PROPOSED |
-| ADR-053 | Atomic multi-collection/namespace mutations in one DB; rollback on failure/panic and poisoned Tx | PROPOSED |
-| ADR-054 | Durable acknowledgement after confirmed commit; explicit known rollback vs unknown outcome, no callback replay | PROPOSED |
-| ADR-055 | Mandatory guarded mutation (CAS / expected absence); opaque non-reused Revision, ABA/restore protection | PROPOSED |
-| ADR-056 | Atomic ordered bounded Batch; separate explicit non-atomic/import semantics | PROPOSED |
-| ADR-057 | Snapshot isolation and bounded read lifetime; no implicit long-lived snapshot cursor; TTL reference policy detailed next | PROPOSED |
-| ADR-058 | Explicit lifecycle/cancellation/error mapping and resource/health metrics | PROPOSED |
-| ADR-059 | After-commit notifications only, no exactly-once external effect; optional application idempotency/outbox | PROPOSED |
+| ADR-050 | WAL baseline with single active writer per Database, bounded concurrent readers and explicit P0 owner contract | ACCEPTED |
+| ADR-051 | Context-aware bounded writer admission and backpressure; shared maintenance admission | ACCEPTED |
+| ADR-052 | ReadTx/WriteTx callback API; same pinned connection, transaction-bound collections, no nested/escalation P0 | ACCEPTED |
+| ADR-053 | Atomic multi-collection/namespace mutations in one DB; rollback on failure/panic and poisoned Tx | ACCEPTED |
+| ADR-054 | Durable acknowledgement after confirmed commit; explicit known rollback vs unknown outcome, no callback replay | ACCEPTED |
+| ADR-055 | Mandatory guarded mutation (CAS / expected absence); opaque non-reused Revision, ABA/restore protection | ACCEPTED |
+| ADR-056 | Atomic ordered bounded Batch; separate explicit non-atomic/import semantics | ACCEPTED |
+| ADR-057 | Snapshot isolation and bounded read lifetime; no implicit long-lived snapshot cursor; TTL reference policy detailed next | ACCEPTED |
+| ADR-058 | Explicit lifecycle/cancellation/error mapping and resource/health metrics | ACCEPTED |
+| ADR-059 | After-commit notifications only, no exactly-once external effect; optional application idempotency/outbox | ACCEPTED |
 
 References: [SQLite isolation](https://www.sqlite.org/isolation.html), [transactions](https://www.sqlite.org/lang_transaction.html), [WAL](https://www.sqlite.org/wal.html), [synchronous pragma](https://www.sqlite.org/pragma.html#pragma_synchronous), [savepoints](https://www.sqlite.org/lang_savepoint.html). Verify driver transaction/error/cancellation semantics on pinned modernc during qualification.
 
-Next: approve Transactions / Concurrency / CAS / Batch design, then TTL / Expiration / Cleanup.
+Next: TTL / Expiration / Cleanup (раздел 23).
+
+## 23. TTL / Expiration / Cleanup — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: accepted ADR-021, ADR-031/035, ADR-043/046, ADR-050–059. SQLite остаётся единственным authoritative источником; никакой второй TTL-базы или обязательного RAM registry. TTL управляет видимостью и физическим освобождением записи, не внешним бизнес-ресурсом.
+
+### 23.1. Модель: logical expiry != physical cleanup
+
+Каждая Record может иметь абсолютный ExpiresAt в системных SQL-метаданных (не в payload). NULL означает постоянную запись. Предлагаемый storage contract: nullable signed INTEGER Unix milliseconds UTC; Go time.Time в API, канонизация до ms единообразна; точные границы/overflow, fractional precision и минимальный TTL квалифицировать. Для conversion с большей точностью не округлять expiry вперёд без явной политики; относительные TTL с суб-ms точностью/недопустимым диапазоном отклонять либо явно нормализовать до согласованного формата. No zero-time sentinel, negative/nonpositive relative TTL or already-expired normal insert rejected; never interpret TTL=0 silently as no expiry.
+
+Visibility at reference t: visible iff expires_at IS NULL OR expires_at > t; expired iff expires_at IS NOT NULL AND expires_at <= t. Expired logically NotFound в обычном API, независимо от background worker; no resurrection via normal Update/Touch, no implicit reset expiry on read/restart.
+
+```text
+ACTIVE -> logical expiry at deadline -> EXPIRED (invisible, physically present)
+  -> indexed bounded cleanup transaction -> REMOVED
+```
+
+Record Revision changes on accepted expiry mutation(s), not automatically at elapsed deadline (no mandatory write at expiration). Cleanup removes physical row + all derived index structures atomically; native B-tree maintained by SQLite; P1 Multikey projection same Tx. Logical removal not cryptographic erase; WAL/free pages/SSD/backup may retain previous bytes.
+
+### 23.2. Collection policy and write API
+
+Policy declared via separate Schema Builder / Collection descriptor, persisted and versioned:
+- Optional (default): persistent and expiring records allowed; DefaultTTL optionally set on create.
+- Required: every record must have expiry; cannot override with NoExpiry; registration/migration validates existing data.
+- Disabled (optional policy): reject setting expiry in this collection; no reinterpretation of existing expired records.
+- DefaultTTL applies only on insert/new incarnation at admission/actual write, not Update, read, startup or schema change. Explicit WithTTL(duration), WithExpiresAt(absolute), WithNoExpiry() (if policy allows), mutually exclusive; absent option uses default or persistent. Already expired input rejected on normal write, except explicit controlled import/migration with distinct contract. No silent clamp on max TTL; reject invalid.
+- Optional MinTTL/MaxTTL and MaxLifetime (hard limit from creation) only explicit policy; application defines security semantics; limits based on current reference time and checked absolute deadline. Existing records unaffected by changes to DefaultTTL unless explicit migration; tightening policy preflight.
+- Update/Replace normal preserves expiry. Explicit expiry changes use CAS and visibility guard; Touch(ID, expectedRevision, TTL) sets new absolute deadline from current effective time; SetExpiry(ID, expectedRevision, date), ClearExpiry(ID, expectedRevision) provided only if policy permits. Later ExtendBy may be distinct (from existing expiry); no overloaded ambiguous meaning. Every successful expiry mutation changes storage Revision & UpdatedAt, no change to CreatedAt.
+- No implicit sliding-on-read in P0: Get/Find are read-only and do not contend for writer. Sliding session lifetime implemented by explicit Touch on app-approved activity, optional throttled touch/automatic sliding P1 after real workload; hard max lifetime and revocation policy remain explicit.
+
+Illustrative API:
+```go
+rec, err := sessions.Insert(ctx, session, ioedb.WithTTL(30*time.Minute))
+rec, err = sessions.Touch(ctx, rec.ID, rec.Revision, 30*time.Minute)
+rec, err = sessions.SetExpiry(ctx, rec.ID, rec.Revision, deadline)
+// ClearExpiry only for Optional policy.
+```
+Names, signatures and options not approved API.
+
+### 23.3. TTL visibility, snapshots and temporal write guards
+
+Mandatory predicate injected outside user AST into Get/Find/FindOne/Exists/Count/Iterate and all normal reads, including array projection queries. No direct IncludeExpired switch in normal query API. Explicit maintenance/admin diagnostic API may count or inspect expired rows with safe output, no ordinary mutation of expired document.
+
+Ordinary live reads use one effective time captured at operation/snapshot establishment, consistent for all predicates and result count. Explicit bounded ReadTx may offer point-in-time state + expiry reference; historical visibility does not imply current validity (record can expire while snapshot is open). For strict security collection reject historical-expiry snapshot mode in normal auth path, use fresh/time-checked operation and application revalidate at actual use; no guarantee validity after result is returned. Per-page live pagination re-evaluates time, never extends expiry by cursor.
+
+Writes calculate relative deadline after writer admission, not when entering queue. Normal updates, Touch, CAS, Delete/Consume of existing live docs re-read/check expiry with effective time inside write Tx, not just stale preflight snapshot; pre-commit guard candidate for time-sensitive operations and new deadline (must stay valid at validation/guard point) when relevant. Do not promise actual disk commit occurs before deadline: check has explicit linearization/eligibility point within Tx, slow sync can finish later; app must recheck current time before external security effect. Known rollback vs ambiguous commit per ADR-054. If time uncertainty prevents recheck, fail closed. Batch uses same admission and guarded time policy; no artificial extending life due to queue wait or retry.
+
+### 23.4. Clock model, restart and fail-closed
+
+Wall clock UTC needed for elapsed downtime. Go monotonic time only process-local and not serialized, and platform suspend behavior can vary. Proposed injectable Clock abstraction for deterministic tests and platform integrations: wall UTC, elapsed/monotonic observations, optional trusted/ready/uncertain state and measured skew. Not a new NTP service or guaranteed time attestation.
+
+- P0 general baseline: stable effective nondecreasing expiry reference within running process (trusted wall anchor + monotonic elapsed/sanity checks; do not blindly allow backward jump to revive expired records; qualify suspend/resume and forward jump). On suspected large forward/backward discontinuity classify ClockUncertain; avoid destructive cleanup based on untrusted forward jump, suspend expiry-sensitive mutations as appropriate until operator/time source resolves. Thresholds, time-source signal, recovery/reauthorization policy are explicit config and qualification, not arbitrary trust in wall time.
+- Persistent time floor/watermark candidate in catalog, atomically captured on durable progress/cleanup and periodically bounded; detects some rollback after reboot. Cannot prove last read-time expiration observed before abrupt crash without persisted evidence; watermark alone cannot establish trustworthy real time after reboot. Do not claim universal no-resurrection with arbitrary wrong clock or VM rollback. Avoid fsync each read by default.
+- Strict time policy for security-sensitive TTL (OIDC session, one-time challenge, temporary credentials): require app/OS trusted time readiness and continuity appropriate to deployment; deny expiry-sensitive reads, Touch/Consume/reuse/cleanup while clock trust unresolved. Persist safe floor where useful; if trust/continuity cannot be re-established after reboot/restore, fail closed, invalidate security epoch/session via application policy or require operator approval. Do not silently downgrade strict policy. Time trust signals cannot mathematically guarantee real current time; document assumptions and qualify actual target. No unsupported promises against rollback of both DB and clocks.
+- On restart, no recomputation/reset of TTL from original duration. Expiry is absolute deadline; once trustworthy time is available, all past-deadline rows invisible immediately even before cleanup. Restore uses same stored deadline, never restores remaining duration as new TTL; revocation/restore-generation security requirements belong to Backup & Recovery and application. On suspicion of clock shift, use health/degraded status not silent deletion or resurrection.
+- Clock independently injected for tests: fixed, forward/backward drift, suspend/downtime, uncertain transition; monotonic source for worker scheduling and deadlines where appropriate. No dependency on periodic worker to establish logical visibility.
+
+### 23.5. TTL Worker and cleanup
+
+- Single worker/scheduler per Database (no goroutine/timer per document); schedule configurable periodic bounded cleanup; wake on startup once time policy ready, optional wake hint when earlier deadline inserted. Time budget, batch size, max idle interval, fairness across TTL-enabled collections, writer admission shared with foreground. Frequency only determines physical lag, not logical expiry. No busy loop, no automatic VACUUM on every deletion.
+- System index candidate `(expires_at, id) WHERE expires_at IS NOT NULL` per TTL-enabled collection. Scan due keys in deterministic order, LIMIT; acquire WriteTx in bounded admission, reselect/recheck exact expiry + Revision or equivalent guard at trusted current time within Tx. Select and delete inside same writer Tx preferred. Never delete using stale candidates without condition recheck.
+- Select candidate IDs with ordered indexed SELECT LIMIT, then conditional DELETE by ID/revision/expiry in same Tx; do not depend on DELETE ORDER BY LIMIT optional SQLite compile feature. Native indexes updated transactionally; P1 sidecars in same Tx. On partial failure entire batch rollback; release writer between chunks. Unknown outcome reconcile; don't report count as committed if not known. Avoid holding writer over sleep/network/external callbacks.
+- Explicit CleanupExpired(ctx, policy) maintenance API uses same admission/clock/limits. Return safe stats scanned/eligible/deleted only if measurable/confirmed, duration, remaining backlog indicator, error/unknown; not expose raw sensitive data. Health: oldest expired backlog age, known deleted count, work execution latency, writer queue waits, last success, time trust; no high-cardinality payload keys.
+- After confirmed physical deletion, optional local Watch reason Expired (not a durable event or exact deadline notification); no event merely because time crossed deadline unless separately scheduled business mechanism. Sidecar/Watch/TTL all preserve CAS/Tx invariants. External resource reconciliation (firewall rule withdrawal, revocation) owned by app, with its own scheduling/outbox if needed.
+
+### 23.6. Expired unique-value reuse
+
+Native unique index may still contain logically expired rows. Proposed P0 transactional reuse:
+1. During guarded create (or eligible unique-changing update), evaluate target primary ID and all affected declared unique constraints/partial-index membership with same canonical typed expressions, collation, presence policy. Existing live conflicting row -> conflict, never remove it.
+2. If conflicting rows are truly expired according to trusted effective time, select bounded exact conflicts and recheck in same WriteTx. Only remove matching expired rows (no broad cleanup).
+3. Physically delete expired rows + projections; insert new record or apply guarded update with fresh Revision/incarnation.
+4. Native UNIQUE constraint remains final invariant. If any validation/other unique conflict/IO/commit failure occurs, rollback entire operation where known; no partial deletion. If clock uncertain, conflict set ambiguous, or preflight budget exceeded, fail safely; no blind delete or stealing value. Unknown commit handled per transaction contract.
+5. New incarnation has new CreatedAt and non-reused Revision. No resurrection of prior expired payload, no extension via stale CAS; separate explicit recovery/import protocol. Partial membership, nullable/sparse and multiple constraints qualified. Algorithm exactness and performance in PoC; secure uniqueness may have app policy reserving identifier beyond TTL (e.g. do not reuse token IDs), database must not substitute for revocation policy.
+
+No clock-dependent partial index WHERE expires_at > now(); expiry checked in read/write predicate, physical membership static until mutation/cleanup.
+
+### 23.7. Atomic one-time consumption
+
+P0 candidate first-class Consume(ID, expectedRevision) for one-time records (OIDC code, nonce, OTP challenge reference, temp task): validate app/domain conditions and TTL under one WriteTx; conditional delete/mark consumed according to explicit API (default delete; persistent audit/receipt separate app record); return consumed Record only after known commit. Can read expected revision and consume in same WriteTx for convenience. N concurrent callers -> at most one committed consume for same incarnation. If deadline passed at guard, fail; if late commit after eligibility check, external security operation must validate its own deadline. Never return payload as success on UnknownCommitOutcome or failed rollback. No built-in exactly-once token issuance/external effect; persist durable app receipt/outbox atomically when requirement needs reconciliation. Token secret handling/hash/revocation remains ioKleis policy, not generic TTL. Prevent repeated use after normal restart; restore older backup requires application epoch/revocation handling, not guarantee from deletion alone.
+
+```go
+consumed, err := codes.Consume(ctx, codeID, expectedRevision)
+// Use only if confirmed; app validates token semantics/current time separately.
+```
+
+### 23.8. Qualification
+
+- Boundary tests at before/at/after deadline, NULL, zero/negative duration, overflow and ms precision. DefaultTTL and explicit options, policy modes, no implicit touch, preserve expiry/CAS revision, schema policy migration/reopen.
+- Get/Find/Count/Exists/Iterate/nested/array/Not OR cannot bypass expiry, snapshot and page clock semantics, strict historical read rejection. Relative deadline measured after queue, write time checks, no stale renewal/delete; rollback/unknown commit behavior.
+- Deterministic fake clock + real boot/suspend/NTP profiles: forward/backward jump, reboot with elapsed downtime, absent time readiness, persisted floor rollback, uncertain clock -> fail closed and no destructive cleanup, restored DB cannot silently renew. Do not accept impossible universal rollback guarantee; explicit assumption/evidence on target platform.
+- Cleanup ordered index selection, no full scan at workload, multiple batches/fairness, live record protected against stale candidates, failed batch rollback, crash/ENOSPC, queue pressure, P1 multikey derived tables, watch only after confirmed change.
+- Reuse of expired ID/unique/compound/partial/sparse keys, multiple conflicts (live + expired), rollback leaves old state, concurrent recreation and stale tokens denied; no broad deletion.
+- Consume concurrency/restart at-most-once per incarnation, expiry race, failed commit/unknown acknowledgement, receipt/reconciliation scenarios; backup rollback threat tested separately.
+- Benchmark 1k/10k/100k docs, mixed permanent/TTL, churn, expiry backlog, batch sizes and writer contention, WAL IO/space/RSS; define budgets in EDB-FDN-001. No performance/evidence asserted pre-PoC.
+
+### 23.9. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-060 | Absolute nullable per-record ExpiresAt; logical expiration independent of physical cleanup | PROPOSED |
+| ADR-061 | Collection TTL policy and explicit insert-time default/override, never renew on restart | PROPOSED |
+| ADR-062 | CAS-protected Touch/Set/Clear expiry, preserve expiry on Update; no implicit sliding reads P0 | PROPOSED |
+| ADR-063 | Central TTL visibility guard on all ordinary queries and explicit snapshot/write time contract | PROPOSED |
+| ADR-064 | Injectable clock, in-process nondecreasing reference, restart floor candidate, strict fail-closed time policy and no false guarantees | PROPOSED |
+| ADR-065 | Single bounded indexed TTL worker per Database and explicit cleanup API sharing writer admission | PROPOSED |
+| ADR-066 | Transactional expired ID/unique reuse with native constraints and safe conflict fallback | PROPOSED |
+| ADR-067 | Atomic CAS/TTL-protected Consume with confirmed commit result; no exactly-once external side effects | PROPOSED |
+| ADR-068 | Cleanup metadata/metrics/after-commit notification; TTL not external revocation/audit/secure erase | PROPOSED |
+| ADR-069 | Explicit TTL qualification (clock, restart, concurrency, crash, restore, resources); no async sliding P0 | PROPOSED |
+
+References: [Go time and monotonic clocks](https://pkg.go.dev/time), [SQLite partial indexes](https://www.sqlite.org/partialindex.html), [SQLite DELETE](https://www.sqlite.org/lang_delete.html), [SQLite transactions](https://www.sqlite.org/lang_transaction.html). Pinned modernc behavior and real clock/storage assumptions must be qualified.
+
+Next: approve TTL / Expiration / Cleanup, then RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance.
 
 **End of document.**
