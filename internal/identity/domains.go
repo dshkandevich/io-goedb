@@ -9,3 +9,15 @@ type StorageGenerationID = ID[StorageGenerationKind]
 
 func NewDatabaseID() (DatabaseID, error)                   { return New[DatabaseKind]() }
 func NewStorageGenerationID() (StorageGenerationID, error) { return New[StorageGenerationKind]() }
+
+type NamespaceKind struct{}
+
+type CollectionKind struct{}
+
+type SchemaKind struct{}
+
+type FieldKind struct{}
+
+type RecordKind struct{}
+
+type OperationKind struct{}

@@ -19,6 +19,9 @@ type Options struct {
 	Mode              string // Only empty/ReadWrite is supported by ordinary Foundation Open.
 	Name, Description string
 	Readers           int
+	Format            int
+	Bootstrap         func(*sqlite3.Conn) error
+	Validate          func(*sqlite3.Conn) error
 }
 type Outcome uint8
 
@@ -60,6 +63,15 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		o.Readers = 2
 	}
 	if o.Readers < 1 || o.Readers > 8 || !validDescription(o.Description) || (create && !validName(o.Name)) {
+		return nil, fail("EDB_INVALID_OPTIONS")
+	}
+	if o.Format == 0 {
+		o.Format = 1
+	}
+	if o.Format != 1 && o.Format != 2 {
+		return nil, fail("EDB_UNSUPPORTED_FORMAT")
+	}
+	if o.Format == 2 && (o.Validate == nil || (create && o.Bootstrap == nil)) {
 		return nil, fail("EDB_INVALID_OPTIONS")
 	}
 	owner, e := own(path, create)
@@ -111,6 +123,14 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		if err != nil {
 			return nil, safeError(err)
 		}
+		if m.FormatVersion != o.Format {
+			return nil, fail("EDB_UNSUPPORTED_FORMAT")
+		}
+		if o.Validate != nil {
+			if err = o.Validate(c); err != nil {
+				return nil, safeError(err)
+			}
+		}
 		d.meta = m
 		if e = c.Close(); e != nil {
 			return nil, safeError(e)
@@ -143,20 +163,31 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		if e = c.Exec("BEGIN IMMEDIATE"); e != nil {
 			return nil, safeError(e)
 		}
-		if e = c.Exec(fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=1;", ApplicationID) + catalogSQL); e != nil {
+		if e = c.Exec(fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=%d;", ApplicationID, o.Format) + catalogSQL); e != nil {
 			return nil, safeError(e)
 		}
 		s, _, e := c.Prepare("INSERT INTO _ioedb_database VALUES(1,?,?,?,?,?,?,?,?,?)")
 		if e != nil {
 			return nil, safeError(e)
 		}
-		bindErr := errors.Join(s.BindBlob(1, id[:]), s.BindBlob(2, generation[:]), s.BindText(3, o.Name), s.BindInt(4, FormatVersion), s.BindInt64(5, time.Now().UTC().UnixMicro()), s.BindText(6, "fdn-001"), s.BindInt64(7, 1), s.BindText(8, capability), s.BindText(9, o.Description))
+		bindErr := errors.Join(s.BindBlob(1, id[:]), s.BindBlob(2, generation[:]), s.BindText(3, o.Name), s.BindInt(4, o.Format), s.BindInt64(5, time.Now().UTC().UnixMicro()), s.BindText(6, map[int]string{1: "fdn-001", 2: "core-001"}[o.Format]), s.BindInt64(7, 1), s.BindText(8, map[int]string{1: capability, 2: `["core.v1"]`}[o.Format]), s.BindText(9, o.Description))
 		if bindErr == nil {
 			bindErr = s.Exec()
 		}
 		closeErr := s.Close()
 		if e = errors.Join(bindErr, closeErr); e != nil {
 			return nil, safeError(e)
+		}
+		if o.Bootstrap != nil {
+			if e = c.Exec("PRAGMA defer_foreign_keys=ON"); e != nil {
+				return nil, safeError(e)
+			}
+			if e = o.Bootstrap(c); e != nil {
+				return nil, safeError(e)
+			}
+			if e = o.Validate(c); e != nil {
+				return nil, safeError(e)
+			}
 		}
 		if e = ctx.Err(); e != nil {
 			return nil, safeError(e)

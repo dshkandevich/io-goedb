@@ -3,6 +3,8 @@ package ioedb
 import (
 	"context"
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
+	"github.com/ncruces/go-sqlite3"
+	"time"
 )
 
 // Options configures an owned database. ReadWrite is the only supported mode.
@@ -11,36 +13,62 @@ type Options struct {
 	Name, Description string
 	Readers           int
 	Mode              string
+	Manifest          Manifest
+	Comparison        ComparisonMode
 }
 
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
-type Database struct{ engine *engine.DB }
+type Database struct {
+	engine      *engine.DB
+	catalog     map[string]catalogCollection
+	differences []Difference
+}
 
 // Metadata is a detached, non-secret format and identity snapshot.
 type Metadata = engine.Metadata
 
 func (o Options) engineOptions() engine.Options {
-	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode}
+	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 2, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error { _, e := loadCatalog(c); return e }}
 }
 
 // Create explicitly creates a new database; it never adopts or overwrites a path.
 func Create(ctx context.Context, path string, o Options) (*Database, error) {
-	d, e := engine.Create(ctx, path, o.engineOptions())
-	if e != nil {
-		return nil, e
-	}
-	return &Database{engine: d}, nil
+	return startDatabase(ctx, path, o, true)
 }
 
-// Open opens an existing compatible database under exclusive cooperating ownership.
-// It does not create, migrate, repair or reset a database.
+// Open opens a compatible Core format without creation, migration or repair.
 func Open(ctx context.Context, path string, o Options) (*Database, error) {
-	d, e := engine.Open(ctx, path, o.engineOptions())
+	return startDatabase(ctx, path, o, false)
+}
+func startDatabase(ctx context.Context, path string, o Options, create bool) (*Database, error) {
+	m, e := Compose(o.Manifest)
 	if e != nil {
 		return nil, e
 	}
-	return &Database{engine: d}, nil
+	o.Manifest = m
+	if o.Comparison != Strict && o.Comparison != Required {
+		return nil, rejection("INVALID_ARGUMENT")
+	}
+	var eng *engine.DB
+	if create {
+		eng, e = engine.Create(ctx, path, o.engineOptions())
+	} else {
+		eng, e = engine.Open(ctx, path, o.engineOptions())
+	}
+	if e != nil {
+		return nil, e
+	}
+	d := &Database{engine: eng}
+	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
+		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if ce := eng.Close(cleanup); ce != nil {
+			return nil, ce
+		}
+		return nil, e
+	}
+	return d, nil
 }
 
 // Inspect performs offline owned read-only metadata preflight, not full verification.

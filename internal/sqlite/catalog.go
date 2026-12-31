@@ -66,7 +66,7 @@ func readMetadata(c *sqlite3.Conn) (m Metadata, err error) {
 		return m, fail("EDB_INVALID_FORMAT")
 	}
 	version, e := scalar(c, "PRAGMA user_version")
-	if e != nil || version != "1" {
+	if e != nil || (version != "1" && version != "2") {
 		return m, fail("EDB_UNSUPPORTED_FORMAT")
 	}
 	ddl, e := scalar(c, "SELECT sql FROM sqlite_schema WHERE name='_ioedb_database' AND type='table'")
@@ -94,10 +94,10 @@ func readMetadata(c *sqlite3.Conn) (m Metadata, err error) {
 	m.CatalogRevision = s.ColumnInt64(6)
 	m.RequiredCapabilities = s.ColumnText(7)
 	m.Description = s.ColumnText(8)
-	if s.Step() || s.Err() != nil || !validName(m.Name) || m.FormatVersion != FormatVersion || m.CreatedAt <= 0 || m.CreatedBy != "fdn-001" || m.CatalogRevision != 1 || !validDescription(m.Description) {
+	if s.Step() || s.Err() != nil || !validName(m.Name) || (m.FormatVersion != 1 && m.FormatVersion != 2) || m.CreatedAt <= 0 || m.CreatedBy != map[int]string{1: "fdn-001", 2: "core-001"}[m.FormatVersion] || m.CatalogRevision != 1 || !validDescription(m.Description) {
 		return Metadata{}, fail("EDB_INVALID_CATALOG")
 	}
-	if m.RequiredCapabilities != capability {
+	if (m.FormatVersion == 1 && (version != "1" || m.RequiredCapabilities != capability)) || (m.FormatVersion == 2 && (version != "2" || m.RequiredCapabilities != `["core.v1"]`)) {
 		return Metadata{}, fail("EDB_UNSUPPORTED_CAPABILITY")
 	}
 	return m, nil

@@ -51,3 +51,27 @@ not activated at this checkpoint. Checkpoint containing SHA recorded after push
 in next checkpoint; no self-referential commit claim.
 
 Corrected identity command: `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test ./internal/identity -run TestUUIDv7 -count=1 -timeout 15s`, exit 0, PASS (0.002 s). `go list` confirms acyclic direction and unchanged mandatory SDK imports; `git diff --check` PASS.
+
+## G1 — authoritative catalog / Core format 2
+
+G0 published/read back `5bcd2191ebe070d36692c39d1aa29007a894edb4`.
+Root Create now requires a nonempty selected Manifest. Format 2 and core.v1
+explicitly differ from FDN format 1/foundation.v1; public Open rejects FDN without
+changing the main file. No public compatibility/migration promise. One bootstrap
+transaction contains marker/metadata + namespace/collection/schema/field registries
+and collection DDL. Foreign-key deferral only inside this bootstrap, checked before
+COMMIT. Any DDL/catalog error returns no Ready. No second storage or history table.
+UUID BLOB16 IDs bind generated safe c_<32 hex> names; schema fingerprint includes
+resolved SchemaID/FieldID bindings and canonical semantic descriptor. Aggregate
+manifest fingerprint excludes generated IDs, descriptions and Go model identity.
+Open checks registry/collection exact DDL, bindings, hashes, row counts, foreign
+keys and rejects foreign tables/views/triggers/indexes. G2 validates schema contract;
+G3 validates executable runtime registry before step completion.
+
+Focused command: `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestPublicLifecycle|TestCoreCatalog|TestCoreRejectFoundationAndAtomicBootstrap|TestManifestComposition' -count=1 -timeout 60s`, exit 0 (0.033 s).
+Tests cover actual native catalog/reopen identities, namespace isolation,
+descriptions, strict/required untouched extras, drift repeated Open byte-preservation,
+FDN no-upgrade and injected bootstrap DDL failure/no subsequent Ready.
+C001-AC-05–09 PASS at G1 (immutable public builder finalized G2).
+C001-AC-17–19 partial supporting evidence; executable compatibility pending G3.
+No reviewer, broad regression or pin/dependency change. G2 next.

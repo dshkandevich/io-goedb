@@ -1,19 +1,19 @@
-package ioedb_test
+package ioedb
 
 import (
 	"context"
-	ioedb "github.com/dshkandevich/io-goedb"
 	"path/filepath"
 	"testing"
 )
 
 func TestPublicLifecycle(t *testing.T) {
 	ctx := context.Background()
+	mfest := testManifest(t)
 	p := filepath.Join(t.TempDir(), "db")
-	if _, e := ioedb.Open(ctx, p, ioedb.Options{}); e == nil {
+	if _, e := Open(ctx, p, Options{Manifest: mfest}); e == nil {
 		t.Fatal("Open created missing database")
 	}
-	d, e := ioedb.Create(ctx, p, ioedb.Options{Name: "public", Description: "description"})
+	d, e := Create(ctx, p, Options{Manifest: mfest, Name: "public", Description: "description"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -21,13 +21,13 @@ func TestPublicLifecycle(t *testing.T) {
 	if !m.DatabaseID.Valid() || !m.GenerationID.Valid() {
 		t.Fatal("invalid IDs")
 	}
-	if _, e = ioedb.Inspect(ctx, p); e == nil {
+	if _, e = Inspect(ctx, p); e == nil {
 		t.Fatal("inspection bypassed owner")
 	}
-	if _, e = ioedb.Open(ctx, p, ioedb.Options{}); e == nil {
+	if _, e = Open(ctx, p, Options{Manifest: mfest}); e == nil {
 		t.Fatal("second owner")
 	}
-	other, e := ioedb.Create(ctx, filepath.Join(t.TempDir(), "db"), ioedb.Options{Name: "other"})
+	other, e := Create(ctx, filepath.Join(t.TempDir(), "db"), Options{Manifest: mfest, Name: "other"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -40,11 +40,11 @@ func TestPublicLifecycle(t *testing.T) {
 	if e = d.Close(ctx); e != nil {
 		t.Fatal(e)
 	}
-	got, e := ioedb.Inspect(ctx, p)
+	got, e := Inspect(ctx, p)
 	if e != nil || got != m {
 		t.Fatalf("inspect: %v", e)
 	}
-	d, e = ioedb.Open(ctx, p, ioedb.Options{})
+	d, e = Open(ctx, p, Options{Manifest: mfest})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -54,7 +54,16 @@ func TestPublicLifecycle(t *testing.T) {
 	if e = d.Close(ctx); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = ioedb.Open(ctx, p, ioedb.Options{Mode: "ReadOnly"}); e == nil {
+	if _, e = Open(ctx, p, Options{Manifest: mfest, Mode: "ReadOnly"}); e == nil {
 		t.Fatal("unsupported mode")
 	}
+}
+
+func testManifest(t *testing.T) Manifest {
+	t.Helper()
+	m, e := Compose(Manifest{collections: []collectionDef{{Namespace: "app", Name: "items", Schema: descriptor{Version: 1, Fields: []fieldDescriptor{{Path: "value", Kind: "string", Required: true}}}}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	return m
 }

@@ -154,3 +154,17 @@ validation; owned/ownership unavailable are conflict; closed/draining/busy/stora
 failures are availability. Context cancellation/deadline preserve standard causes.
 Format/catalog corruption fails closed. Never parse an error string or replay a
 write on an unknown outcome. Document not-found/revision errors arrive with CRUD.
+
+### Core format 2 bootstrap (G1)
+
+Public Create/Open require an explicit nonempty Manifest (builder added in G2).
+Core uses user_version/format_version 2 and required capability core.v1, rather
+than minimal Foundation format 1. No automatic upgrade; use a new owned directory.
+Namespace/collection/schema/field UUIDs live in authoritative SQLite catalog tables.
+One c_<collection UUID hex> STRICT table contains BLOB16 ID/revision, UTC microsecond
+created/updated timestamps, integer schema version, nullable expiry seam and JSON
+payload. No system metadata is part of payload. Bootstrap marker/catalog/DDL commit
+atomically under ownership. Failed Create can retain an incomplete private directory;
+never reuse it with Open/reset. Description limits 4096 UTF-8 bytes; names use ASCII
+letters/digits/underscore/hyphen, 1–128 bytes, reserved _ioedb_ prefix rejected.
+Open performs structural catalog/physical checks, never migration or record repair.
