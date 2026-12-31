@@ -316,3 +316,15 @@ never checkpoints: physical bytes/page/free metrics current, logical frame progr
 cached from LastCheckpoint.At. OldestRead is connection occupancy age (not proof of
 SQLite snapshot creation time); WriterWait cumulative admission time. WAL target not
 hard cap. Long readers can defer progress; release them before explicit truncate.
+
+### Disk admission / faults (CORE-003 G2)
+
+Connections.MaxPages bounds main logical pages only; actual writer PRAGMA checked
+each checkout, cannot lower under existing page_count. Separate free/reserve/WAL/temp/
+workspace targets are not quotas/reserved capacity. Native growth preflight in shared
+executor uses conservative byte estimate and current filesystem metrics; races outside
+owner can invalidate it. Critical blocks new growth, safe reads/checkpoint/delete may
+continue but deletion can itself require space and fail. StorageFull retains fault
+health; explicit RecheckStorage only clears after safe metrics. No replay/delete/reset/
+durability downgrade. Page-limit test is native SQLITE_FULL, not actual host ENOSPC
+or power loss. Full physical/hardware qualification remains QA.

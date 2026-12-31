@@ -355,6 +355,9 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 	if q.kind == replaceMutation && string(raw) == string(current.raw) {
 		return current, nil
 	}
+	if e = d.growthPreflight(conn, len(raw)); e != nil {
+		return zero, e
+	}
 	token, e := NewRecordID()
 	if e != nil {
 		return zero, rejection("EDB_IDENTITY_UNAVAILABLE")
@@ -393,6 +396,9 @@ func (d *Database) executeMutation(ctx context.Context, q mutationRequest, mc Mu
 		}
 		return err
 	})
+	if ioerrors.CodeOf(e) == "EDB_STORAGE_FULL" {
+		d.storageFull.Store(true)
+	}
 	if e != nil || outcome != engine.Committed {
 		if e == nil {
 			e = rejection("EDB_COMMIT_OUTCOME_UNKNOWN")

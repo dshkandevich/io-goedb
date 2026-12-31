@@ -144,6 +144,9 @@ func (d *Database) WriteTx(ctx context.Context, mc MutationContext, fn func(cont
 		}
 		return state.poison
 	})
+	if ioerrors.CodeOf(e) == "EDB_STORAGE_FULL" {
+		d.storageFull.Store(true)
+	}
 	if outcome == Committed && e == nil && state != nil && state.changes > 0 {
 		d.observe(frozen, state.changes)
 	}

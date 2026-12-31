@@ -107,5 +107,39 @@ func (d *Database) Health(ctx context.Context) (Health, error) {
 	if e != nil {
 		return Health{}, e
 	}
-	return Health{d.engine.Ready(), s.Pressure, s.ObserverDropped}, nil
+	if d.storageFull.Load() {
+		s.Pressure = "Critical"
+	}
+	return Health{d.engine.Ready() && !d.storageFull.Load(), s.Pressure, s.ObserverDropped}, nil
+}
+
+func (d *Database) growthPreflight(c *sqlite3.Conn, bytes int) error {
+	if d.storageFull.Load() {
+		return rejection("EDB_STORAGE_FULL")
+	}
+	stats, e := d.engine.StorageStatsOn(c)
+	if e != nil {
+		return e
+	}
+	estimate := uint64(bytes)*4 + 16384
+	if d.pressure(stats) == "Critical" || stats.FreeBytes <= d.resources.ReserveBytes || stats.FreeBytes-d.resources.ReserveBytes < estimate || stats.WALBytes+estimate > d.resources.MaxWALBytes {
+		return rejection("EDB_DISK_PRESSURE")
+	}
+	return nil
+}
+
+// RecheckStorage clears a retained StorageFull admission fault only after explicit
+// safe metrics check. It never deletes data, changes page limit or replays writes.
+func (d *Database) RecheckStorage(ctx context.Context) error {
+	return d.engine.WithWriterConnection(ctx, func(c *sqlite3.Conn) error {
+		s, e := d.engine.StorageStatsOn(c)
+		if e != nil {
+			return e
+		}
+		if d.pressure(s) == "Critical" || d.resources.Connections.MaxPages > 0 && s.PageCount >= d.resources.Connections.MaxPages && s.FreePages == 0 {
+			return rejection("EDB_DISK_PRESSURE")
+		}
+		d.storageFull.Store(false)
+		return nil
+	})
 }

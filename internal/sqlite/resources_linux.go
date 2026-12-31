@@ -120,7 +120,14 @@ type StorageStats struct {
 
 func (d *DB) StorageStats(ctx context.Context) (StorageStats, error) {
 	var out StorageStats
-	e := d.Read(ctx, func(c *sqlite3.Conn) error {
+	e := d.Read(ctx, func(c *sqlite3.Conn) error { var err error; out, err = d.StorageStatsOn(c); return err })
+	return out, e
+}
+
+// StorageStatsOn requires an already admitted connection owned by this DB.
+func (d *DB) StorageStatsOn(c *sqlite3.Conn) (StorageStats, error) {
+	var out StorageStats
+	e := func() error {
 		for _, x := range []struct {
 			name string
 			dst  *int64
@@ -173,6 +180,6 @@ func (d *DB) StorageStats(ctx context.Context) (StorageStats, error) {
 		}
 		d.mu.Unlock()
 		return nil
-	})
+	}()
 	return out, e
 }

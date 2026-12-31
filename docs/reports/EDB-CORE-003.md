@@ -34,3 +34,21 @@ Controlled read snapshot → writer commit → PASSIVE deferred/backlog → rele
 unsupported mode rejected. C003-AC-05–08 supporting PASS.
 
 G0 published/readback `092e3200bea04974dbfe1bcb1cf7a5190a3938fb`.
+
+## G2 — disk admission / native bounded StorageFull
+
+G1 publication SHA appended below. Main max_page_count checked with returned native
+value, lower-than-existing rejected. Disk free/reserve/WAL target and bounded growth
+estimate checked within admitted mutation; critical new growth rejected, safe reads/
+checkpoint/delete retained, no automatic live-data deletion or durability change.
+Typed StorageFull retained in health, no replay; explicit RecheckStorage validates
+safe metrics before clearing fault. These are admission targets, not whole-disk quota.
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestBoundedNativePageLimit|TestCriticalPressure' -count=1 -timeout 60s`: exit0 PASS0.015s.
+Actual disposable database limited64 native pages, bounded≤16 inserts of60KiB until
+SQLITE_FULL; acknowledged rows and absent failed ID checked, health critical and
+native reopen preserved data. No host disk fill, ENOSPC/hardware/power injection.
+Controlled synthetic pressure threshold denies growth, reads/checkpoint remain,
+restored options + explicit recheck permits progress. C003-AC-09–12 supporting PASS;
+retained IO/corruption typed mapping and FDN crash tests final regression, no reset.
+
+G1 published/readback `27041507827dd22b6f261e59c5f17bfc4da443b7`.
