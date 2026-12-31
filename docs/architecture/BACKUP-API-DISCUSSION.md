@@ -1,6 +1,6 @@
 # go-ioedb — Native Backup API / Embedded Backup Policy discussion
 
-Date 2026-12-31. Status: **DISCUSSION BACKLOG**. User explicitly requested future design discussion for built-in backup capability at library level. ADR-110–119 are already ACCEPTED, and native P0 Backup/Restore/Export/Recovery is in EDB-CORE-006. This note does not amend accepted ADR or authorize coding, PoC, schedules or restore. See [Foundation §28](EDB-FOUNDATION-DESIGN.md#28-backup--restore--logical-export--recovery--архитектурное-решение) and [Roadmap](../ROADMAP.md).
+Date 2026-12-31. Status: **HISTORICAL DISCUSSION / ARCHITECTURAL BOUNDARY ACCEPTED by ADR-209–211**. User explicitly requested future design discussion for built-in backup capability at library level. ADR-110–119 are already ACCEPTED, and native P0 Backup/Restore/Export/Recovery is in EDB-CORE-006. The original discussion below is retained for feature TZ inputs; [ADR-209–211](ADR-209-215.md) supersede its pending architecture status, authorize no coding, PoC, schedules or restore. See [Foundation §28](EDB-FOUNDATION-DESIGN.md#28-backup--restore--logical-export--recovery--архитектурное-решение) and [Roadmap](../ROADMAP.md).
 
 ## What is already mandatory in the library itself (P0)
 
@@ -23,7 +23,7 @@ ioedb.Import(ctx, artifact, target)
 ```
 No mandatory external orchestrator. Any app can invoke the same operations on-demand or with its own scheduler. Keys are not included. The database-level scope is intentional; cross-Database consistent group requires application coordination.
 
-## Next discussion: optional embedded Backup Manager (not approved)
+## Original discussion: optional embedded Backup Manager (boundary now accepted; detailed TZ pending)
 
 Question: should root provide reusable local policy convenience, so a service can add backups by configuring policy rather than writing scheduling code, while preserving core operation authority and keeping current ADR-110 application-owned policy? Consider separately packaged or optional managed subsystem on top of existing native API, without mandatory runtime, workflow or cloud infrastructure.
 
@@ -35,4 +35,4 @@ Candidate concepts to discuss (no defaults approved):
 - Encryption of whole artifact and independent key policy, not conflated with field encryption; remote storage/credentials, upload/replica/ransomware-resistant external copies and rotation remain application/integration decisions. Local backup is not off-host disaster recovery.
 - Evaluate if optional library package vs separate nested module or app orchestration best preserves ADR-120 root graph. Explicit changes to ADR-110 scheduling/retention boundary only after discussion/owner approval. No actual code, additional mandatory P0 features or priority change by this note.
 
-Questions to resolve before any new ADR: interval vs calendar, manual-only default, local policy state placement, owner and concurrency, whether retention is API only or automatic, storage target/verification, RPO/RTO and restore approval, how application lifecycle signals missed runs/backup freshness. P1 or later placement only upon decision; do not block P0 native operations on this discussion. Incremental/PITR remain research.
+Implementation details to resolve in feature TZ, not blocking FDN: interval vs calendar, manual-only default, local policy state placement, owner and concurrency, whether retention is API only or automatic, storage target/verification, RPO/RTO and restore approval, how application lifecycle signals missed runs/backup freshness. Optional post-P0 tooling/backlog; separate implementation authorization, no block on P0 native operations. Incremental/PITR remain research.

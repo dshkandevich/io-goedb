@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.9\
+**Версия:** 2.0\
 **Дата:** 2026-12-31\
-**Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
+**Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED / launch held pending EDB-ARCH-REVIEW-001 and owner decision. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.9 актуализирует v1.8 по ADR-199–208, сохраняя ADR-140–198.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v2.0 актуализирует v1.9 по ADR-209–215, сохраняя ADR-140–208.
 
 > Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
@@ -322,7 +322,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 208 IDs, 198 detailed ADR-011–208 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 215 IDs, 205 detailed ADR-011–215 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +340,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.9: ADR-140–208 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v2.0: ADR-140–215 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 authorization retained, launch held pending documentation audit and owner decision. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -1741,7 +1741,7 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–208; historical statuses preserved.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–215; historical statuses preserved.
 - [Roadmap v1.6](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
 - [EDB-FDN-001 v2.5](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
 - [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
@@ -1781,5 +1781,9 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 ## 40. ADR-199–208 — Revision History, Watch / ChangeSet & Audit Integration
 
 **ACCEPTED (Owner).** [ADR-199–208](ADR-199-208.md) normative: opt-in collection history, same-Tx independent snapshots or metadata, distinct UUIDv7 version/incarnation identity, bounded list/get/diff, guarded restore as new revision, privacy/retention/TTL and backup/migration compatibility. Independent P1 History EDB-P1-007 and Watch EDB-P1-003; prior ADR-080–089 preserved, process-local bounded metadata-only notification, resync on loss/unknown, optional history version reference. P0 MutationContext and bounded best-effort postcommit observer seam, optional IOSignal adapter, no durable audit guarantee or root external SDK; application-owned same-Tx outbox if reliable audit required. No extra FDN gate or P0 stage. Seven separate P1 stages; roadmap defines execution authority, not automatic launch.
+
+## 41. ADR-209–215 — Final Architecture Baseline
+
+**ACCEPTED (Owner).** [ADR-209–215](ADR-209-215.md) normative architectural boundaries: optional explicitly enabled local BackupManager on native P0 API, safe retention/lifecycle/verification, independent CLI with SQL-like logical grammar over public API, operational profiles/budgets in Core, testkit and compatibility/release contract. Exact scheduling/profile/CLI details remain feature TZ; no P0 expansion. [EDB-ARCH-REVIEW-001](../tasks/EDB-ARCH-REVIEW-001.md) first: independent documentation-only audit, findings not normative changes. EDB-FDN-001 authorized/not started, launch held pending report and owner decision; no code/tests/PoC or new qualification gate.
 
 **End of document.**

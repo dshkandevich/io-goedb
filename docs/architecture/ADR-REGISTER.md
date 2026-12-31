@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.9
+# go-ioedb — Consolidated ADR Register v2.0
 
-Date 2026-12-31. Source: [Foundation Design v1.9](EDB-FOUNDATION-DESIGN.md). **208 unique IDs, ADR-001 through ADR-208, no gaps.** ADR-011–208 accepted by owner (198); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; ADR-189–198 accept Data Integrity, Constraints & Relationships; ADR-199–208 accept Revision History, Watch & Audit Integration; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v2.0](EDB-FOUNDATION-DESIGN.md). **215 unique IDs, ADR-001 through ADR-215, no gaps.** ADR-011–215 accepted by owner (205); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; ADR-189–198 accept Data Integrity, Constraints & Relationships; ADR-199–208 accept Revision History, Watch & Audit Integration; ADR-209–215 accept final BackupManager/CLI/operational boundaries; original history retained. ncruces selected; implementation authorized but NOT STARTED (launch held for docs audit); no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -29,6 +29,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-179–188 | Practical CRUD API & Developer Experience | [ADR-179–188](ADR-179-188.md) / §38 |
 | ADR-189–198 | Data Integrity, Constraints & Relationships | [ADR-189–198](ADR-189-198.md) / §39 |
 | ADR-199–208 | Revision History, Watch / ChangeSet & Audit Integration | [ADR-199–208](ADR-199-208.md) / §40 |
+| ADR-209–215 | Final Architecture Baseline | [ADR-209–215](ADR-209-215.md) / §41 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -376,9 +377,23 @@ Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved 
 
 [Normative details](ADR-199-208.md). EDB-P1-007 independent History stage; no new FDN AC or P0 stage.
 
+## ADR-209–215 — Final Architecture Baseline (§41)
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-209 | Optional embedded local BackupManager boundary | ACCEPTED |
+| ADR-210 | Backup policy/lifecycle/status; exact scheduling details later | ACCEPTED |
+| ADR-211 | Explicit safe retention and recovery boundaries | ACCEPTED |
+| ADR-212 | ioedb-cli REPL, logical query and administrative API | ACCEPTED |
+| ADR-213 | Operational resource profiles, exact budgets in Core | ACCEPTED |
+| ADR-214 | Testkit alongside implemented capabilities | ACCEPTED |
+| ADR-215 | Compatibility axes and documentation audit hold | ACCEPTED |
+
+[Normative details](ADR-209-215.md). [EDB-ARCH-REVIEW-001](../tasks/EDB-ARCH-REVIEW-001.md) documentation-only review; no new FDN AC/P0 implementation stage.
+
 ## Separate P1 / research decisions
 
 - ADR-036–039: Multikey first-class separate P1; object-array acceleration, composite/unique Multikey and FTS5 subject to further qualification.
 - ADR-049 advanced projection/aggregation/search by use case; ADR-079 RAM-only; ADR-080–089 Watch; ADR-098 Resumable Migration; ADR-105 Advanced Key Management; ADR-106 Blind Index. ADR-199–204 Revision History adds independent EDB-P1-007. Seven independent P1 implementation stages are scheduled in [Roadmap](../ROADMAP.md), other research not auto-committed.
-- ADR-110–119: native P0 Backup/Restore/Export/Recovery; incremental/PITR, salvage and live merge are deferred research. [Backup follow-up](BACKUP-API-DISCUSSION.md) is discussion only, does not amend current app-owned scheduling/retention policy.
+- ADR-110–119: native P0 Backup/Restore/Export/Recovery; incremental/PITR, salvage and live merge are deferred research. [Backup follow-up](BACKUP-API-DISCUSSION.md) retains historical discussion; ADR-209–211 accept optional local convenience with explicit opt-in, detailed policy TZ later.
 - ADR-140: FDN implementation authorized; historical EDB-POC-001–004 and EDB-GATE-001 cancelled, never run. No runtime proof now.
