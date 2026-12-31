@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.4
+# go-ioedb — Consolidated ADR Register v1.5
 
-Date 2026-12-31. Source: [Foundation Design v1.4](EDB-FOUNDATION-DESIGN.md). **159 unique IDs, ADR-001 through ADR-159, no gaps.** ADR-011–159 accepted by owner (149); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v1.5](EDB-FOUNDATION-DESIGN.md). **168 unique IDs, ADR-001 through ADR-168, no gaps.** ADR-011–168 accepted by owner (158); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -24,6 +24,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-141–151 | Format/catalog/UUIDv7/ownership/interactive CLI | [ADR-141–151](ADR-141-151.md) / §33 |
 | [ADR-152](ADR-152.md) | Description & descriptive metadata | §34 |
 | ADR-153–159 | Unified Mutation Pipeline | [ADR-153–159](ADR-153-159.md) / §35 |
+| ADR-160–168 | Application Bootstrap & Schema Manifest | [ADR-160–168](ADR-160-168.md) / §36 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -286,6 +287,22 @@ Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved 
 | ADR-159 | Restricted extension contracts, no arbitrary CRUD hooks or speculative middleware | ACCEPTED |
 
 [Normative details](ADR-153-159.md). No new FDN acceptance gates; actual executor in CORE-001/002.
+
+## ADR-160–168 — Application Bootstrap & Schema Manifest (§36)
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-160 | Typed declarative expected schema manifest separate from actual catalog and runtime options | ACCEPTED |
+| ADR-161 | Explicit modular deterministic composition, no global registry or hidden override | ACCEPTED |
+| ADR-162 | Stable logical declaration keys mapped to persisted UUIDv7; deterministic semantic fingerprint, explicit rename mapping | ACCEPTED |
+| ADR-163 | Explicit owned atomic bootstrap and read-only compatibility check on Open, no implicit migration | ACCEPTED |
+| ADR-164 | Structured compatibility/diff report, descriptive differences informational | ACCEPTED |
+| ADR-165 | Explicit additive Provision under admission; existing structure changes via Migration Manager | ACCEPTED |
+| ADR-166 | Strict/Required comparison, extra objects reported without automatic removal | ACCEPTED |
+| ADR-167 | Separate app-owned transactional initializer/seed; no implicit reexecution | ACCEPTED |
+| ADR-168 | Serializable introspection snapshot and future CLI through public API, not executable alternate schema | ACCEPTED |
+
+[Normative details](ADR-160-168.md). FDN stays 30 AC; Manifest in existing Core stages.
 
 ## Separate P1 / research decisions
 
