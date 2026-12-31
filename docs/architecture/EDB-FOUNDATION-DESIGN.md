@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.8\
+**Версия:** 0.9\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions и TTL; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL и Resource Management; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.8 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.9 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Watch / ChangeSet / Notifications (раздел 25), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -522,8 +522,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 5. Query Engine — ACCEPTED (ADR-040–049).
 6. Transactions / Concurrency / CAS / Batch — ACCEPTED (ADR-050–059).
 7. TTL / Expiration / Cleanup — ACCEPTED (ADR-060–069).
-8. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — PROPOSED (раздел 24).
-9. Watch / ChangeSet / notifications.
+8. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — ACCEPTED (ADR-070–079); RAM-only — отдельный P1.
+9. Watch / ChangeSet / Notifications — PROPOSED (раздел 25).
 10. Migrations / versioning.
 11. Security / encryption / secret integration.
 12. Backup / Restore / logical export / recovery.
@@ -1138,11 +1138,11 @@ consumed, err := codes.Consume(ctx, codeID, expectedRevision)
 
 References: [Go time and monotonic clocks](https://pkg.go.dev/time), [SQLite partial indexes](https://www.sqlite.org/partialindex.html), [SQLite DELETE](https://www.sqlite.org/lang_delete.html), [SQLite transactions](https://www.sqlite.org/lang_transaction.html). Pinned modernc behavior and real clock/storage assumptions must be qualified.
 
-Next: RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24).
+Next: RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance (раздел 24, ACCEPTED).
 
-## 24. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — архитектурное предложение
+## 24. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — согласованная архитектура
 
-Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: ADR-002–004, ADR-011, ADR-013–014, ADR-047, ADR-050–059, ADR-060–069. Цель — predictable bounded-resource embedded DB для Edge и Server без собственного storage engine, без обязательной RAM-copy всех документов, без ослабления durability ради производительности.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-070–079; RAM-only закреплён как отдельный P1-этап. Численные профили и детали API остаются кандидатами до квалификации. Не разрешение на реализацию, PoC или спринты. Основа: ADR-002–004, ADR-011, ADR-013–014, ADR-047, ADR-050–059, ADR-060–069. Цель — predictable bounded-resource embedded DB для Edge и Server без собственного storage engine, без обязательной RAM-copy всех документов, без ослабления durability ради производительности.
 
 ### 24.1. Storage modes and durability separate from resource profiles
 
@@ -1232,23 +1232,116 @@ Separate explicitly volatile Database via SQLite in-memory; same logical schema/
 - RAM-only P1: one connection lifecycle, no pooled independent DB, loss on close/restart, rollback/CAS, temp/swap qualification, hard/soft memory pressure; separate release gate.
 - No acceptance numbers yet; EDB-FDN-001 defines threshold profiles and actual qualification before production release. No benchmarks, PoC or changes to runtime performed here.
 
-### 24.9. Proposed ADRs
+### 24.9. Accepted ADRs
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-070 | Persistent WAL/FULL default, resource profile separate from durability; no silent downgrade or alternate storage | PROPOSED |
-| ADR-071 | Per-connection page cache and bounded pool, no mandatory whole-DB RAM/cache, explicit advisory memory accounting | PROPOSED |
-| ADR-072 | Edge/Balanced/Server/Custom profile candidates; app-level process budget, no global runtime overrides | PROPOSED |
-| ADR-073 | Controlled local file layout/page size and verified connection PRAGMAs; mmap off baseline, bounded temp workload | PROPOSED |
-| ADR-074 | Coordinated auto-checkpoint/PASSIVE baseline, managed modes explicit, no manual WAL/SHM deletion | PROPOSED |
-| ADR-075 | WAL pressure and long-reader controls, physical vs logical WAL telemetry, no false hard cap | PROPOSED |
-| ADR-076 | Main DB page ceiling + disk reserve/admission, explicit quota/ENOSPC/IO failure policy | PROPOSED |
-| ADR-077 | Reuse freelist, auto_vacuum NONE candidate; incremental opt-in, full VACUUM explicit qualified maintenance | PROPOSED |
-| ADR-078 | Bounded maintenance scheduler and typed diagnostics/optimization/integrity operations; no automatic destructive repair | PROPOSED |
-| ADR-079 | RAM-only SQLite separate P1 mode with explicit volatile semantics and qualified lifecycle; resource benchmarks/gates | PROPOSED |
+| ADR-070 | Persistent WAL/FULL default, resource profile separate from durability; no silent downgrade or alternate storage | ACCEPTED |
+| ADR-071 | Per-connection page cache and bounded pool, no mandatory whole-DB RAM/cache, explicit advisory memory accounting | ACCEPTED |
+| ADR-072 | Edge/Balanced/Server/Custom profile candidates; app-level process budget, no global runtime overrides | ACCEPTED |
+| ADR-073 | Controlled local file layout/page size and verified connection PRAGMAs; mmap off baseline, bounded temp workload | ACCEPTED |
+| ADR-074 | Coordinated auto-checkpoint/PASSIVE baseline, managed modes explicit, no manual WAL/SHM deletion | ACCEPTED |
+| ADR-075 | WAL pressure and long-reader controls, physical vs logical WAL telemetry, no false hard cap | ACCEPTED |
+| ADR-076 | Main DB page ceiling + disk reserve/admission, explicit quota/ENOSPC/IO failure policy | ACCEPTED |
+| ADR-077 | Reuse freelist, auto_vacuum NONE candidate; incremental opt-in, full VACUUM explicit qualified maintenance | ACCEPTED |
+| ADR-078 | Bounded maintenance scheduler and typed diagnostics/optimization/integrity operations; no automatic destructive repair | ACCEPTED |
+| ADR-079 | RAM-only SQLite separate P1 mode with explicit volatile semantics and qualified lifecycle; resource benchmarks/gates | ACCEPTED |
 
 References: [SQLite PRAGMA](https://www.sqlite.org/pragma.html), [WAL](https://www.sqlite.org/wal.html), [memory-mapped IO](https://www.sqlite.org/mmap.html), [VACUUM](https://www.sqlite.org/lang_vacuum.html), [in-memory databases](https://www.sqlite.org/inmemorydb.html), [Go runtime memory limit](https://pkg.go.dev/runtime). Pinned modernc capabilities and actual target IO/RAM are qualification subjects; no production defaults inferred solely from docs.
 
-Next: approve resource and maintenance architecture, then Watch / ChangeSet / notifications.
+Next: Watch / ChangeSet / Notifications (раздел 25).
+
+
+## 25. Watch / ChangeSet / Notifications — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: §4 P1, §9, ADR-013–014/018/020–021, ADR-050–059, ADR-060–069, ADR-070–079. Предлагается сохранить Watch как P1 после базовой квалификации: P0 только фиксирует внутреннюю границу confirmed commit, rollback/unknown outcome и возможность дальнейшего подключения notifications без изменения CRUD/Tx semantics. До включения P1 не собирать журналы изменений и не создавать очереди/воркеры ради будущих подписок. Не менять scope EDB-CORE-006 без отдельного планирования.
+
+### 25.1. Purpose, boundaries and delivery semantics
+
+SQLite remains the sole source of truth. Watch is process-local, optional, bounded, post-commit notification for cache/UI invalidation and reconciliation, not replication, CDC, domain event bus, durable audit, durable queue, scheduler, or guaranteed delivery. One dispatcher per active Database runtime (lazy/disabled without subscribers), no global broker. Only authoritative mutations mediated by its ioedb engine are covered; direct SQL, external process or independently opened handle writes are not observed by this contract. Do not silently advertise cross-process observation; require the supported ownership model or explicitly document unsupported writes. Different Database instances have independent ordering, transactions and subscriptions. No promise of exactly-once, at-least-once, crash-safe replay, or immediate delivery; always reread authoritative current state. Transactional outbox is an application-owned pattern using an ordinary collection in the same Database and WriteTx, with its own idempotency, retries, retention and worker; not a built-in engine log or external delivery guarantee.
+
+Two candidate modes, both P1: Invalidate (default, coalesced dirty scope, no record history; best for UI/cache/controller) and Changes (bounded metadata ChangeSet per affected commit, explicit ResyncRequired on loss/oversize; for fine-grained reread). No synchronous listener callback in writer, no blocking producer on slow subscribers, no event delivery inside a user Tx callback. No event merely from read. Disabled Watch must have no unbounded per-commit capture effort; measure overhead with/without subscribers.
+
+### 25.2. Commit boundary and ordering
+
+```text
+WriteTx / Batch / CRUD / TTL cleanup
+  -> capture bounded provisional logical metadata (only if needed)
+  -> SQLite commit
+     confirmed success -> finalize ChangeSet / invalidation
+                        -> ordered nonblocking handoff before writer admission released
+                        -> asynchronous delivery outside writer lock
+     confirmed rollback/failure -> discard staged changes
+     unknown outcome -> invalidate affected scopes or entire Database, ResyncRequired
+```
+
+Actual commit classification is inherited from ADR-050–059. Do not invent a successful event on unknown outcome, replay the write, or turn a confirmed successful commit into failed write because notification allocation/enqueue/consumer failed. Resource pressure can degrade to scope/database invalidation or terminate affected subscriptions with sticky resync state; no silent drop within live detailed stream. Notification failure is separate diagnostic/health status. Use logical mutation paths, not native SQLite hook events as the authoritative application contract; sidecar/index/catalog writes are internal, not user record events. Stage no full payload; bounded bytes/record count; if stage exceeds budget switch to invalidation rather than rejecting an otherwise valid transaction. Publication must be serialized with the existing single writer; a short bounded internal handoff, no callback/user IO, no wait for subscriber, no new SQLite transaction. If a reader sees the commit before notification, that is legal. No relationship between notification arrival and exact availability of intermediate states.
+
+A runtime epoch changes on each DB open/reopen/restore/reinitialization; database UUID stable per persistent identity. Commit sequence (candidate uint64, monotonically increasing within epoch, never wrap; rotate with resync if exhausted) assigned once per confirmed commit that logically changes covered user state, including schema invalidation; gaps are normal for a filtered subscription and are not themselves proof of loss. No persisted counter, no resume cursor, no cross-DB ordering and no replacement for record incarnation/revision, CAS, schema version or time. Epoch+sequence is informational local correlation, not an external event ID with replay semantics. A subscription receives matching transactions in order while healthy; invalidation mode may merge. Notifications may be lost at crash even after durable SQLite ack.
+
+### 25.3. ChangeSet and net changes
+
+Illustrative shape (not approved Go API): ChangeSet { DatabaseID, RuntimeEpoch, CommitSequence, CommittedAt, Changes[], Scope, Filtered, Kind }; CommittedAt is advisory clock, not ordering key; Kind: Changes / Invalidate / ResyncRequired. Each Change { NamespaceID, CollectionID, RecordID, Operation, Reason, BeforeRevision?, AfterRevision? }; revision tokens follow existing CAS/incarnation contract, not payload versions. Stable IDs used for filters; namespace/collection names optional presentation metadata, no reliance on rename. Default and initial P1 metadata only, no payload, old/new document snapshot, diff or field values; even identifiers can be sensitive, never automatically log them or propagate to untrusted users. Payload-bearing streams, field-level diffs and explicit audit are separately designed only for confirmed use cases.
+
+One ChangeSet represents net committed effects of one transaction, not intermediate write calls. Coalesce per stable record identity (respect incarnation): Insert+Update -> Created(final revision); Update+Update -> Updated(first before, final after); Update+Delete -> Deleted; Insert+Delete of newly created incarnation -> no surviving record change; Delete+Create same ID -> Replaced with old/new incarnation/revision, or invalidate if precise metadata unavailable. A write changing revision/TTL is a change even if payload equal; genuine no-op without metadata mutation emits nothing. Reasons: explicit mutation, TTL touch, Consume, Expired cleanup, etc. If mixed reasons cannot represent exact net operation, use generic CommittedMutation / invalidation rather than fabricate detail. Deterministic ordering within ChangeSet (candidate first affected order) is presentation only, not intermediate chronology. Rolled back mutations never emitted. If specific subscription matches only part of transaction, deliver matching projection as one unit marked filtered; it is not the complete transaction history. Never split one transaction into falsely complete per-record notifications; oversized result -> invalidate/resync, not partial ChangeSet.
+
+### 25.4. Scope and APIs
+
+WatchSpec candidate: database / explicit NamespaceID / CollectionID / optional RecordID, mode, bounded queue options, operation filter only in detailed mode if qualified. No arbitrary SQL, field filters or exact incremental Query Watch in first P1. Database scope covers all namespaces for trusted in-process producer; no automatic tenant RBAC, application must authorize subscription and scope exposure. Namespace/collection rename, schema change/drop, catalog changes and future import/restore trigger invalidation or terminal scope-removed/resync after confirmed mutation; no artificial record-level events for structural rewrite. Use stable IDs; drop/recreate not same scope. VACUUM, checkpoint, index internal rebuild without logical change, read, and maintenance bookkeeping do not emit record events. Large bulk schema/import paths may only invalidate scope/database. Restore/replacement requires epoch change, closure of old subscriptions and fresh reads.
+
+Candidate:
+```go
+sub, err := db.Subscribe(ctx, WatchSpec{
+    CollectionID: collectionID,
+    Mode:         WatchInvalidate,
+})
+// err checked; close on exit
+defer sub.Close()
+for {
+    event, err := sub.Next(ctx)
+    if err != nil {
+        // distinguish cancellation, closure, resync required
+        break
+    }
+    // read current state and reconcile outside write transaction
+    _ = event
+}
+```
+Typed API may wrap scope construction with Collection[T]. Nonblocking writer, pull-style Next(ctx), no public raw writer hook; concurrent consumption same subscription either disallowed or explicitly qualified, single consumer baseline. Subscribe registration must be serialized with notification handoff; after success receives eligible subsequent publications, no historical replay. Context cancellation, Close(idempotent), database shutdown, scope invalidation and subscribers removal must release all resources; cancelled Next alone need not cancel subscription, lifecycle contract explicitly specified. No subscription created inside active WriteTx as a reentry path. No per-record goroutine/unbounded per-event goroutine. Subscription terminal status must be observable independently of queue capacity (including full mailbox); closure cannot appear as ordinary healthy empty stream.
+
+### 25.5. Initial read, overflow and reconciliation
+
+Subscribe BEFORE initial bounded authoritative read, not read then subscribe. Treat all retained notifications during/after initial read as dirty and reconcile again; if invalidated, disconnected, overflowed or epoch changed, discard incremental assumptions, establish fresh subscription and read again. Use an application generation/dirty token so notification arriving during a refresh causes another refresh; no lost wakeup when clearing dirty flag. Repeat with bounded work/backoff, honor cancellation. This is eventual reconciliation while activity permits, not a linearizable snapshot+stream barrier; no guarantee snapshot and sequence denote exact same version. Exact snapshot handoff, checkpointed replay, persistent cursors are not initial P1 requirements. A newly connected client always obtains current state, not "resume from sequence N". For query result/top-N/paged results reread the query because insert/delete/update can change membership/order beyond the updated row. Do not promise immutable paging/snapshot semantics beyond Query ADRs.
+
+Invalidate mode: one/few bounded dirty scopes, merge, widen to subscribed scope if budget exceeded; signal sticky dirty state instead of enqueuing every mutation. Changes mode: bounded queue by event count AND bytes, per-commit capture budget, maximum subscribers per DB, aggregate queue byte budget, bounded matching/dispatch work. If queue full or detail unavailable, invalidate affected scope and set ResyncRequired as out-of-band terminal state (even if no buffer slot); stop detailed delivery, release stale queue, caller resubscribes/read current state. If central handoff loses detail, conservatively invalidate all potentially affected subscribers; never silently skip and continue as reliable stream. Do not reject or block valid commit for slow observer. No unbounded retries/backlog/spool on disk; admission failure on new subscriptions explicit. Numeric defaults/profile bounds by qualification. Telemetry: active subscriptions, queue bytes/count, high water, notification/coalescing/resync/overflow counts, dispatch lag, lifecycle failures, dropped detail; bounded labels/no identifiers/payloads by default. Observer degradation separate from durable storage health.
+
+### 25.6. TTL, business reconciliation and IOFabric
+
+Expiry at wall clock changes read visibility without write; no exact-time Watch event. Successful physical cleanup may emit Deleted(Expired), may be late/missed/coalesced, and no event if cleanup rolled back. TTL-aware cache/UI must use ExpiresAt/local timer/periodic revalidation independently of Watch, consistent with clock/security policy; Watch never governs access validity. Touch/Renew, explicit Consume/Delete follow mutation contract only after commit. For ioKeryx, change configuration -> wake controller -> read desired state -> reconcile actual firewall/routes/DHCP independently with retry and startup/full periodic reconciliation. For ioKleis, token/secret validity decisions require authoritative expiration/revocation checks; notifications are an optimization, not security authority. For ioCorax/ioSynodos, UI cache refresh, not delivery of business messages. No automatic server push/WebSocket/SSE, external queue or network bridge in ioedb. Optional go-iosignal or go-ioresource adapter can consume local API outside locks and map domain events explicitly; verify integration library actual API before committing dependency, no mandatory dependency added by this proposal. Domain event IDs, authorization, payload, audit/outbox, retry and external side effects are application contracts.
+
+### 25.7. Qualification
+
+- Confirmed commit across multiple namespaces/collections -> one logical ChangeSet; no event before commit, rollback, read, no-op, failed CAS/constraint or transaction poisoning. Correct net changes/incarnation, projected subscription, large batch -> invalidation, no partial set.
+- Concurrent writers through admission; order among eligible events, no false global ordering, independent DBs, no changing confirmed commit outcome on event failure. Unknown outcome and injected postcommit failure -> explicit resync or terminal status, no replay/fabricated success. Crash/reopen -> new epoch/current read, no historical promise.
+- Subscribe/read race, commit/read/dispatch interleavings, dirty state race, query top-N membership, rename/drop/recreate, restore, raw/external writes outside contract. Start/stop/cancel/concurrent Close, consumers never read, full queue terminal marker, no deadlock/leak, go test -race.
+- TTL visibility before cleanup, consume/touch/cleanup races, expiry without physical deletion/notification; physical maintenance no user events. Sensitive data never serialized/logged; scope exposure checked in integrations.
+- Benchmark disabled vs enabled, 0/1/many subscribers, slow consumers, Tx burst & large batch, bounded queue/capture/matching memory, CPU/writer p95/p99 overhead and cancellation/shutdown. Acceptance thresholds and numerical defaults set in EDB-FDN-001/qualification, not guessed here. No runtime tests/PoC yet.
+
+### 25.8. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-080 | Process-local optional Watch/ChangeSet P1; P0 commit integration boundary only, not durable CDC/event bus | PROPOSED |
+| ADR-081 | Confirmed post-commit publication, discard rollback, unknown outcome -> resync; notification failure cannot change confirmed commit | PROPOSED |
+| ADR-082 | Per-Database runtime epoch and local commit ordering/sequence; no resume, history or cross-DB ordering | PROPOSED |
+| ADR-083 | Atomic metadata-only net ChangeSet per transaction with explicit filtered projection and scope invalidation for oversized/ambiguous detail | PROPOSED |
+| ADR-084 | Stable-ID Database/Namespace/Collection/Record subscription scope, default coalesced invalidation and opt-in detailed Changes; typed local pull API | PROPOSED |
+| ADR-085 | Bounded capture, queues, subscriptions and dispatch; nonblocking producer, explicit sticky resync on loss; no silent drop of detail | PROPOSED |
+| ADR-086 | Subscribe-before-read reconciliation, dirty generation, fresh snapshot on resync/reopen; no exact snapshot/stream barrier or durable cursor | PROPOSED |
+| ADR-087 | TTL visibility independent of Watch; Expired only on confirmed cleanup; structural changes invalidate and physical maintenance is silent | PROPOSED |
+| ADR-088 | Subscription lifecycle, cancellation, shutdown, scope and payload privacy, bounded diagnostics and qualification | PROPOSED |
+| ADR-089 | Business reconciliation and durable outbox owned by application; optional IOFabric adapters, no built-in reliable delivery/network broker | PROPOSED |
+
+Next: approve Watch / ChangeSet / Notifications, then Migrations / Versioning.
 
 **End of document.**
