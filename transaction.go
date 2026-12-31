@@ -110,7 +110,7 @@ func (d *Database) ReadTx(ctx context.Context, fn func(context.Context, *ReadTx)
 		return e
 	}
 	return d.engine.Read(ctx, func(conn *sqlite3.Conn) error {
-		bounded, cancel := context.WithCancel(ctx)
+		bounded, cancel := context.WithTimeout(ctx, d.transactionTimeout())
 		defer cancel()
 		state := &txState{db: d, conn: conn}
 		state.ctx = context.WithValue(bounded, txContextKey{}, state)
@@ -131,7 +131,7 @@ func (d *Database) WriteTx(ctx context.Context, mc MutationContext, fn func(cont
 	}
 	var state *txState
 	outcome, e := d.engine.Write(ctx, func(conn *sqlite3.Conn) error {
-		bounded, cancel := context.WithCancel(ctx)
+		bounded, cancel := context.WithTimeout(ctx, d.transactionTimeout())
 		defer cancel()
 		state = &txState{db: d, conn: conn, write: true, mutation: frozen}
 		state.ctx = context.WithValue(bounded, txContextKey{}, state)
@@ -207,7 +207,7 @@ func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id Reco
 	s := c.state
 	fail := func(err error) (Record[T], error) { s.poison = err; return Record[T]{}, err }
 	s.operations++
-	if s.operations > 128 {
+	if s.operations > s.db.resources.BatchRecords {
 		return fail(rejection("EDB_BATCH_LIMIT"))
 	}
 	if kind == insertMutation && id == (RecordID{}) {
@@ -223,7 +223,7 @@ func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id Reco
 			return fail(e)
 		}
 		s.bytes += len(raw)
-		if s.bytes > 1024*1024 {
+		if s.bytes > s.db.resources.BatchBytes {
 			return fail(rejection("EDB_BATCH_LIMIT"))
 		}
 	}

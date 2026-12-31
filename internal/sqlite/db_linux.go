@@ -16,6 +16,7 @@ import (
 const operationTimeout = 5 * time.Second
 
 type Options struct {
+	Resources         Resources
 	Mode              string // Only empty/ReadWrite is supported by ordinary Foundation Open.
 	Name, Description string
 	Readers           int
@@ -32,6 +33,11 @@ const (
 )
 
 type DB struct {
+	resources                     Resources
+	coreResources                 bool
+	pending                       chan struct{}
+	waits                         time.Duration
+	readerStarted                 map[*sqlite3.Conn]time.Time
 	mu                            sync.Mutex
 	owner                         *ownership
 	writer                        chan *sqlite3.Conn
@@ -74,6 +80,10 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 	if o.Format >= 2 && (o.Validate == nil || (create && o.Bootstrap == nil)) {
 		return nil, fail("EDB_INVALID_OPTIONS")
 	}
+	resources, e := NormalizeResources(o.Resources)
+	if e != nil {
+		return nil, e
+	}
 	owner, e := own(path, create)
 	if e != nil {
 		return nil, e
@@ -81,6 +91,10 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 	d := &DB{owner: owner, writer: make(chan *sqlite3.Conn, 1), readers: make(chan *sqlite3.Conn, o.Readers), stopping: make(chan struct{}), drained: make(chan struct{}), closing: make(chan struct{}, 1)}
 	// Registry roots ownership and native resources, including failed cleanup.
 	// Do not let an os.File finalizer release a lock while SQLite may remain open.
+	d.resources = resources
+	d.coreResources = o.Format >= 2
+	d.pending = make(chan struct{}, resources.Pending)
+	d.readerStarted = map[*sqlite3.Conn]time.Time{}
 	owner.retained = d
 	// No connection may outlive ownership, including a failed startup.
 	defer func() {
@@ -110,7 +124,7 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 	}
 	// An anchored parent descriptor avoids resolving a replaced root pathname.
 	filename := fmt.Sprintf("/proc/self/fd/%d/database.edb", owner.dir.Fd())
-	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(ctx, d.timeout())
 	defer cancel()
 	if !create {
 		c, e := sqlite3.OpenFlags(filename, sqlite3.OPEN_READONLY)
@@ -148,7 +162,7 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 			return nil, safeError(e)
 		}
 	}
-	if e = configure(c, false); e != nil {
+	if e = d.roleConfigure(c, false); e != nil {
 		return nil, safeError(e)
 	}
 	if create {
@@ -222,7 +236,7 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		}
 		d.conns = append(d.conns, r)
 		r.SetInterrupt(ctx)
-		if e = configure(r, true); e != nil {
+		if e = d.roleConfigure(r, true); e != nil {
 			return nil, safeError(e)
 		}
 		r.SetInterrupt(context.Background())
@@ -282,10 +296,18 @@ func (d *DB) acquire(ctx context.Context, write bool) (*sqlite3.Conn, func(), er
 		d.mu.Unlock()
 		return nil, nil, fail("EDB_CLOSED_OR_UNAVAILABLE")
 	}
+	select {
+	case d.pending <- struct{}{}:
+	default:
+		d.mu.Unlock()
+		return nil, nil, fail("EDB_ADMISSION_FULL")
+	}
 	d.active++
 	d.mu.Unlock()
+	waitStart := time.Now()
 	done := func() {
 		d.mu.Lock()
+		<-d.pending
 		d.active--
 		if d.draining && d.active == 0 {
 			close(d.drained)
@@ -306,7 +328,21 @@ func (d *DB) acquire(ctx context.Context, write bool) (*sqlite3.Conn, func(), er
 		return nil, nil, fail("EDB_DRAINING")
 	case c = <-pool:
 	}
-	release := func() { c.SetInterrupt(context.Background()); pool <- c; done() }
+	d.mu.Lock()
+	if write {
+		d.waits += time.Since(waitStart)
+	} else {
+		d.readerStarted[c] = time.Now()
+	}
+	d.mu.Unlock()
+	release := func() {
+		c.SetInterrupt(context.Background())
+		d.mu.Lock()
+		delete(d.readerStarted, c)
+		d.mu.Unlock()
+		pool <- c
+		done()
+	}
 	d.mu.Lock()
 	reject := d.draining || d.unavailable
 	d.mu.Unlock()
@@ -319,7 +355,7 @@ func (d *DB) acquire(ctx context.Context, write bool) (*sqlite3.Conn, func(), er
 		release()
 		return nil, nil, safeError(e)
 	}
-	if e := configure(c, !write); e != nil {
+	if e := d.roleConfigure(c, !write); e != nil {
 		release()
 		return nil, nil, safeError(e)
 	}
@@ -331,7 +367,7 @@ func (d *DB) markUnavailable() { d.mu.Lock(); d.unavailable = true; d.mu.Unlock(
 // Read and Write are internal connection seams. Callbacks must not escape handles,
 // reenter the DB, retain statements, ignore errors, or perform external effects.
 func (d *DB) Read(ctx context.Context, fn func(*sqlite3.Conn) error) error {
-	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(ctx, d.timeout())
 	defer cancel()
 	c, release, e := d.acquire(ctx, false)
 	if e != nil {
@@ -364,7 +400,7 @@ func rollback(c *sqlite3.Conn) error {
 }
 
 func (d *DB) Write(ctx context.Context, fn func(*sqlite3.Conn) error) (Outcome, error) {
-	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(ctx, d.timeout())
 	defer cancel()
 	c, release, e := d.acquire(ctx, true)
 	if e != nil {

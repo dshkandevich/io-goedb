@@ -237,7 +237,7 @@ func cursorPredicate(cur cursorData, keys []sortKey) (string, []any, error) {
 }
 func (c *Collection[T]) findOn(ctx context.Context, conn *sqlite3.Conn, q Query) (Page[T], error) {
 	var out Page[T]
-	if q.limit < 1 || q.limit > 1000 {
+	if q.limit < 1 || q.limit > c.db.resources.ResultRows {
 		return out, rejection("EDB_QUERY_LIMIT")
 	}
 	cf, e := compileFilter(q.filter, c.schema.desc.Fields)
@@ -314,7 +314,7 @@ func (c *Collection[T]) findOn(ctx context.Context, conn *sqlite3.Conn, q Query)
 			return Page[T]{}, e
 		}
 		bytes += len(r.raw)
-		if bytes > 1024*1024 {
+		if bytes > c.db.resources.ResultBytes {
 			return Page[T]{}, rejection("EDB_RESULT_LIMIT")
 		}
 		item, e := decodeRecord(c.schema, r)

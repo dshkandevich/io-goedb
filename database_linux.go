@@ -11,6 +11,7 @@ import (
 // Options configures an owned database. ReadWrite is the only supported mode.
 // Zero Readers selects two; an explicit value must be between one and eight.
 type Options struct {
+	Resources         ResourceOptions
 	Observer          chan<- CommitMetadata
 	Registry          Registry
 	Name, Description string
@@ -23,6 +24,8 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
+	resources       ResourceOptions
+	readers         int
 	observer        chan<- CommitMetadata
 	observerDropped atomic.Uint64
 	engine          *engine.DB
@@ -35,7 +38,7 @@ type Database struct {
 type Metadata = engine.Metadata
 
 func (o Options) engineOptions() engine.Options {
-	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 3, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
+	return engine.Options{Resources: o.Resources.Connections, Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 3, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
 		actual, e := loadCatalog(c)
 		if e != nil {
 			return e
@@ -59,6 +62,10 @@ func Open(ctx context.Context, path string, o Options) (*Database, error) {
 	return startDatabase(ctx, path, o, false)
 }
 func startDatabase(ctx context.Context, path string, o Options, create bool) (*Database, error) {
+	o, e := normalizeOptions(o)
+	if e != nil {
+		return nil, e
+	}
 	m, e := Compose(o.Manifest)
 	if e != nil {
 		return nil, e
@@ -83,7 +90,7 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if e != nil {
 		return nil, e
 	}
-	d := &Database{engine: eng, registry: o.Registry, observer: o.Observer}
+	d := &Database{engine: eng, registry: o.Registry, observer: o.Observer, resources: o.Resources, readers: o.Readers}
 	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()

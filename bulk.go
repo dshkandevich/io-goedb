@@ -13,7 +13,7 @@ type ManyResult[T any] struct {
 }
 
 func (c *Collection[T]) GetMany(ctx context.Context, ids []RecordID) ([]ManyResult[T], error) {
-	if len(ids) > 128 {
+	if len(ids) > c.db.resources.BatchRecords {
 		return nil, rejection("EDB_BATCH_LIMIT")
 	}
 	frozen := append([]RecordID(nil), ids...)
@@ -37,7 +37,7 @@ func (c *Collection[T]) GetMany(ctx context.Context, ids []RecordID) ([]ManyResu
 				return e
 			}
 			bytes += len(raw)
-			if bytes > 1024*1024 {
+			if bytes > c.db.resources.BatchBytes {
 				return rejection("EDB_RESULT_LIMIT")
 			}
 			out[i] = ManyResult[T]{true, r}
@@ -86,7 +86,7 @@ func DeleteOp[T any](c *Collection[T], id RecordID, guard Revision) Operation {
 	return Operation{db: c.db, request: mutationRequest{kind: deleteMutation, binding: c.binding, id: id, guard: guard}}
 }
 func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...Operation) ([]MutationResult, Outcome, error) {
-	if len(operations) < 1 || len(operations) > 128 {
+	if len(operations) < 1 || len(operations) > d.resources.BatchRecords {
 		return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
 	}
 	frozen := append([]Operation(nil), operations...)
@@ -108,7 +108,7 @@ func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...
 		}
 		seen[key] = true
 		bytes += len(op.request.raw)
-		if bytes > 1024*1024 {
+		if bytes > d.resources.BatchBytes {
 			return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
 		}
 	}
@@ -169,7 +169,7 @@ func (c *Collection[T]) DeleteMany(ctx context.Context, items []DeleteItem, mc M
 	return e
 }
 func (c *Collection[T]) many(ctx context.Context, ops []Operation, mc MutationContext) ([]Record[T], error) {
-	if len(ops) < 1 || len(ops) > 128 {
+	if len(ops) < 1 || len(ops) > c.db.resources.BatchRecords {
 		return nil, rejection("EDB_BATCH_LIMIT")
 	}
 	seen := map[RecordID]bool{}
@@ -183,7 +183,7 @@ func (c *Collection[T]) many(ctx context.Context, ops []Operation, mc MutationCo
 		}
 		seen[o.request.id] = true
 		bytes += len(o.request.raw)
-		if bytes > 1024*1024 {
+		if bytes > c.db.resources.BatchBytes {
 			return nil, rejection("EDB_BATCH_LIMIT")
 		}
 	}

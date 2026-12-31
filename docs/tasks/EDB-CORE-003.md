@@ -1,6 +1,6 @@
 # EDB-CORE-003 — Resource Budgets, WAL & Maintenance (Sprint 01 / step 01.3)
 
-Date: 2026-12-31. Status: **PLANNED / NOT STARTED / NOT AUTHORIZED independently**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **IN PROGRESS — G0 complete; G1–G4 pending**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-002 published technical PASS. Turn retained persistent engine and admission primitives into bounded, inspectable operations; preserve WAL/FULL and all public transaction contracts.
@@ -69,3 +69,5 @@ Validated programmatic resource options and measured/explicit profile parameters
 Typed resource/maintenance/stat/health APIs, bounded coordinator and tests (native modes/limits and diagnostic integrity), docs. No new scheduler dependency.
 
 Report: `docs/reports/EDB-CORE-003.md` (to be created by executor, not a pre-existing report). Step exit only after all mandatory AC and publication; technical PASS is not owner acceptance or release. Preserve previous reports; any later regression findings belong to sprint report or authorized correction, not silent historical rewrite.
+
+Owner launched Sprint 01; predecessor published PASS at `ed3a6bc`. [Evidence](../reports/EDB-CORE-003.md).

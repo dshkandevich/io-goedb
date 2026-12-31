@@ -291,3 +291,18 @@ GetOrCreate by ID or declared unique tuple runs inside one writer Tx; existing r
 unchanged, supplied defaults validated, no lazy external callback. Unique partial
 lookup supports Eq conjunctions; other partial lookup predicates explicitly reject.
 Native UNIQUE remains final authority. No expired key reuse before004.
+
+### Resource profiles (CORE-003 G0)
+
+Options.Resources validates Balanced(default:2 readers/cache1024KiB each/pending32),
+Edge(1 reader/cache512KiB/pending16), Server(4/cache4096KiB/pending64), Custom. Named
+Edge/Server reject conflicting explicit connection options; no durability change.
+Busy default100ms (1ms–1s), deadline5s (1ms–30s, busy≤deadline), auto-checkpoint1000
+(1–100000), cache64–65536KiB/connection, admission1–256, readers1–8. Core temp FILE,
+mmap0/FULL/FK/query-only roles verified on reuse. ResourceEstimate sums suggested
+caches and explicit1MiB workspace, excludes RSS/application/native/OS page cache.
+Record max64KiB, batch128/1MiB, results1000/1MiB; configurable lower bounds enforced.
+Pending includes active and waiting calls; reject overflow, never spawn queued workers.
+Reserve16MiB/warning-free64MiB/critical-free16MiB/WAL target64MiB/temp target16MiB
+are engineering targets, not reserved space or filesystem quota. No global memory/GC/
+umask/environment overrides. Native arm64/resources target qualification remains QA003.

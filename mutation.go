@@ -332,6 +332,9 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 		e = execBound(conn, "DELETE FROM "+q.binding.Physical+" WHERE id=?", q.id[:])
 		return current, e
 	}
+	if e = d.checkRecordSize(q.raw); e != nil {
+		return zero, e
+	}
 	raw, e := canonicalCandidate(q.raw, q.binding.Def.Schema, q.kind == insertMutation)
 	if e != nil {
 		return zero, e
