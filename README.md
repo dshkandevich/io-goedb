@@ -43,7 +43,8 @@ Embedded document database for DVUE / IOFabric Go applications.
 - [Consolidated ADR Register — ADR-001–217](docs/architecture/ADR-REGISTER.md)
 - [Foundation Roadmap v2.2 (sprint batching)](docs/ROADMAP.md)
 - [EDB-FDN-001 — detailed specification / 6 checkpoints, 30 AC](docs/tasks/EDB-FDN-001.md)
-- [EDB-SPRINT-001 — Database Core & Storage](docs/tasks/EDB-SPRINT-001.md): CORE-001–004, four detailed step specifications/reports, one final sprint review; launch not authorized.
+- [EDB-SPRINT-001 — Database Core & Storage](docs/tasks/EDB-SPRINT-001.md): CORE-001–004, four detailed step specifications/reports, one final sprint review; in progress, see execution update.
+- [EDB-SPRINT-002 — Production Capabilities & Functional QA](docs/tasks/EDB-SPRINT-002.md): CORE-005–008 and QA-001–002, six step specifications/reports, one cumulative reviewer; requires Sprint 01 acceptance and separate launch.
 - [EDB-ARCH-REVIEW-001 — documentation-only architecture audit](docs/tasks/EDB-ARCH-REVIEW-001.md)
 - [Native Backup API / Embedded Backup Policy discussion](docs/architecture/BACKUP-API-DISCUSSION.md) — native backup/restore P0; optional managed backup policy accepted in ADR-209–211, details deferred.
 
