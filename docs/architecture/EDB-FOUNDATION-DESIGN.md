@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.2\
+**Версия:** 1.3\
 **Дата:** 2026-12-31\
 **Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.2 актуализирует v1.1 по ADR-141–151, сохраняя ADR-140.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.3 актуализирует v1.2 по ADR-152, сохраняя ADR-140–151.
 
 > Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
@@ -322,7 +322,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 151 IDs, 141 detailed ADR-011–151 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 152 IDs, 142 detailed ADR-011–152 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +340,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.2: ADR-140–151 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.3: ADR-140–152 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -1741,9 +1741,9 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–151; historical statuses preserved.
-- [Roadmap v1.2](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
-- [EDB-FDN-001 v2.1](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–152; historical statuses preserved.
+- [Roadmap v1.3](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
+- [EDB-FDN-001 v2.2](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
 - [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
 
 ## 32. ADR-140 — Final SQLite Driver Selection & Simplified Qualification
@@ -1752,6 +1752,10 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 33. ADR-141–151 — Database Format / System Catalog / UUIDv7 / Ownership / ioedb-cli
 
-**ACCEPTED (Owner).** Normative details in [ADR-141–151](ADR-141-151.md), superseding older conflicting proposals (especially arbitrary string RecordID, file-only open and unresolved ownership). Strict UUIDv7 for all service entity IDs with standard BLOB16 physical representation; domain keys independent; opaque revisions are not service IDs. Format marker + minimal catalog, actual required capabilities, stable private managed directory, permanent OS owner.lock, basic lifecycle and per-Database maintenance admission seam in FDN. Full catalog/manifest, codec/fingerprint, index/backup/migrations per Core; no root multi-owner server. ioedb-cli interactive query/meta/admin console after Core; exact language/task separately approved. Description semantics beyond existing optional metadata remain open for discussion. FDN v2.1 has 6 checkpoints, 30 AC; no independent PoC or technical PASS.
+**ACCEPTED (Owner).** Normative details in [ADR-141–151](ADR-141-151.md), superseding older conflicting proposals (especially arbitrary string RecordID, file-only open and unresolved ownership). Strict UUIDv7 for all service entity IDs with standard BLOB16 physical representation; domain keys independent; opaque revisions are not service IDs. Format marker + minimal catalog, actual required capabilities, stable private managed directory, permanent OS owner.lock, basic lifecycle and per-Database maintenance admission seam in FDN. Full catalog/manifest, codec/fingerprint, index/backup/migrations per Core; no root multi-owner server. ioedb-cli interactive query/meta/admin console after Core; exact language/task separately approved. Description semantics resolved by ADR-152 below. FDN v2.2 has 6 checkpoints, 30 AC; no independent PoC or technical PASS.
+
+## 34. ADR-152 — Description & Descriptive Metadata Policy
+
+**ACCEPTED (Owner).** [ADR-152](ADR-152.md) is normative: optional plain bounded UTF-8 descriptions at Database/Namespace/Collection/Schema/Field/Index/Migration; optional Backup description; no service Description on Record Envelope. Descriptive properties excluded from structural compatibility/fingerprint/record revisions. Explicit catalog metadata changes update CatalogRevision, not SchemaVersion; no ordinary Open/Register mutation, no immutable history rewrite. Typed Inspect and future ioedb-cli, export policy and artifact integrity preserved. FDN minimal optional Database Description covered by existing 30 AC; remaining entities in existing Core tasks. Unified Mutation Pipeline is next design discussion (not accepted/new implementation scope).
 
 **End of document.**

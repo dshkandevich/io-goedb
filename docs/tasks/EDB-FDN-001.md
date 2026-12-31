@@ -1,14 +1,14 @@
 # EDB-FDN-001 — Foundation implementation (ncruces)
 
-Date: 2026-12-31. Version: 2.1. Status: **AUTHORIZED / NOT STARTED** (owner selected ncruces and requested transition to development). Technical acceptance: NOT RUN. Owner Acceptance of implementation: PENDING.
+Date: 2026-12-31. Version: 2.2. Status: **AUTHORIZED / NOT STARTED** (owner selected ncruces and requested transition to development). Technical acceptance: NOT RUN. Owner Acceptance of implementation: PENDING.
 
-Authority: [ADR-140](../architecture/ADR-140.md) overrides comparative qualification and former v1.0 design-only scope. [Foundation Design](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md), [Roadmap](../ROADMAP.md). [ADR-141–151](../architecture/ADR-141-151.md) are normative for format, UUIDv7 identity, managed directory, exclusive ownership, lifecycle and future CLI. No separate PoC or Engine Gate.
+Authority: [ADR-140](../architecture/ADR-140.md) overrides comparative qualification and former v1.0 design-only scope. [Foundation Design](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md), [Roadmap](../ROADMAP.md). [ADR-141–151](../architecture/ADR-141-151.md) are normative for format, UUIDv7 identity, managed directory, exclusive ownership, lifecycle and future CLI. [ADR-152](../architecture/ADR-152.md) governs optional descriptive metadata. No separate PoC or Engine Gate.
 
 ## 1. Goal and scope
 
 Deliver reusable, buildable Go foundation in this repository, using SQLite via `github.com/ncruces/go-sqlite3` as the sole driver, CGO-free Linux amd64/arm64. Do not write a disposable prototype: internal engine and tests are retained by Core. Root mandatory IOFabric dependency: `go-ioerrors` only. No driver registry, generic storage abstraction, custom VFS, modernc, bbolt or benchmark tournament. No existing product changes or public release.
 
-FDN owns module/package layout, dependency pins, typed UUIDv7 identity generation/validation/serialization, format marker and minimal _ioedb_database catalog/bootstrap, capability compatibility, private managed directory, exclusive owner.lock, safe open/create/close and basic lifecycle/admission seam, connection policy, and small integration smoke for CRUD/Tx/concurrent read-write/restart/backup. Full catalog registries, schema fingerprints, advanced modes, migration/backup Manager and ioedb-cli remain later scope; optional Description policy is pending discussion. Full public Database/Namespace/Collection/Record, schema/CRUD begins CORE-001; indices/query/Tx/CAS CORE-002; resource management CORE-003; TTL CORE-004; encryption CORE-005; native Backup/Verify/Restore/Export/Import/Recovery CORE-006; migration CORE-007; optional adapters CORE-008. FDN native backup primitive is not a public Backup API or complete restore implementation. Do not expose a premature stable API or build scaffolding for speculative providers.
+FDN owns module/package layout, dependency pins, typed UUIDv7 identity generation/validation/serialization, format marker and minimal _ioedb_database catalog/bootstrap, capability compatibility, private managed directory, exclusive owner.lock, safe open/create/close and basic lifecycle/admission seam, connection policy, and small integration smoke for CRUD/Tx/concurrent read-write/restart/backup. Full catalog registries, schema fingerprints, advanced modes, migration/backup Manager and ioedb-cli remain later scope; minimal optional Database Description per ADR-152 only; full descriptive metadata across other catalog descriptors later. No public metadata manager. Full public Database/Namespace/Collection/Record, schema/CRUD begins CORE-001; indices/query/Tx/CAS CORE-002; resource management CORE-003; TTL CORE-004; encryption CORE-005; native Backup/Verify/Restore/Export/Import/Recovery CORE-006; migration CORE-007; optional adapters CORE-008. FDN native backup primitive is not a public Backup API or complete restore implementation. Do not expose a premature stable API or build scaffolding for speculative providers.
 
 Use repository's actual module naming convention and verified released go-ioerrors module path (do not guess a private import, do not use permanent replace). If no canonical EDB module path is available, propose repository-derived path and document it before creating go.mod; if conflict with organization convention, stop for owner. Pin compatible released Go/driver versions and checksum graph. Establish actual SQLite version/source ID and required compile capability, including upstream WAL-reset fix lineage; if not verifiable, block only affected work and report. Do not claim security superiority or power-loss durability from smoke.
 
@@ -20,7 +20,7 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 
 | ID | Acceptance criterion and evidence |
 | --- | --- |
-| FDN-AC-01 | Pre-sync recorded: repo/branch/starting HEAD, clean or unrelated changes preserved; ADR-140–151 and roadmap scope confirmed. |
+| FDN-AC-01 | Pre-sync recorded: repo/branch/starting HEAD, clean or unrelated changes preserved; ADR-140–152 and roadmap scope confirmed. |
 | FDN-AC-02 | Root Go module and package/internal layout exist; chosen canonical path/toolchain documented, no release tag or premature stable API. |
 | FDN-AC-03 | Exact released ncruces and go-ioerrors versions pinned, go.sum/module graph verified; no permanent replace, alternative drivers or optional IOFabric SDKs in root graph. |
 | FDN-AC-04 | Record SQLite upstream/fix provenance and license/source references; basic dependency and version verification succeeds; no fabricated runtime identity. |
@@ -34,7 +34,7 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 | FDN-AC-06 | Explicit Create/Open use private managed Database directories, with one active database.edb, native sidecars and stable owner.lock; validate local ownership/paths/identity, missing/existing semantics and fail closed for corrupt/invalid input; no silent create/reset on Open or overwrite on Create. |
 | FDN-AC-07 | Verify WAL and synchronous=FULL on managed role connections including fresh/recycled connections; bounded busy/context policy, foreign_keys where applicable, one managed writer and bounded readers. No durability relaxation. |
 | FDN-AC-08 | Close drains admissions, releases owned connections/resources before OS owner lock, handles errors and prohibits use after close; root error semantics use go-ioerrors, no raw secret/path leakage on public boundary; test valid and invalid life cycle. |
-| FDN-AC-26 | Atomic minimal catalog/bootstrap with fixed documented ioEDB application_id, DatabaseID and StorageGenerationID UUIDv7, format/version metadata and actual required capabilities; verified reopen preserves identity. Foreign SQLite, incompatible format/unknown required capability and incomplete catalog rejected without mutation/reset. |
+| FDN-AC-26 | Atomic minimal catalog/bootstrap with fixed documented ioEDB application_id, DatabaseID and StorageGenerationID UUIDv7, format/version metadata and actual required capabilities; verified reopen preserves identity and optional bounded Database Description; omitted/empty is valid, description has no structural compatibility semantics. Foreign SQLite, incompatible format/unknown required capability and incomplete catalog rejected without mutation/reset. |
 
 ### G2 / FDN-C02 — Minimal permanent integration tests
 
@@ -74,7 +74,7 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 | FDN-AC-22 | Map all 30 AC to actual evidence and dispositions; old PoC functional coverage mapped to Core/QA per ADR-140; no skipped mandatory checks marked PASS. |
 | FDN-AC-23 | Final cumulative review confirms task scope, no secret/fixture DB/binary tracked, clean diff, valid links, all applicable deterministic checks; commits and remote provenance preserved. |
 | FDN-AC-24 | Publish on authorized branch, verify remote HEAD and files, clean worktree (or disclose preserved unrelated edits); issue REPORT with status and Owner Acceptance PENDING; stop before CORE-001. |
-| FDN-AC-30 | Document managed directory/lock lifetime, format/UUIDv7 and actual capability/lifecycle boundaries; preserve no automatic restore and library-mediated access. Trace ADR-141–151 to FDN/Core/optional CLI, with no deferred feature claimed implemented. |
+| FDN-AC-30 | Document managed directory/lock lifetime, format/UUIDv7, descriptive vs structural metadata and actual capability/lifecycle boundaries; preserve no automatic restore and library-mediated access. Trace ADR-141–152 to FDN/Core/optional CLI, with no deferred feature claimed implemented. |
 
 ## 3. Deliverables and acceptance
 

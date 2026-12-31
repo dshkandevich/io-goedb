@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.2
+# go-ioedb — Consolidated ADR Register v1.3
 
-Date 2026-12-31. Source: [Foundation Design v1.2](EDB-FOUNDATION-DESIGN.md). **151 unique IDs, ADR-001 through ADR-151, no gaps.** ADR-011–151 accepted by owner (141); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v1.3](EDB-FOUNDATION-DESIGN.md). **152 unique IDs, ADR-001 through ADR-152, no gaps.** ADR-011–152 accepted by owner (142); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -22,6 +22,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-130–139 | Historical Engine Qualification (comparison superseded) | §30 |
 | [ADR-140](ADR-140.md) | Final selection and direct implementation | [ADR-140](ADR-140.md) / §32 |
 | ADR-141–151 | Format/catalog/UUIDv7/ownership/interactive CLI | [ADR-141–151](ADR-141-151.md) / §33 |
+| [ADR-152](ADR-152.md) | Description & descriptive metadata | §34 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -261,7 +262,15 @@ Original decisions preserved; comparative clauses superseded by ADR-140. Non-com
 | ADR-150 | Unified per-Database maintenance/admission and drain boundary, no global mutex or speculative scheduler | ACCEPTED |
 | ADR-151 | ioedb-cli interactive query/meta/admin console through public APIs; separate syntax/task after Core; optional future active-owner transport | ACCEPTED |
 
-Normative details: [ADR-141–151](ADR-141-151.md). Description expansion/policy remains open discussion; no additional FDN scope.
+Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved in ADR-152 below.
+
+## ADR-152 — Description & Descriptive Metadata (§34)
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-152 | Optional bounded description on catalog descriptors, not Record Envelope; descriptive metadata excluded from structural fingerprint, explicit catalog edit; immutable historical artifacts; typed Inspect/CLI | ACCEPTED |
+
+[Normative details](ADR-152.md).
 
 ## Separate P1 / research decisions
 
