@@ -1,8 +1,8 @@
 # EDB-FDN-001 — Foundation implementation (ncruces)
 
-Date: 2026-12-31. Version: 2.2. Status: **AUTHORIZED / NOT STARTED** (owner selected ncruces and requested transition to development). Technical acceptance: NOT RUN. Owner Acceptance of implementation: PENDING.
+Date: 2026-12-31. Version: 2.3. Status: **AUTHORIZED / NOT STARTED** (owner selected ncruces and requested transition to development). Technical acceptance: NOT RUN. Owner Acceptance of implementation: PENDING.
 
-Authority: [ADR-140](../architecture/ADR-140.md) overrides comparative qualification and former v1.0 design-only scope. [Foundation Design](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md), [Roadmap](../ROADMAP.md). [ADR-141–151](../architecture/ADR-141-151.md) are normative for format, UUIDv7 identity, managed directory, exclusive ownership, lifecycle and future CLI. [ADR-152](../architecture/ADR-152.md) governs optional descriptive metadata. No separate PoC or Engine Gate.
+Authority: [ADR-140](../architecture/ADR-140.md) overrides comparative qualification and former v1.0 design-only scope. [Foundation Design](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md), [Roadmap](../ROADMAP.md). [ADR-141–151](../architecture/ADR-141-151.md) are normative for format, UUIDv7 identity, managed directory, exclusive ownership, lifecycle and future CLI. [ADR-152](../architecture/ADR-152.md) governs optional descriptive metadata. [ADR-153–159](../architecture/ADR-153-159.md) accepts unified mutation pipeline; FDN only supplies existing internal transaction/lifecycle/admission seam, actual executor CORE-001/002. No separate PoC or Engine Gate.
 
 ## 1. Goal and scope
 
@@ -20,7 +20,7 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 
 | ID | Acceptance criterion and evidence |
 | --- | --- |
-| FDN-AC-01 | Pre-sync recorded: repo/branch/starting HEAD, clean or unrelated changes preserved; ADR-140–152 and roadmap scope confirmed. |
+| FDN-AC-01 | Pre-sync recorded: repo/branch/starting HEAD, clean or unrelated changes preserved; ADR-140–159 and roadmap scope confirmed. |
 | FDN-AC-02 | Root Go module and package/internal layout exist; chosen canonical path/toolchain documented, no release tag or premature stable API. |
 | FDN-AC-03 | Exact released ncruces and go-ioerrors versions pinned, go.sum/module graph verified; no permanent replace, alternative drivers or optional IOFabric SDKs in root graph. |
 | FDN-AC-04 | Record SQLite upstream/fix provenance and license/source references; basic dependency and version verification succeeds; no fabricated runtime identity. |
@@ -74,11 +74,11 @@ Pre-sync: inspect AGENTS.md/local rules, repository identity, branch, remote, HE
 | FDN-AC-22 | Map all 30 AC to actual evidence and dispositions; old PoC functional coverage mapped to Core/QA per ADR-140; no skipped mandatory checks marked PASS. |
 | FDN-AC-23 | Final cumulative review confirms task scope, no secret/fixture DB/binary tracked, clean diff, valid links, all applicable deterministic checks; commits and remote provenance preserved. |
 | FDN-AC-24 | Publish on authorized branch, verify remote HEAD and files, clean worktree (or disclose preserved unrelated edits); issue REPORT with status and Owner Acceptance PENDING; stop before CORE-001. |
-| FDN-AC-30 | Document managed directory/lock lifetime, format/UUIDv7, descriptive vs structural metadata and actual capability/lifecycle boundaries; preserve no automatic restore and library-mediated access. Trace ADR-141–152 to FDN/Core/optional CLI, with no deferred feature claimed implemented. |
+| FDN-AC-30 | Document managed directory/lock lifetime, format/UUIDv7, descriptive vs structural metadata and actual capability/lifecycle boundaries; preserve no automatic restore and library-mediated access. Trace ADR-141–159 to FDN/Core/optional CLI, with no deferred feature claimed implemented. |
 
 ## 3. Deliverables and acceptance
 
-Root go.mod/go.sum; minimal root package and internal implementation; persistent regression tests/fixtures (synthetic only); updated README/developer notes; `docs/reports/EDB-FDN-001.md` containing checkpoint results, 30 AC matrix, commands and reproducible evidence, exact pins/SQLite source ID, architecture matrix, limitations and Git provenance. Lightweight task status/checkpoint evidence may be kept in the same report; do not generate redundant qualification manifests. Keep large logs/artifacts outside Git.
+Root go.mod/go.sum; minimal root package and internal implementation (no public mutation framework, existing transaction seam suitable for CORE-001/002); persistent regression tests/fixtures (synthetic only); updated README/developer notes; `docs/reports/EDB-FDN-001.md` containing checkpoint results, 30 AC matrix, commands and reproducible evidence, exact pins/SQLite source ID, architecture matrix, limitations and Git provenance. Lightweight task status/checkpoint evidence may be kept in the same report; do not generate redundant qualification manifests. Keep large logs/artifacts outside Git.
 
 Technical PASS requires each mandatory AC satisfied as written (including honest conditional coverage labels in AC-18/19). Otherwise PARTIAL/FAIL/BLOCKED, with concrete blockers. No separate PoC, no exhaustive upstream test reproduction, no comparative metrics, no VM deployment, no tagging, no QA/P1/Core auto-launch. Full P0 conformance belongs to Core and QA; product-specific hardware/power claims require evidence on actual target. Owner Acceptance remains separate from technical status and Git publication.
 

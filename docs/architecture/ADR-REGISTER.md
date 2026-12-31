@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.3
+# go-ioedb — Consolidated ADR Register v1.4
 
-Date 2026-12-31. Source: [Foundation Design v1.3](EDB-FOUNDATION-DESIGN.md). **152 unique IDs, ADR-001 through ADR-152, no gaps.** ADR-011–152 accepted by owner (142); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v1.4](EDB-FOUNDATION-DESIGN.md). **159 unique IDs, ADR-001 through ADR-159, no gaps.** ADR-011–159 accepted by owner (149); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -23,6 +23,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | [ADR-140](ADR-140.md) | Final selection and direct implementation | [ADR-140](ADR-140.md) / §32 |
 | ADR-141–151 | Format/catalog/UUIDv7/ownership/interactive CLI | [ADR-141–151](ADR-141-151.md) / §33 |
 | [ADR-152](ADR-152.md) | Description & descriptive metadata | §34 |
+| ADR-153–159 | Unified Mutation Pipeline | [ADR-153–159](ADR-153-159.md) / §35 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -271,6 +272,20 @@ Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved 
 | ADR-152 | Optional bounded description on catalog descriptors, not Record Envelope; descriptive metadata excluded from structural fingerprint, explicit catalog edit; immutable historical artifacts; typed Inspect/CLI | ACCEPTED |
 
 [Normative details](ADR-152.md).
+
+## ADR-153–159 — Unified Mutation Pipeline (§35)
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-153 | Single internal authoritative ordinary mutation path; dedicated controlled maintenance paths reuse invariants | ACCEPTED |
+| ADR-154 | Typed internal operation, prepared independent checks, pinned transaction execution, poisoning and explicit outcomes | ACCEPTED |
+| ADR-155 | Transactional state-dependent guards and shared per-Database admission | ACCEPTED |
+| ADR-156 | Record envelope, stable UUIDv7 identity, revision and expiry semantics, no implicit no-op policy | ACCEPTED |
+| ADR-157 | Atomic validation/codec/encryption/index integration, no async inconsistency or plaintext fallback | ACCEPTED |
+| ADR-158 | Confirmed post-commit boundary, no replay/false success, future Watch/observer isolation | ACCEPTED |
+| ADR-159 | Restricted extension contracts, no arbitrary CRUD hooks or speculative middleware | ACCEPTED |
+
+[Normative details](ADR-153-159.md). No new FDN acceptance gates; actual executor in CORE-001/002.
 
 ## Separate P1 / research decisions
 

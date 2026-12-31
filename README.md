@@ -2,7 +2,7 @@
 
 Embedded document database for DVUE / IOFabric Go applications.
 
-**Status:** DEVELOPMENT AUTHORIZED — ADR-140–152 accepted; EDB-FDN-001 implementation NOT STARTED. No separate PoC.
+**Status:** DEVELOPMENT AUTHORIZED — ADR-140–159 accepted; EDB-FDN-001 implementation NOT STARTED. No separate PoC.
 
 - Library name: `go-ioedb`; repository: `dshkandevich/io-goedb`.
 - SQLite + `github.com/ncruces/go-sqlite3`: selected sole production driver; implementation/verification pending.
@@ -23,13 +23,14 @@ Embedded document database for DVUE / IOFabric Go applications.
 - Final SQLite Driver Selection (ADR-140): accepted; direct implementation authorized.
 - Database Format / System Catalog / UUIDv7 Identity / Managed Ownership / Interactive CLI (ADR-141–151): accepted; FDN owns minimum foundation, not CLI implementation.
 - Description & Descriptive Metadata (ADR-152): accepted; optional catalog documentation, no structural fingerprint changes.
+- Unified Mutation Pipeline (ADR-153–159): accepted; one authoritative mutation path, Core implementation, no speculative middleware.
 
 ## Architecture
 
-- [Foundation Design v1.3 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
-- [Consolidated ADR Register — ADR-001–152](docs/architecture/ADR-REGISTER.md)
-- [Foundation Roadmap v1.3](docs/ROADMAP.md)
+- [Foundation Design v1.4 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+- [Consolidated ADR Register — ADR-001–159](docs/architecture/ADR-REGISTER.md)
+- [Foundation Roadmap v1.4](docs/ROADMAP.md)
 - [EDB-FDN-001 — detailed specification / 6 checkpoints, 30 AC](docs/tasks/EDB-FDN-001.md)
 - [Native Backup API / Embedded Backup Policy discussion](docs/architecture/BACKUP-API-DISCUSSION.md) — native backup/restore P0; optional managed backup policy for later discussion.
 
-[ADR-152 — Description & Metadata](docs/architecture/ADR-152.md). [ADR-141–151 — Database Format & Ownership](docs/architecture/ADR-141-151.md). [ADR-140 — Final driver selection](docs/architecture/ADR-140.md). No Go module, driver pin or release has been initialized yet. EDB-FDN-001 is authorized; subsequent stages require separate approval.
+[ADR-153–159 — Unified Mutation Pipeline](docs/architecture/ADR-153-159.md). [ADR-152 — Description & Metadata](docs/architecture/ADR-152.md). [ADR-141–151 — Database Format & Ownership](docs/architecture/ADR-141-151.md). [ADR-140 — Final driver selection](docs/architecture/ADR-140.md). No Go module, driver pin or release has been initialized yet. EDB-FDN-001 is authorized; subsequent stages require separate approval.
