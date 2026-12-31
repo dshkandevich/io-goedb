@@ -339,3 +339,10 @@ mutation or schema overwrite; sidecars may be maintained by SQLite under ownersh
 Maintain(ctx,Optimize) is explicit bounded planner statistics work, not compaction.
 Vacuum/IncrementalVacuum/RebuildIndexes fail until verified backup/configuration/
 exclusive migration prerequisites exist. Freelist reuse remains native default.
+
+CORE-003 lifecycle: native auto-checkpoint stays within managed writer; explicit
+maintenance drains with ordinary operations before owner release. No detached worker
+until TTL004. Timeout preserves ownership and retryable Close. Internal FDN native
+backup estimate separately includes one target connection/cache suggestion2000KiB
+and16×4096 page workspace; these estimates exclude native/Go overhead and are not
+hard memory caps or full public Backup qualification.

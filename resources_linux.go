@@ -99,13 +99,15 @@ func normalizeOptions(o Options) (Options, error) {
 // ResourceEstimate reports suggested managed caches plus explicit operation workspace.
 // It excludes Go runtime/application heap, native allocations, RSS and OS page cache.
 type ResourceEstimate struct {
-	Connections                                  int
-	SuggestedCacheBytes, OperationWorkspaceBytes uint64
-	TempTargetBytes                              uint64
+	AdditionalBackupConnections                            int
+	BackupCacheEstimateBytes, BackupWorkspaceEstimateBytes uint64
+	Connections                                            int
+	SuggestedCacheBytes, OperationWorkspaceBytes           uint64
+	TempTargetBytes                                        uint64
 }
 
 func (d *Database) ResourceEstimate() ResourceEstimate {
-	return ResourceEstimate{d.readers + 1, uint64(d.readers+1) * uint64(d.resources.Connections.CacheKiB) * 1024, d.resources.WorkspaceBytes, d.resources.TempTargetBytes}
+	return ResourceEstimate{Connections: d.readers + 1, SuggestedCacheBytes: uint64(d.readers+1) * uint64(d.resources.Connections.CacheKiB) * 1024, OperationWorkspaceBytes: d.resources.WorkspaceBytes, TempTargetBytes: d.resources.TempTargetBytes, AdditionalBackupConnections: 1, BackupCacheEstimateBytes: 2000 * 1024, BackupWorkspaceEstimateBytes: 16 * 4096}
 }
 func (d *Database) transactionTimeout() time.Duration { return d.resources.Connections.Timeout }
 func (d *Database) checkRecordSize(raw []byte) error {

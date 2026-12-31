@@ -83,3 +83,28 @@ func TestResourceAdmissionAndConnectionReuse(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestNativeInterruptAndConnectionReuse(t *testing.T) {
+	ctx := context.Background()
+	d, c, _, _ := basicDatabase(t)
+	bounded, cancel := context.WithTimeout(ctx, 5*time.Millisecond)
+	defer cancel()
+	e := d.engine.Read(bounded, func(conn *sqlite3.Conn) error {
+		s, _, e := conn.Prepare("WITH RECURSIVE x(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM x WHERE n<1000000000) SELECT sum(n) FROM x")
+		if e != nil {
+			return e
+		}
+		defer s.Close()
+		s.Step()
+		return s.Err()
+	})
+	if !errors.Is(e, context.DeadlineExceeded) {
+		t.Fatal("native interrupt lost context", e)
+	}
+	if _, e = c.Insert(ctx, basicModel{Name: "after interrupt"}, InsertOptions{}); e != nil {
+		t.Fatal("writer reuse", e)
+	}
+	if _, e = c.Find(ctx, Select(All())); e != nil {
+		t.Fatal("reader reuse", e)
+	}
+}

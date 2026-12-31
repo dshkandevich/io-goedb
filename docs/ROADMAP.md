@@ -94,3 +94,5 @@ Execution update 2026-12-31: Owner explicitly launched all of Sprint 01. CORE-00
 Sprint 01 execution: CORE-001 TECHNICAL PASS (G0–G4, 24/24 AC), [report](reports/EDB-CORE-001.md); publication verified before CORE-002. CORE-002 next IN PROGRESS after publication; CORE-003/004 pending. Owner Acceptance PENDING AT SPRINT LEVEL.
 
 CORE-002 TECHNICAL PASS (27/27 AC), [report](reports/EDB-CORE-002.md); CORE-003 next after verified publication. CORE-004 pending; Sprint 01 remains IN PROGRESS / Owner Acceptance PENDING.
+
+CORE-003 TECHNICAL PASS (20/20 AC), [report](reports/EDB-CORE-003.md); CORE-004 next after verified publication. Sprint 01 remains IN PROGRESS / Owner Acceptance PENDING.
