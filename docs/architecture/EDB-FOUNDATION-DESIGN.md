@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.9\
+**Версия:** 0.10\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL и Resource Management; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия, Schema & Type System, Index Management, Query Engine, Transactions, TTL, Resource Management и Watch; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.9 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.10 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Watch / ChangeSet / Notifications (раздел 25), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Migrations / Versioning (раздел 26), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -523,8 +523,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 6. Transactions / Concurrency / CAS / Batch — ACCEPTED (ADR-050–059).
 7. TTL / Expiration / Cleanup — ACCEPTED (ADR-060–069).
 8. RAM / Disk / Page Cache / WAL / Checkpoint / Maintenance — ACCEPTED (ADR-070–079); RAM-only — отдельный P1.
-9. Watch / ChangeSet / Notifications — PROPOSED (раздел 25).
-10. Migrations / versioning.
+9. Watch / ChangeSet / Notifications — ACCEPTED (ADR-080–089); Watch — отдельный P1.
+10. Migrations / Versioning — PROPOSED (раздел 26).
 11. Security / encryption / secret integration.
 12. Backup / Restore / logical export / recovery.
 13. IOFabric integration (go-ioresource и другие библиотеки).
@@ -1252,9 +1252,9 @@ References: [SQLite PRAGMA](https://www.sqlite.org/pragma.html), [WAL](https://w
 Next: Watch / ChangeSet / Notifications (раздел 25).
 
 
-## 25. Watch / ChangeSet / Notifications — архитектурное предложение
+## 25. Watch / ChangeSet / Notifications — согласованная архитектура
 
-Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: §4 P1, §9, ADR-013–014/018/020–021, ADR-050–059, ADR-060–069, ADR-070–079. Предлагается сохранить Watch как P1 после базовой квалификации: P0 только фиксирует внутреннюю границу confirmed commit, rollback/unknown outcome и возможность дальнейшего подключения notifications без изменения CRUD/Tx semantics. До включения P1 не собирать журналы изменений и не создавать очереди/воркеры ради будущих подписок. Не менять scope EDB-CORE-006 без отдельного планирования.
+Дата: 2026-12-31. Статус: ACCEPTED — владелец явно утвердил все ADR-080–089; Watch закреплён как отдельный P1-этап. Детали API и лимиты подлежат квалификации. Не разрешение на реализацию, PoC или спринты. Основа: §4 P1, §9, ADR-013–014/018/020–021, ADR-050–059, ADR-060–069, ADR-070–079. Watch сохраняется как P1 после базовой квалификации: P0 только фиксирует внутреннюю границу confirmed commit, rollback/unknown outcome и возможность дальнейшего подключения notifications без изменения CRUD/Tx semantics. До включения P1 не собирать журналы изменений и не создавать очереди/воркеры ради будущих подписок. Не менять scope EDB-CORE-006 без отдельного планирования.
 
 ### 25.1. Purpose, boundaries and delivery semantics
 
@@ -1327,21 +1327,115 @@ Expiry at wall clock changes read visibility without write; no exact-time Watch 
 - TTL visibility before cleanup, consume/touch/cleanup races, expiry without physical deletion/notification; physical maintenance no user events. Sensitive data never serialized/logged; scope exposure checked in integrations.
 - Benchmark disabled vs enabled, 0/1/many subscribers, slow consumers, Tx burst & large batch, bounded queue/capture/matching memory, CPU/writer p95/p99 overhead and cancellation/shutdown. Acceptance thresholds and numerical defaults set in EDB-FDN-001/qualification, not guessed here. No runtime tests/PoC yet.
 
-### 25.8. Proposed ADRs
+### 25.8. Accepted ADRs
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| ADR-080 | Process-local optional Watch/ChangeSet P1; P0 commit integration boundary only, not durable CDC/event bus | PROPOSED |
-| ADR-081 | Confirmed post-commit publication, discard rollback, unknown outcome -> resync; notification failure cannot change confirmed commit | PROPOSED |
-| ADR-082 | Per-Database runtime epoch and local commit ordering/sequence; no resume, history or cross-DB ordering | PROPOSED |
-| ADR-083 | Atomic metadata-only net ChangeSet per transaction with explicit filtered projection and scope invalidation for oversized/ambiguous detail | PROPOSED |
-| ADR-084 | Stable-ID Database/Namespace/Collection/Record subscription scope, default coalesced invalidation and opt-in detailed Changes; typed local pull API | PROPOSED |
-| ADR-085 | Bounded capture, queues, subscriptions and dispatch; nonblocking producer, explicit sticky resync on loss; no silent drop of detail | PROPOSED |
-| ADR-086 | Subscribe-before-read reconciliation, dirty generation, fresh snapshot on resync/reopen; no exact snapshot/stream barrier or durable cursor | PROPOSED |
-| ADR-087 | TTL visibility independent of Watch; Expired only on confirmed cleanup; structural changes invalidate and physical maintenance is silent | PROPOSED |
-| ADR-088 | Subscription lifecycle, cancellation, shutdown, scope and payload privacy, bounded diagnostics and qualification | PROPOSED |
-| ADR-089 | Business reconciliation and durable outbox owned by application; optional IOFabric adapters, no built-in reliable delivery/network broker | PROPOSED |
+| ADR-080 | Process-local optional Watch/ChangeSet P1; P0 commit integration boundary only, not durable CDC/event bus | ACCEPTED |
+| ADR-081 | Confirmed post-commit publication, discard rollback, unknown outcome -> resync; notification failure cannot change confirmed commit | ACCEPTED |
+| ADR-082 | Per-Database runtime epoch and local commit ordering/sequence; no resume, history or cross-DB ordering | ACCEPTED |
+| ADR-083 | Atomic metadata-only net ChangeSet per transaction with explicit filtered projection and scope invalidation for oversized/ambiguous detail | ACCEPTED |
+| ADR-084 | Stable-ID Database/Namespace/Collection/Record subscription scope, default coalesced invalidation and opt-in detailed Changes; typed local pull API | ACCEPTED |
+| ADR-085 | Bounded capture, queues, subscriptions and dispatch; nonblocking producer, explicit sticky resync on loss; no silent drop of detail | ACCEPTED |
+| ADR-086 | Subscribe-before-read reconciliation, dirty generation, fresh snapshot on resync/reopen; no exact snapshot/stream barrier or durable cursor | ACCEPTED |
+| ADR-087 | TTL visibility independent of Watch; Expired only on confirmed cleanup; structural changes invalidate and physical maintenance is silent | ACCEPTED |
+| ADR-088 | Subscription lifecycle, cancellation, shutdown, scope and payload privacy, bounded diagnostics and qualification | ACCEPTED |
+| ADR-089 | Business reconciliation and durable outbox owned by application; optional IOFabric adapters, no built-in reliable delivery/network broker | ACCEPTED |
 
-Next: approve Watch / ChangeSet / Notifications, then Migrations / Versioning.
+Next: Migrations / Versioning (раздел 26).
+
+
+## 26. Migrations / Versioning — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не разрешение на реализацию, PoC или спринты. Основа: ADR-011–023, ADR-024–030, ADR-031–039, ADR-040–049, ADR-050–059, ADR-060–069, ADR-070–079, ADR-080–089. Migration Manager is P0 for bounded, explicit, exclusive, atomic steps; resumable large migrations are a separate proposed P1 stage, not a prerequisite for small embedded deployments. SQLite remains sole authoritative storage. No ORM, own storage engine, generic SQL migration runner, always-on dual-write, automatic destructive repair or mixed-schema lazy migration.
+
+### 26.1. Independent version axes and compatibility
+
+| Axis | Scope / meaning |
+| --- | --- |
+| LibraryVersion | Go module SemVer / public API; not on-disk compatibility by itself |
+| EngineVersion | Pinned modernc / SQLite build and supported capabilities; not application schema |
+| SystemFormatVersion | One Database, canonical internal catalog, envelope and physical-format contract |
+| CollectionSchemaVersion | Per stable CollectionID, logical persisted descriptor version and fingerprint |
+| IndexManifestVersion | Per collection index descriptor set, fingerprint; per-index stable ID/version as needed |
+| CodecID + CodecVersion | Persisted versioned wire/normalization contract; no silent substitution |
+| Record.SchemaVersion | Persisted envelope identifying payload schema; all visible physical rows match active descriptor after qualified migration |
+| Record.Revision | Opaque CAS, not schema/version counter |
+| ApplicationVersion / DomainVersion | Owned by application; not a storage compatibility decision |
+| MigrationID + plan fingerprint | Stable identity of an applied transition, not schema version or module release |
+
+DatabaseID and CollectionID stable across normal migrations, independent of names/files, no format change from Go package or field rename with unchanged JSON contract. Format and schema versions monotonic for ordinary forward transitions, explicit ordered supported paths (no guessing/silent integer increment or overflow). Exact version/fingerprint match at typed registration, including codec and index contracts; equal version with different fingerprint is drift, not an upgrade. Index-only transition increments index manifest, need not change logical payload schema. Version changes are explicit, not tied to every library release. Catalog is authoritative for versions; any SQLite header marker (application_id/user_version candidates) may be used for bounded recognition/bootstrap with consistency checks only, no duplicate competing authority. Library publishes compatibility matrix (reader/writer format, supported migration paths, engine capabilities, feature gates) per release; pin driver and validate capabilities. Scope normal Open to known supported format and lifecycle; exact descriptor at Register/OpenCollection. Older format requiring upgrade -> typed MigrationRequired, future/unknown format -> UnsupportedFormat, descriptor collision -> SchemaMismatch/SchemaDrift, unfinished migration -> MaintenanceRequired. No ordinary reads/writes of unsupported state; limited read-only Inspect may expose only recognized safe metadata; unknown layout must not be interpreted by guessing. Read-only mode cannot bypass schema compatibility. No silent create/reset, implicit migration, index rebuild, default insertion, codec upgrades, PRAGMA format rewrite or file replacement on normal Open.
+
+### 26.2. Migration types, classification and explicit API
+
+System migrations (internal built-in registry controlled by library, change SystemFormatVersion), collection schema migrations (application-supplied descriptor/transform), index-only migrations (typed index management), and explicit combined multi-collection steps in same Database. Application owns semantic transforms and domain invariants. No cross-Database atomic transition. A sequence of steps is not a single atomic migration unless explicitly composed and budgeted into one transaction; each completed step remains committed if subsequent step fails, Database unavailable to normal app until target compatible state or approved recovery.
+
+| Change | Candidate execution |
+| --- | --- |
+| Go rename / package move, same canonical JSON contract | No migration |
+| Logical Namespace/Collection rename | Explicit catalog operation, stable ID, no payload rewrite |
+| Optional field added with valid existing payloads | Explicit descriptor/envelope version transition, no JSON payload rewrite if source validation proves compatibility; envelope stamping as needed |
+| Required field/default, JSON key rename, type/codec change, split/merge | Explicit typed transform with declared source/target descriptors, validate every retained row |
+| Tighten required/nullable/constraints, normalization or unique index | Validate existing values and collisions; no silent data fix/deletion |
+| Add/remove/rename/rebuild index | Explicit index plan; enforce native invariants; no automatic removal of uniqueness |
+| Remove field/collection, irreversible transform | Mark destructive, explicit approval independent of ordinary apply; verified backup, impact report |
+| Internal catalog/envelope/physical format | Library-owned supported step; transactional engine operations only in P0; nontransactional physical maintenance separate |
+
+Separate Migration Builder/Registry from Schema Builder. Candidate typed API: Inspect(ctx, path), Plan(ctx, targetManifest, registry), Apply(ctx, approvedPlan, options), Status/History, Verify(ctx, planID). These are illustrative, not final signatures. Explicit migration lifecycle through dedicated maintenance open/handle, not ordinary CRUD callback or Open auto-upgrade option. Plan immutable and binds DatabaseID, exact source format/catalog/schema/index/codec fingerprints, target, ordered step IDs, transform contract IDs/versions, action classification, estimated row/byte/space budget, backup requirement, irreversible flags. Fingerprint canonical plan and descriptors using versioned algorithm. A transform ID/version and optional verified artifact/build identity track deployed code, do not claim a hash of metadata proves equivalence of arbitrary Go function behavior; never fingerprint function pointers. Reuse migration ID with changed definition is conflict, no edit of applied historical migration. Any changed source or target plan invalidates prior approval. Application bundles transforms explicitly in binary, no arbitrary SQL/script download or injection, no public generic SQL executor.
+
+### 26.3. Preflight, exclusive lifecycle and readiness
+
+Proposed sequence: Inspect -> Plan/DryRun -> approve plan -> exclusive admission/quiesce -> revalidate exact source and current data under ownership -> create/verify consistent recovery artifact -> Apply -> Verify -> normal Open/register target -> Ready. DryRun is read-only, reports estimated workspace/records, index conflicts, validation failures, required backup, affected scopes, reversibility, locks and expected downtime, errors redacted. DryRun is not proof of success; data can change prior to exclusive admission, repeat correctness checks in actual migration. No dry-run mutation of target or production metadata; optional rehearsal on isolated verified backup copy separately named and owned.
+
+P0 exclusive whole-Database maintenance window, including schema/index-only steps. Stop new normal transaction admission, drain bounded active reads/writes (or fail/cancel per existing lifecycle), stop TTL cleanup, checkpoint/backup jobs as applicable; one controlled owner; do not hold writer across arbitrary user callbacks or external IO except specifically bounded migration transform contract. No concurrent independently opened process writing or reading incompatible schema: require verified supported ownership/fencing protocol of deployment, reject if exclusivity cannot be established; a process-local mutex does not prove cross-process exclusivity. No rolling mixed-version writes against same file, no file lock bypass or manually deleting lock/WAL sidecar. Separate independent Databases remain operational within resource budget. Stale collection handles, compiled queries, cached descriptors/codecs and pagination cursors invalidated by schema/manifest generation; normal readiness withheld until target registered/verified. Watch P1: terminate affected subscriptions or publish scope invalidation only after known commit, restart subscribers with fresh read; no fabricated per-row events for internal rewrite. Exclusive mode and system format compatibility apply even when Watch disabled.
+
+### 26.4. P0 atomic bounded execution
+
+One logical migration step = one managed SQLite transaction where supported (including user record transforms, envelope, indexes, catalog descriptor/version switch and applied ledger entry). Prepare DDL plan and validate source/fingerprints under admission, deterministic stable traversal in bounded pages inside transaction, validate target strict JSON/codec/constraints, update projections, validate uniqueness and invariants, write target metadata and applied history as one atomic commit. Do not retain all docs in RAM. Streaming pages within one Tx bound memory but not WAL/disk/time, enforce explicit MaxMigrationRows/Bytes/Duration/peak workspace/admission limits and operator plan, measure with actual datasets. If beyond qualified atomic budget, refuse before mutation or rollback; do not split silently, weaken durability or disable constraints. Larger workloads can use separately designed P1 or explicit application-managed offline export/import with its own acceptance protocol (not equivalent to transparent atomic migration). Table rebuild when necessary uses controlled internal staging, native constraints and qualified transactional cutover with old table retained until successful atomic transition; exact SQLite DDL and index-name strategy verified on pinned driver. Nontransactional operations (such as physical format changes requiring separate maintenance) excluded from atomic step; separately planned and recovery-tested. Do not put unrelated VACUUM/checkpoint or external effects in transaction. No arbitrary callbacks/network/side effects in transforms, no automatic retries; transform is deterministic typed/pure bounded function, inputs source document/envelope, migration-scoped explicit fixed parameters/time if required. Validate malformed source and sensitive data safely, never skip failed record or drop unknown fields without declared transformation. All included physical rows validated/stamped; no committed mixed document schemas in P0, no lazy read rewrite.
+
+### 26.5. Record metadata, CAS, TTL and constraints
+
+Preserve Database/Namespace/Collection/Record IDs, incarnation and CreatedAt for retained records. Preserve exact absolute ExpiresAt unless explicitly authorized domain migration with separately stated TTL rules; default TTL/new insert policy must not run on existing rows. Previously expired rows must not become visible through migration: default preserve physical expired rows, transform/stamp as needed, enforce same read visibility and unique semantics; if plan explicitly purges eligible expired rows, use prior TTL guard/qualified clock and report purge, never revive or silently delete a malformed row by treating it as expired. Security-sensitive clock policy unchanged. No resurrection due to restore (separate recovery discussion).
+
+For every row whose payload or envelope schema/TTL metadata is rewritten, allocate fresh opaque Revision; UpdatedAt = declared migration UTC time for actual logical payload/TTL changes, preserve UpdatedAt for purely mechanical schema/envelope stamping or physical layout rewrite so business update timestamp not fabricated. Migration ledger carries separate migration time; Revision can change without UpdatedAt. Unchanged rows in pure index/namespace rename or layout-only transition retain Revision and timestamps. Schema/manifest generation invalidates stale handles/cursors, and to prevent stale CAS from old schema use schema-bound mutation precondition at typed handle/request boundary plus fresh token on rewritten rows; no old-schema CAS across version switch even if payload equal. Do not equate CAS with domain revision. Record split/merge/new identity is application-specific explicitly destructive data migration, mapping/ID creation and reference invariants declared; not ordinary automatic ID preservation exception. Cross-collection invariants may be validated within same step; no external resource side effects. Preserve source/target constraints as applicable, validate native indexes under target contract; new UNIQUE conflicts are explicit blockers, no "last wins", delete, merge or arbitrary normalization. Secret transformation must follow codec/encryption policy, no plaintext logging/history/temp artifacts beyond the qualified security contract.
+
+### 26.6. Migration ledger, outcome and recovery
+
+System catalog keeps immutable applied records: MigrationID, kind/scope, source and target versions/fingerprints, plan fingerprint, transform contract IDs/version, optional artifact identity, applied time, safe counts, duration, backup reference/verification state, result. Applied entry and target state committed together; no separate success flag from app log. No full payload, raw secret, arbitrary error text or unbounded per-row ledger. Failed attempt diagnostics separate bounded record/log, not proof of applied transition; ledger retention/size qualified (never prune information required for identity/compatibility). For P0, optional external attempt report not atomic; cannot mark APPLIED unless commit known/reconciled.
+
+- Before commit failure or known rollback -> source remains (for current step), verify and report; no automatic retry. If previous steps committed, report exact last confirmed version and keep maintenance.
+- Unknown commit outcome (I/O/timeout/cancel/crash) -> stop, quarantine maintenance path, reopen safely per existing recovery contract, compare actual descriptor/catalog/indexes and applied ledger against plan. Matching target + matching ledger with validated invariants -> applied; matching source + absence of applied record -> not applied; any divergent/ambiguous state -> BLOCKED, no automatic replay/reset/repair. Recovered result is not proof that caller previously got acknowledgement.
+- Committed but post-verification fails -> keep unavailable, no false rollback claim; operator recovery via verified backup or explicit corrective forward migration.
+- Cancellation honored within configured bounded work; commit classification inherited from Tx ADRs, cancellation after commit not reason to undo completed state.
+
+Mandatory verified consistent recovery artifact before persistent version-changing/structural migration (candidate per approved plan, coverage of entire DB including relevant WAL state, source identity/version, checksum/integrity and restore test evidence according to Backup/Restore block). No copying live main file alone. External destination ownership/available space and backup policy validated; if absent/unverified, refuse. Backup must represent exact source state after quiesce or proven equivalent; no concurrent drift. Destructive and irreversible transitions explicitly confirmed. Restore and in-place downgrade are not synonyms: default forward-only; rollback of uncommitted step via SQLite; after commit, recovery with pre-upgrade backup and matching old binary or explicit separately approved corrective forward step. Restoring snapshot may lose post-backup writes and resurrect security-sensitive state; restore generation/CAS and domain revocation/reconciliation handled in Backup/Restore and security blocks, not assumed safe from this ADR. No automatic reverse migration or decrementing versions, no downgrade compatibility implied by SemVer. For volatile RAM-only P1, separate export/recovery/loss policy must be qualified; no promise of persistent backup for ephemeral mode.
+
+### 26.7. P1 resumable large offline migration (separate proposal)
+
+When one atomic step cannot fit WAL/time/disk budget, candidate offline shadow generation inside same authoritative Database: persistent migration manifest/state machine, source immutable under exclusive maintenance ownership, copy/transform in bounded commits into inaccessible staging tables, progress checkpoint and row writes atomic per chunk, verify count/identity/constraints and full target validation, then short atomic cutover of active generation/catalog + applied record. Pre-cutover source remains authoritative; staging never exposed in ordinary queries, same CollectionID logically, physical generation explicitly cataloged. Old generation cleanup separate bounded controlled maintenance after verified cutover. No normal writes/reads against incomplete state, no dual-write, no mixed schemas, no cross-file atomic swap claim. Reopen detects manifest and remains maintenance-only; resume requires exact plan/transform artifact identity, source generation, validated progress, explicit operator authorization, idempotent chunk contract and qualified replay rules; ambiguous chunk state blocks until reconciled. Abort before cutover cleans only verified staging with source intact; after cutover no automatic rollback. Staging/disk/WAL amplification, duplicate constraints, TTL snapshot behavior, crash at every durable boundary, pending cleanup all qualified. Online expand/contract, rolling versions sharing file, multi-process CDC, concurrent dual-write migrations, arbitrary reverse transforms and zero-downtime upgrades outside initial scope.
+
+### 26.8. Qualification
+
+- Supported format matrix, future/old/incompatible versions, same-version fingerprint drift, unknown codecs/features, corrupted/foreign DB, failed Open no mutation/reset; read-only Inspect safe. Go rename stable JSON no migration; optional field, defaults, required constraints, rename/type/codec change, destructive field removal and index-only migration.
+- Atomic catalog + record + index + history, multi-collection step, multi-step partial progress exact reporting, duplicate migration ID conflict, stale plan/source/backup rejection, strict validation all rows including expired, uniqueness collision, metadata/CAS/TTL invariants, stale handle/cursor, watch invalidation only after commit.
+- Exclusive owner/admission/drain, competing process/handle, cancellation, concurrent TTL/backup/checkpoint, lock timeout, failed preflight, memory/disk/time limits, ENOSPC, crash before/during/after commit and unknown acknowledgement; no silent partial migration or false success. Reopen old/target binary and verification, isolated recovery rehearsal, restore-generation/security qualification separately.
+- Benchmark 1k/10k/100k+ and actual application data, metadata-only vs envelope stamp vs payload transform vs index rebuild, bounded RAM, peak WAL/DB/temp/backup/disk, elapsed/blocked time, read/write fitness after migration, failure injection pinned driver. Resource limits and acceptance thresholds set during EDB-FDN-001/PoC. P1 shadow migration separate gate with cutover/restart/abort/cleanup tests. No runtime tests, PoC, final signatures or numeric production limits approved here.
+
+### 26.9. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-090 | Independent library, engine, system format, collection schema, index manifest, codec and revision/version contracts | PROPOSED |
+| ADR-091 | Explicit compatibility matrix and fail-closed Open/Register/Inspect; no implicit upgrade/downgrade/reset | PROPOSED |
+| ADR-092 | Separate Migration Builder/Registry, immutable source/target-bound plan and typed deterministic transforms; system vs application responsibilities | PROPOSED |
+| ADR-093 | Read-only preflight/dry-run, exclusive Database maintenance admission, verified consistent recovery artifact and explicit destructive approval | PROPOSED |
+| ADR-094 | P0 bounded atomic migration step with catalog/records/indexes/ledger together; no implicit chunking/mixed schemas; explicit multi-step progress | PROPOSED |
+| ADR-095 | Preserve identity/CreatedAt/ExpiresAt, fresh Revision for rewritten payload/envelope; defined UpdatedAt, stale handle/cursor/CAS guards and strict target validation | PROPOSED |
+| ADR-096 | Immutable applied migration ledger, plan identity/fingerprint conflict detection and explicit outcome reconciliation; no automatic replay on unknown commit | PROPOSED |
+| ADR-097 | Forward-only default; rollback of uncommitted steps, validated restoration or separately approved correction after commit; no implicit downgrade | PROPOSED |
+| ADR-098 | Separate P1 resumable large offline shadow-generation migrations; no online mixed-schema/dual-write or rolling shared-file upgrade in initial scope | PROPOSED |
+| ADR-099 | Migration readiness/diagnostics and qualification across versions, resource limits, crash, compatibility and recovery; Watch integration only postcommit | PROPOSED |
+
+Next: approve Migrations / Versioning, then Security / Encryption / Secret Integration.
 
 **End of document.**
