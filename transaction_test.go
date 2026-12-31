@@ -188,3 +188,48 @@ func TestTransactionCommitUnknownNoReplay(t *testing.T) {
 		t.Fatal("unavailable admission not withdrawn")
 	}
 }
+
+func TestTransactionCrossDBPanicAndExpectedMissing(t *testing.T) {
+	ctx := context.Background()
+	d, c, _, _ := basicDatabase(t)
+	_, foreign, _, _ := basicDatabase(t)
+	id, _ := NewRecordID()
+	outcome, e := d.WriteTx(ctx, MutationContext{}, func(scoped context.Context, tx *WriteTx) error {
+		if _, e := Bind(tx, foreign); e == nil {
+			return errors.New("cross DB accepted")
+		}
+		tc, e := Bind(tx, c)
+		if e != nil {
+			return e
+		}
+		if _, e = tc.Get(scoped, id); !isMissingError(e) {
+			return errors.New("not expected missing")
+		}
+		_, e = tc.Insert(scoped, basicModel{Name: "new"}, InsertOptions{ID: id})
+		return e
+	})
+	if e != nil || outcome != Committed {
+		t.Fatal("handled missing poisoned", e)
+	}
+	second, _ := NewRecordID()
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("panic not propagated")
+			}
+		}()
+		_, _ = d.WriteTx(ctx, MutationContext{}, func(scoped context.Context, tx *WriteTx) error {
+			tc, e := Bind(tx, c)
+			if e != nil {
+				return e
+			}
+			if _, e = tc.Insert(scoped, basicModel{Name: "rollback"}, InsertOptions{ID: second}); e != nil {
+				return e
+			}
+			panic("synthetic")
+		})
+	}()
+	if yes, e := c.Exists(ctx, second); e != nil || yes {
+		t.Fatal("panic partial commit")
+	}
+}

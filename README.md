@@ -53,3 +53,5 @@ Embedded document database for DVUE / IOFabric Go applications.
 Execution update 2026-12-31: Owner explicitly launched all of Sprint 01. CORE-001 G0 complete, remaining checkpoints pending; CORE-002–004 wait for predecessor PASS. Earlier planning launch restrictions above are historical; no intermediate owner gate inside this authorized batch. Owner Acceptance PENDING.
 
 Sprint 01: CORE-001 implemented (24/24 AC), experimental typed schema/manifest/catalog/codec/CRUD APIs; see [report](docs/reports/EDB-CORE-001.md) and executable `ExampleCollection`. Remaining steps pending; no full Sprint/QA/release claim. Owner Acceptance PENDING AT SPRINT LEVEL.
+
+CORE-002 implemented: native indexes, bounded typed query/keyset, scoped Tx/CAS/Batch/GetMany/GetOrCreate ([evidence](docs/reports/EDB-CORE-002.md)); experimental format3, no migration/stability claim. CORE-003/004 remain pending.

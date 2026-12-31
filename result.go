@@ -262,6 +262,9 @@ func (c *Collection[T]) findOn(ctx context.Context, conn *sqlite3.Conn, q Query)
 		if e != nil {
 			return out, rejection("EDB_CURSOR_INVALID")
 		}
+		if _, e = strictJSON(raw); e != nil {
+			return out, rejection("EDB_CURSOR_INVALID")
+		}
 		var cur cursorData
 		if json.Unmarshal(raw, &cur) != nil || cur.Version != 1 || cur.Database != c.db.Metadata().DatabaseID || cur.Collection != c.binding.ID || cur.Generation != c.db.Metadata().GenerationID || cur.Schema != c.binding.Fingerprint || cur.Query != queryHash {
 			return out, rejection("EDB_CURSOR_MISMATCH")

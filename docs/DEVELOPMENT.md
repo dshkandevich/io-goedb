@@ -280,3 +280,14 @@ Optional Options.Observer is an application-owned channel of metadata-only commi
 nonblocking best-effort handoff outside writer, nil default, drops counted by
 ObserverDropped. Consumer manages its own lifecycle; closed channel never changes
 commit result. No library callback goroutine, Watch, audit or durable delivery.
+
+### Bulk / GetOrCreate (CORE-002 G4)
+
+GetMany preserves input order/duplicates in one snapshot, missing per key and true
+errors distinct. Prepared InsertOp/ReplaceOp/DeleteOp, db.Batch, InsertMany/ReplaceMany/
+DeleteMany share guarded executor; duplicate targets rejected, max128 records/1MiB,
+managed deadline, atomic rollback, no hidden chunks. BatchError exposes safe ordinal.
+GetOrCreate by ID or declared unique tuple runs inside one writer Tx; existing row
+unchanged, supplied defaults validated, no lazy external callback. Unique partial
+lookup supports Eq conjunctions; other partial lookup predicates explicitly reject.
+Native UNIQUE remains final authority. No expired key reuse before004.

@@ -1,6 +1,6 @@
 # EDB-CORE-002 — implementation evidence
 
-Date 2026-12-31. Technical IN PROGRESS; Owner Acceptance PENDING AT SPRINT LEVEL.
+Date 2026-12-31. Technical PASS; Owner Acceptance PENDING AT SPRINT LEVEL.
 Prerequisite CORE-001 PASS/report published and read back at
 `0ec4a66bb092fd048548d573e62996d38c74ab37` (starting step HEAD).
 Same root module/pins/engine, no dependency change or independent reviewer.
@@ -87,3 +87,74 @@ Actual snapshot while separate writer commits, read-your-writes, multi-collectio
 rollback after ignored duplicate, escaped handle, nested/reentry/read escalation,
 8 controlled competing CAS (one winner), no-op/no event and closed-observer safe
 handoff. C002-AC-16–21 supporting PASS. G4 bulk/GetOrCreate next.
+
+## G4 — bulk / GetOrCreate / step exit
+
+G3 published/readback SHA in following Git provenance. GetMany same ReadTx/input
+order/duplicate reads/per-key missing; real integrity/IO errors abort. Typed prepared
+Operation + atomic ordered Batch, InsertMany/ReplaceMany/DeleteMany share applyMutation,
+bounded128 operations/1MiB/managed deadline, no chunks. Duplicate targets rejected;
+sequential dependencies use explicit WriteTx. Safe BatchError zero-based ordinal,
+including typed native constraint failure. Results discarded on rollback/unknown.
+GetOrCreate by ID or declared unique tuple in same admitted writer Tx/native
+constraint authority, unchanged existing result, supplied static default (no callback).
+Partial unique lookup currently supports Eq conjunction membership; other partial
+lookup terms explicitly reject, native declarations remain enforced. No TTL reuse
+claim before004. Root graph/pins unchanged, no P1 or next sprint code.
+
+Checks:
+- Pinned CGO0 `go test . -run 'TestBulk|TestConcurrentUnique' -count=1 -timeout 60s`: exit0 PASS0.009s.
+- Scoped closure `go test . ./internal/sqlite -run 'TestBulk|TestConcurrentUnique|TestTransactions|TestCASNoop|TestTransactionCommitUnknown|TestQuery|TestNativeIndexes|TestIndexDrift|TestPublic|TestSchema|TestRegistry|TestManifest|TestCore|TestCreateOpenLifecycle|TestWriterCancellationAndPanicRollback' -count=1 -timeout 60s`: exit0 PASS root0.085s/engine0.021s.
+- Added native BatchError ordinal/rollback and cross-DB/handled missing/panic scoped checks: `go test . -run 'TestBulkNativeConstraintOperationIndex|TestTransactionCrossDB' -count=1 -timeout 60s`: exit0 PASS0.010s.
+- `go build .` CGO0 PASS; gofmt/diff PASS. One focused G3 race PASS1.089s, no per-step full regression/reviewer.
+All commands use GOTOOLCHAIN=go1.27.5 GOWORK=off; source fixture only, no infrastructure.
+
+## Final AC matrix — 27 unique AC
+
+| ID | Status | Evidence |
+| --- | --- | --- |
+| C002-AC-01 | PASS | IndexSpec/IndexID registry, NativeIndexesConstraintsAndPlan reopen |
+| C002-AC-02 | PASS | shared scalarExpression, exact catalog/DDL, IndexDriftAndInvalidDeclarations |
+| C002-AC-03 | PASS | NativeIndexesConstraintsAndPlan actual EXPLAIN by_group, nested/composite/sort DDL |
+| C002-AC-04 | PASS | NativeIndexesConstraintsAndPlan native partial composite NOCASE, null/missing/empty |
+| C002-AC-05 | PASS | WithIndexes bounded deterministic terms/capabilities; invalid path/object/collation/operator rejects |
+| C002-AC-06 | PASS | Native conflicts/native Batch rollback; retained same-Tx immutable guard incl presence/hash |
+| C002-AC-07 | PASS | compileFilter bounds/typed paths/binds; Find explicit scan/deadline/limits; TTL inactive seam |
+| C002-AC-08 | PASS | QueryIndependentOracle scalar/list/logic/presence/inclusive/empty semantics |
+| C002-AC-09 | PASS | 5-state oracle null/missing/zero/false/empty, Ne vs Not(Eq) |
+| C002-AC-10 | PASS | literal wildcard/injection/string oracle; correlated Any and ContainsElement |
+| C002-AC-11 | PASS | independent Go predicate oracle against real SQLite; invalid operand/path cases |
+| C002-AC-12 | PASS | QueryPagesAndResults Get/Exists/Find/One/First/Count/Iterate, no implicit count |
+| C002-AC-13 | PASS | static ordering oracle/default ID; stable tie-break; optional sort reject |
+| C002-AC-14 | PASS | cursorData binding/version/typed tuple; malformed/mismatch rejection, size limits |
+| C002-AC-15 | PASS | static multi-page oracle, new snapshots; cancellation and injection checks |
+| C002-AC-16 | PASS | TransactionsSnapshotPoisonAndScope; CrossDBPanicAndExpectedMissing; scoped Bind |
+| C002-AC-17 | PASS | ignored mutation poisons, actual rollback/snapshot; retained writer cancellation/panic |
+| C002-AC-18 | PASS | PublicCRUDIsolationCASReopen ABA/generation; CASNoopConcurrentAndObserver one winner |
+| C002-AC-19 | PASS | canonical no-op preserves revision/time/no event; guard and full immutable/native constraints |
+| C002-AC-20 | PASS | TransactionCommitUnknownNoReplay native commit-hook veto, no callback replay/event; known rollback/commit |
+| C002-AC-21 | PASS | frozen MutationContext; nonblocking safe CommitMetadata outside writer, closed/full drop counter |
+| C002-AC-22 | PASS | BulkSnapshotOrderAtomicAndGetOrCreate GetMany snapshot/input duplicates/per-key missing/errors |
+| C002-AC-23 | PASS | typed Operation/Batch and Many common executor/guards; duplicate targets reject |
+| C002-AC-24 | PASS | native/guard second member rollback + safe ordinal, bounded count/bytes/deadline, no chunking |
+| C002-AC-25 | PASS | ID/declared unique GetOrCreate under writer; existing unchanged, no lazy callback |
+| C002-AC-26 | PASS | ConcurrentUniqueGetOrCreate 8 writers one created row; 8 CAS one winner, Tx multi-collection rollback |
+| C002-AC-27 | PASS | scoped closure/build/retained engine guards, pins/graph unchanged, report and checkpoint publication |
+
+## Git / limitations / next action
+
+Technical **PASS**, G0–G4 /27 AC. Owner Acceptance **PENDING AT SPRINT LEVEL**.
+Starting step `0ec4a66bb092fd048548d573e62996d38c74ab37`.
+G0 `408bd0d78462f25507868fb881ccc5ba53d843d8`,
+G1 `b0ec7fd5f930e550036e4f772e8ce5966b98a8d3`,
+G2 `cb6849f2aee3383abb689cfd59be67d8aac8860c`; G3 exact SHA appended below.
+G4 containing SHA confirmed in next report/handoff, no invented own hash.
+No format migration/public stability/arm64 native/production claim. Current format3;
+old experimental Core2 rejected. Query LIMIT is result budget, cooperative context
+bounds work; no hard scanned rows or goroutine-local detection/uncooperative callback
+termination. Observer channel best effort, no durable audit or external callback.
+Missing-default predecessor defect found/fixed G1, original step report preserved.
+No accepted ADR modified. ADR031–059/153–159/169–188/190–191/207 applied.
+After confirmed G4 publication proceed CORE-003 G0; no intermediate owner gate.
+
+G3 confirmed published/readback `590ac03e377d39a838d55fe8557e483a655840fc`.

@@ -1,0 +1,351 @@
+package ioedb
+
+import (
+	"context"
+	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
+	"strings"
+)
+
+// ManyResult distinguishes missing from a real read/integrity error.
+type ManyResult[T any] struct {
+	Found  bool
+	Record Record[T]
+}
+
+func (c *Collection[T]) GetMany(ctx context.Context, ids []RecordID) ([]ManyResult[T], error) {
+	if len(ids) > 128 {
+		return nil, rejection("EDB_BATCH_LIMIT")
+	}
+	frozen := append([]RecordID(nil), ids...)
+	out := make([]ManyResult[T], len(ids))
+	e := c.db.ReadTx(ctx, func(scoped context.Context, tx *ReadTx) error {
+		tc, e := Bind(tx, c)
+		if e != nil {
+			return e
+		}
+		bytes := 0
+		for i, id := range frozen {
+			r, e := tc.Get(scoped, id)
+			if isMissingError(e) {
+				continue
+			}
+			if e != nil {
+				return e
+			}
+			raw, e := c.schema.Encode(r.Value, false)
+			if e != nil {
+				return e
+			}
+			bytes += len(raw)
+			if bytes > 1024*1024 {
+				return rejection("EDB_RESULT_LIMIT")
+			}
+			out[i] = ManyResult[T]{true, r}
+		}
+		return nil
+	})
+	if e != nil {
+		return nil, e
+	}
+	return out, nil
+}
+
+// Operation is a typed prepared document mutation, never a public SQL/callback hook.
+type Operation struct {
+	db      *Database
+	request mutationRequest
+	err     error
+}
+
+// MutationResult contains committed metadata only. Batch returns none on failure/unknown.
+type MutationResult struct {
+	ID       RecordID
+	Revision Revision
+}
+
+// BatchError safely identifies the failed zero-based operation without payload/SQL.
+type BatchError struct {
+	Index int
+	cause error
+}
+
+func (e *BatchError) Error() string { return "atomic batch operation rejected" }
+func (e *BatchError) Unwrap() error { return e.cause }
+func InsertOp[T any](c *Collection[T], id RecordID, value T) Operation {
+	raw, e := c.schema.Encode(value, true)
+	if id == (RecordID{}) && e == nil {
+		id, e = NewRecordID()
+	}
+	return Operation{c.db, mutationRequest{kind: insertMutation, binding: c.binding, id: id, raw: raw}, e}
+}
+func ReplaceOp[T any](c *Collection[T], id RecordID, guard Revision, value T) Operation {
+	raw, e := c.schema.Encode(value, false)
+	return Operation{c.db, mutationRequest{replaceMutation, c.binding, id, guard, raw}, e}
+}
+func DeleteOp[T any](c *Collection[T], id RecordID, guard Revision) Operation {
+	return Operation{db: c.db, request: mutationRequest{kind: deleteMutation, binding: c.binding, id: id, guard: guard}}
+}
+func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...Operation) ([]MutationResult, Outcome, error) {
+	if len(operations) < 1 || len(operations) > 128 {
+		return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
+	}
+	frozen := append([]Operation(nil), operations...)
+	seen := map[string]bool{}
+	bytes := 0
+	for i, op := range frozen {
+		if op.err != nil {
+			return nil, NotApplied, &BatchError{i, op.err}
+		}
+		if op.db != d {
+			return nil, NotApplied, &BatchError{i, rejection("EDB_TX_SCOPE")}
+		}
+		if !op.request.id.Valid() {
+			return nil, NotApplied, &BatchError{i, rejection("INVALID_ARGUMENT")}
+		}
+		key := op.request.binding.ID.String() + "/" + op.request.id.String()
+		if seen[key] {
+			return nil, NotApplied, &BatchError{i, rejection("EDB_BATCH_DUPLICATE")}
+		}
+		seen[key] = true
+		bytes += len(op.request.raw)
+		if bytes > 1024*1024 {
+			return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
+		}
+	}
+	provisional := make([]MutationResult, len(frozen))
+	outcome, e := d.WriteTx(ctx, mc, func(scoped context.Context, tx *WriteTx) error {
+		for i, op := range frozen {
+			r, err := d.applyMutation(tx.state.conn, op.request)
+			if err != nil {
+				return &BatchError{i, engine.SafeError(err)}
+			}
+			provisional[i] = MutationResult{r.id, r.revision}
+			if op.request.kind != replaceMutation || r.revision != op.request.guard {
+				tx.state.changes++
+			}
+		}
+		return nil
+	})
+	if e != nil || outcome != Committed {
+		return nil, outcome, e
+	}
+	return provisional, outcome, nil
+}
+
+type InsertItem[T any] struct {
+	ID    RecordID
+	Value T
+}
+type ReplaceItem[T any] struct {
+	ID       RecordID
+	Revision Revision
+	Value    T
+}
+type DeleteItem struct {
+	ID       RecordID
+	Revision Revision
+}
+
+func (c *Collection[T]) InsertMany(ctx context.Context, items []InsertItem[T], mc MutationContext) ([]Record[T], error) {
+	ops := make([]Operation, len(items))
+	for i, x := range items {
+		ops[i] = InsertOp(c, x.ID, x.Value)
+	}
+	return c.many(ctx, ops, mc)
+}
+func (c *Collection[T]) ReplaceMany(ctx context.Context, items []ReplaceItem[T], mc MutationContext) ([]Record[T], error) {
+	ops := make([]Operation, len(items))
+	for i, x := range items {
+		ops[i] = ReplaceOp(c, x.ID, x.Revision, x.Value)
+	}
+	return c.many(ctx, ops, mc)
+}
+func (c *Collection[T]) DeleteMany(ctx context.Context, items []DeleteItem, mc MutationContext) error {
+	ops := make([]Operation, len(items))
+	for i, x := range items {
+		ops[i] = DeleteOp(c, x.ID, x.Revision)
+	}
+	_, _, e := c.db.Batch(ctx, mc, ops...)
+	return e
+}
+func (c *Collection[T]) many(ctx context.Context, ops []Operation, mc MutationContext) ([]Record[T], error) {
+	if len(ops) < 1 || len(ops) > 128 {
+		return nil, rejection("EDB_BATCH_LIMIT")
+	}
+	seen := map[RecordID]bool{}
+	bytes := 0
+	for i, o := range ops {
+		if o.err != nil {
+			return nil, &BatchError{i, o.err}
+		}
+		if seen[o.request.id] {
+			return nil, rejection("EDB_BATCH_DUPLICATE")
+		}
+		seen[o.request.id] = true
+		bytes += len(o.request.raw)
+		if bytes > 1024*1024 {
+			return nil, rejection("EDB_BATCH_LIMIT")
+		}
+	}
+	provisional := make([]Record[T], len(ops))
+	outcome, e := c.db.WriteTx(ctx, mc, func(scoped context.Context, tx *WriteTx) error {
+		for i, o := range ops {
+			r, e := c.db.applyMutation(tx.state.conn, o.request)
+			if e != nil {
+				return &BatchError{i, engine.SafeError(e)}
+			}
+			provisional[i], e = decodeRecord(c.schema, r)
+			if e != nil {
+				return &BatchError{i, engine.SafeError(e)}
+			}
+			if o.request.kind != replaceMutation || r.revision != o.request.guard {
+				tx.state.changes++
+			}
+		}
+		return nil
+	})
+	if e != nil || outcome != Committed {
+		return nil, e
+	}
+	return provisional, nil
+}
+
+// GetOrCreate is atomic by explicit RecordID. Existing visible row is unchanged.
+func (c *Collection[T]) GetOrCreate(ctx context.Context, id RecordID, value T, mc MutationContext) (Record[T], bool, error) {
+	return c.getOrCreate(ctx, id, "", nil, value, mc)
+}
+
+// GetOrCreateUnique targets exactly one declared native unique key/tuple. Nil or
+// absent key operands are invalid; supplied default must match the key/predicate.
+func (c *Collection[T]) GetOrCreateUnique(ctx context.Context, index string, key []any, value T, mc MutationContext) (Record[T], bool, error) {
+	return c.getOrCreate(ctx, RecordID{}, index, key, value, mc)
+}
+func (c *Collection[T]) getOrCreate(ctx context.Context, id RecordID, indexName string, key []any, value T, mc MutationContext) (Record[T], bool, error) {
+	raw, e := c.schema.Encode(value, true)
+	if e != nil {
+		return Record[T]{}, false, e
+	}
+	var query string
+	var args []any
+	if indexName != "" {
+		x, ok := c.binding.Indexes[indexName]
+		if !ok || !x.Spec.Unique || len(key) != len(x.Spec.Fields) {
+			return Record[T]{}, false, rejection("EDB_UNIQUE_KEY_INVALID")
+		}
+		var clauses []string
+		candidate, _ := strictJSON(raw)
+		for i, k := range x.Spec.Fields {
+			expr, _, fd, err := scalarExpression(c.schema.desc.Fields, k.Path, "")
+			if err != nil {
+				return Record[T]{}, false, err
+			}
+			v, err := operand(queryLiteral(key[i]), fd)
+			if err != nil {
+				return Record[T]{}, false, err
+			}
+			if hash(pathValue(candidate, k.Path)) != hash(v) {
+				return Record[T]{}, false, rejection("EDB_UNIQUE_KEY_MISMATCH")
+			}
+			col := k.Collation
+			if col == "" {
+				col = "BINARY"
+			}
+			clauses = append(clauses, expr+" COLLATE "+col+"=?")
+			args = append(args, bindValue(v))
+		}
+		for _, p := range x.Spec.Partial {
+			expr, typ, fd, err := scalarExpression(c.schema.desc.Fields, p.Path, "")
+			if err != nil {
+				return Record[T]{}, false, err
+			}
+			clause, err := partialSQL(expr, typ, fd, p)
+			if err != nil {
+				return Record[T]{}, false, err
+			}
+			clauses = append(clauses, clause)
+		}
+		query = "SELECT id FROM " + c.binding.Physical + " WHERE " + strings.Join(clauses, " AND ") + " LIMIT 2"
+		// Candidate membership is checked with SQLite using the identical native predicate.
+		if len(x.Spec.Partial) > 0 {
+			for _, p := range x.Spec.Partial {
+				fd, err := schemaPath(c.schema.desc.Fields, p.Path)
+				if err != nil {
+					return Record[T]{}, false, err
+				}
+				v := pathValue(candidate, p.Path)
+				if p.Operator == "Eq" {
+					want, _ := strictJSON(p.Value)
+					if hash(v) != hash(want) {
+						return Record[T]{}, false, rejection("EDB_UNIQUE_KEY_MISMATCH")
+					}
+				} else {
+					_ = fd
+					return Record[T]{}, false, rejection("EDB_UNIQUE_KEY_PREDICATE_UNSUPPORTED")
+				}
+			}
+		}
+	} else if !id.Valid() {
+		return Record[T]{}, false, rejection("INVALID_ARGUMENT")
+	}
+	var provisional Record[T]
+	created := false
+	outcome, e := c.db.WriteTx(ctx, mc, func(scoped context.Context, tx *WriteTx) error {
+		target := id
+		if query != "" {
+			s, _, err := tx.state.conn.Prepare(query)
+			if err != nil {
+				return err
+			}
+			if err = bindStatement(s, args); err != nil {
+				s.Close()
+				return err
+			}
+			if s.Step() {
+				if target.UnmarshalBinary(s.ColumnBlob(0, nil)) != nil {
+					s.Close()
+					return rejection("EDB_INVALID_RECORD")
+				}
+				if s.Step() {
+					s.Close()
+					return rejection("EDB_UNIQUE_KEY_AMBIGUOUS")
+				}
+			}
+			err = s.Err()
+			s.Close()
+			if err != nil {
+				return err
+			}
+		}
+		if target.Valid() {
+			r, err := readStored(tx.state.conn, c.binding, target, c.db.Metadata().GenerationID)
+			if err == nil {
+				provisional, err = decodeRecord(c.schema, r)
+				return err
+			}
+			if !isMissingError(err) {
+				return err
+			}
+		}
+		if indexName != "" {
+			var err error
+			target, err = NewRecordID()
+			if err != nil {
+				return err
+			}
+		}
+		r, err := c.db.applyMutation(tx.state.conn, mutationRequest{kind: insertMutation, binding: c.binding, id: target, raw: raw})
+		if err != nil {
+			return err
+		}
+		provisional, err = decodeRecord(c.schema, r)
+		if err == nil {
+			created = true
+			tx.state.changes++
+		}
+		return err
+	})
+	if e != nil || outcome != Committed {
+		return Record[T]{}, false, e
+	}
+	return provisional, created, nil
+}

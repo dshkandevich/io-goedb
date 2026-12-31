@@ -184,6 +184,9 @@ func compileObject(t reflect.Type, prefix string, options map[string]FieldOption
 			return nil, rejection("EDB_SCHEMA_INVALID")
 		}
 		o, declared := options[path]
+		if o.Immutable && (strings.Contains(path, "[]") || strings.Contains(path, "{}")) {
+			return nil, rejection("EDB_SCHEMA_IMMUTABLE_PATH")
+		}
 		if declared {
 			used[path] = true
 		}

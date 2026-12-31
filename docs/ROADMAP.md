@@ -92,3 +92,5 @@ ADR-140–217 and roadmap/spec updates approved; EDB-ARCH-REVIEW-001 REVIEW COMP
 Execution update 2026-12-31: Owner explicitly launched all of Sprint 01. CORE-001 G0 complete, remaining checkpoints pending; CORE-002–004 wait for predecessor PASS. Earlier planning launch restrictions above are historical; no intermediate owner gate inside this authorized batch. Owner Acceptance PENDING.
 
 Sprint 01 execution: CORE-001 TECHNICAL PASS (G0–G4, 24/24 AC), [report](reports/EDB-CORE-001.md); publication verified before CORE-002. CORE-002 next IN PROGRESS after publication; CORE-003/004 pending. Owner Acceptance PENDING AT SPRINT LEVEL.
+
+CORE-002 TECHNICAL PASS (27/27 AC), [report](reports/EDB-CORE-002.md); CORE-003 next after verified publication. CORE-004 pending; Sprint 01 remains IN PROGRESS / Owner Acceptance PENDING.

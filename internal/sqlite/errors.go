@@ -59,3 +59,6 @@ func safeError(err error) error {
 	}
 	return fail("EDB_OPERATION_FAILED")
 }
+
+// SafeError preserves typed codes and redacts native details at controlled internal seams.
+func SafeError(err error) error { return safeError(err) }
