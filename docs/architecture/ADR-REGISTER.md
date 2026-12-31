@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.6
+# go-ioedb — Consolidated ADR Register v1.7
 
-Date 2026-12-31. Source: [Foundation Design v1.6](EDB-FOUNDATION-DESIGN.md). **178 unique IDs, ADR-001 through ADR-178, no gaps.** ADR-011–178 accepted by owner (168); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v1.7](EDB-FOUNDATION-DESIGN.md). **188 unique IDs, ADR-001 through ADR-188, no gaps.** ADR-011–188 accepted by owner (178); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -26,6 +26,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-153–159 | Unified Mutation Pipeline | [ADR-153–159](ADR-153-159.md) / §35 |
 | ADR-160–168 | Application Bootstrap & Schema Manifest | [ADR-160–168](ADR-160-168.md) / §36 |
 | ADR-169–178 | Codec Extension Contract & Infrastructure Types | [ADR-169–178](ADR-169-178.md) / §37 |
+| ADR-179–188 | Practical CRUD API & Developer Experience | [ADR-179–188](ADR-179-188.md) / §38 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -321,6 +322,23 @@ Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved 
 | ADR-178 | Persist exact codec contracts, compatible manifest/backup/import, explicit migration/reindex | ACCEPTED |
 
 [Normative details](ADR-169-178.md). No new FDN AC; optional extension backlog only.
+
+## ADR-179–188 — Practical CRUD API & Developer Experience (§38)
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-179 | Typed CRUD and schema-bound collection handles | ACCEPTED |
+| ADR-180 | CAS conditional mutations and verified no-op semantics | ACCEPTED |
+| ADR-181 | Atomic Patch through common executor (P1) | ACCEPTED |
+| ADR-182 | Schema-enforced Singleton and UUIDv7 identity (P1) | ACCEPTED |
+| ADR-183 | Typed KV helpers and unique application keys (P1) | ACCEPTED |
+| ADR-184 | Atomic GetOrCreate by identity/declared unique key | ACCEPTED |
+| ADR-185 | Bounded GetMany and atomic ordered batch | ACCEPTED |
+| ADR-186 | Typed transaction composition and callback lifecycle | ACCEPTED |
+| ADR-187 | Error and commit outcome contract; explicit idempotency boundary | ACCEPTED |
+| ADR-188 | DX convenience scope and P0/P1 boundary | ACCEPTED |
+
+[Normative details](ADR-179-188.md). No new FDN AC or mandatory P0 stage.
 
 ## Separate P1 / research decisions
 

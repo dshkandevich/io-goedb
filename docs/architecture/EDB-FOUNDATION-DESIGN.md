@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.6\
+**Версия:** 1.7\
 **Дата:** 2026-12-31\
 **Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.6 актуализирует v1.5 по ADR-169–178, сохраняя ADR-140–168.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.7 актуализирует v1.6 по ADR-179–188, сохраняя ADR-140–178.
 
 > Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
@@ -322,7 +322,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 178 IDs, 168 detailed ADR-011–178 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 188 IDs, 178 detailed ADR-011–188 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +340,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.6: ADR-140–178 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.7: ADR-140–188 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -1741,7 +1741,7 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–178; historical statuses preserved.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–188; historical statuses preserved.
 - [Roadmap v1.6](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
 - [EDB-FDN-001 v2.5](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
 - [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
@@ -1768,6 +1768,10 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 37. ADR-169–178 — Codec Extension Contract & Infrastructure Types
 
-**ACCEPTED (Owner).** [ADR-169–178](ADR-169-178.md) normative: distinct logical/wire/index representation; strict standard typed codecs and explicit immutable Registry with stable versioned identity; deterministic normalization, declared query/index capabilities and no arbitrary SQL; native P0 indexes and optional qualified atomic projections; first optional network codecs, exact numeric/time/duration policies, SecretRef vs protected value, versioned manifest/export/migration compatibility. FDN existing UUIDv7/minimal system timestamps only, no extra AC; actual core contracts CORE-001/002, optional extensions later. Practical CRUD API & Developer Experience next discussion, not accepted yet.
+**ACCEPTED (Owner).** [ADR-169–178](ADR-169-178.md) normative: distinct logical/wire/index representation; strict standard typed codecs and explicit immutable Registry with stable versioned identity; deterministic normalization, declared query/index capabilities and no arbitrary SQL; native P0 indexes and optional qualified atomic projections; first optional network codecs, exact numeric/time/duration policies, SecretRef vs protected value, versioned manifest/export/migration compatibility. FDN existing UUIDv7/minimal system timestamps only, no extra AC; actual core contracts CORE-001/002, optional extensions later. Practical CRUD API & Developer Experience accepted by ADR-179–188 below.
+
+## 38. ADR-179–188 — Practical CRUD API & Developer Experience
+
+**ACCEPTED (Owner).** [ADR-179–188](ADR-179-188.md) normative: typed Manifest-bound collection handles, detached Record Envelope, CAS conditional mutations and verified no-op, atomic GetOrCreate by declared unique key, bounded GetMany and ordered atomic Batch, typed multi-collection transaction composition, commit outcome/error/idempotency boundaries. P1 convenience: Atomic Patch, Singleton, typed KV, UpdateFunc through same executor. Later chunked ops/receipts/array operations only by use case; no query-wide bulk mutation, ORM, unguarded write or new mandatory stage. Existing CORE-001/002/004 implement P0; FDN trace only. Data Integrity, Constraints & Relationships next discussion (not accepted yet).
 
 **End of document.**
