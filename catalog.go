@@ -34,6 +34,7 @@ type collectionDef struct {
 	model                                              reflect.Type
 }
 type descriptor struct {
+	Indexes          []IndexSpec
 	validatorRuntime *ValidatorRegistration
 	Version          uint32
 	Fields           []fieldDescriptor
@@ -59,6 +60,7 @@ type fieldDescriptor struct {
 	Children                      []fieldDescriptor
 }
 type catalogCollection struct {
+	Indexes     map[string]catalogIndex
 	NamespaceID NamespaceID
 	ID          CollectionID
 	SchemaID    SchemaID
@@ -112,6 +114,10 @@ func hash(v any) string {
 }
 func semantic(d descriptor) descriptor {
 	d.Description = ""
+	d.Indexes = append([]IndexSpec(nil), d.Indexes...)
+	for i := range d.Indexes {
+		d.Indexes[i].Description = ""
+	}
 	d.Fields = append([]fieldDescriptor(nil), d.Fields...)
 	var clean func([]fieldDescriptor) []fieldDescriptor
 	clean = func(in []fieldDescriptor) []fieldDescriptor {
@@ -207,7 +213,7 @@ func visitFields(fields []fieldDescriptor, fn func(fieldDescriptor) error) error
 	return nil
 }
 func initializeCatalog(c *sqlite3.Conn, m Manifest) error {
-	for _, q := range []string{namespaceDDL, collectionDDL, schemaDDL, fieldDDL} {
+	for _, q := range []string{namespaceDDL, collectionDDL, schemaDDL, fieldDDL, indexDDL} {
 		if e := c.Exec(q); e != nil {
 			return e
 		}
@@ -263,6 +269,9 @@ func initializeCatalog(c *sqlite3.Conn, m Manifest) error {
 			return e
 		}
 		if e = c.Exec(recordDDL(physical)); e != nil {
+			return e
+		}
+		if e = initializeIndexes(c, id, physical, d.Schema); e != nil {
 			return e
 		}
 	}
@@ -400,7 +409,11 @@ func loadCatalog(c *sqlite3.Conn) (map[string]catalogCollection, error) {
 			return nil, rejection("EDB_INVALID_CATALOG")
 		}
 	}
-	allowed := map[string]bool{"_ioedb_database": true, "_ioedb_namespaces": true, "_ioedb_collections": true, "_ioedb_schemas": true, "_ioedb_fields": true}
+	indexNames, err := loadIndexes(c, out)
+	if err != nil {
+		return nil, err
+	}
+	allowed := map[string]bool{"_ioedb_indexes": true, "_ioedb_database": true, "_ioedb_namespaces": true, "_ioedb_collections": true, "_ioedb_schemas": true, "_ioedb_fields": true}
 	for _, x := range out {
 		allowed[x.Physical] = true
 	}
@@ -410,7 +423,7 @@ func loadCatalog(c *sqlite3.Conn) (map[string]catalogCollection, error) {
 	}
 	defer objects.Close()
 	for objects.Step() {
-		if objects.ColumnText(1) != "table" || !allowed[objects.ColumnText(0)] {
+		if (objects.ColumnText(1) != "table" || !allowed[objects.ColumnText(0)]) && (objects.ColumnText(1) != "index" || !indexNames[objects.ColumnText(0)]) {
 			return nil, rejection("EDB_INVALID_CATALOG")
 		}
 	}

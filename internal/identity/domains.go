@@ -23,3 +23,5 @@ type RecordKind struct{}
 type OperationKind struct{}
 
 type ActorKind struct{}
+
+type IndexKind struct{}

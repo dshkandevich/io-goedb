@@ -86,3 +86,9 @@ func NewOperationID() (OperationID, error) { return identity.New[identity.Operat
 func ParseOperationID(s string) (OperationID, error) {
 	return identity.Parse[identity.OperationKind](s)
 }
+
+// IndexID identifies one declared native index.
+type IndexID = identity.ID[identity.IndexKind]
+
+func NewIndexID() (IndexID, error)           { return identity.New[identity.IndexKind]() }
+func ParseIndexID(s string) (IndexID, error) { return identity.Parse[identity.IndexKind](s) }

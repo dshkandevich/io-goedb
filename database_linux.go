@@ -31,7 +31,7 @@ type Database struct {
 type Metadata = engine.Metadata
 
 func (o Options) engineOptions() engine.Options {
-	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 2, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
+	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 3, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
 		actual, e := loadCatalog(c)
 		if e != nil {
 			return e

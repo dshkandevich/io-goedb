@@ -229,3 +229,14 @@ deduplicate writes. Keep secrets out of application metadata. Error codes includ
 NOT_FOUND/CONFLICT, EDB_REVISION_CONFLICT/IMMUTABLE_CONFLICT, EDB_VALIDATION_FAILED,
 EDB_SCHEMA_MISMATCH/MANIFEST_MISMATCH/INVALID_RECORD and inherited lifecycle/storage
 codes. Use go-ioerrors CodeOf/KindOf and errors.Is/As, not string parsing/retry guesses.
+
+### Native indexes (CORE-002 G0)
+
+`schema.WithIndexes(IndexSpec{Name,Fields,Unique,Presence,Partial,Description})` freezes
+explicit declarations. Fields use registered scalar dot paths, BINARY default or ASCII
+NOCASE for strings, ASC/DESC; composite key order significant. Native UNIQUE nulls
+remain distinct. Presence is AllValues (default), PresentOnly or NonNullOnly. Partial
+terms form a bounded deterministic conjunction; no SQL/time/provider expression.
+DDL and query share validated path generation; index IDs persist across reopen.
+Open rejects DDL/catalog drift and never rebuilds. Current Core format3 adds required
+indexes.v1; old experimental Core format2 requires a new synthetic database, no upgrade.
