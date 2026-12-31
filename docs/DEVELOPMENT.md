@@ -1,5 +1,14 @@
 # Developer guide — experimental Sprint 01 candidate
 
+Sprint01 S-G1 **FAIL / STOP**, Owner Acceptance **PENDING**. Current mandatory gaps:
+GetMany/RecheckStorage bypass scoped reentry detection; Verify omits current database
+metadata/format validation; Many helpers enforce limits after preparing the input;
+literal prefix/suffix comparison mishandles accepted strings containing NUL.
+These paths do not fully satisfy their contracts. See [R-01–04 and dispositions](reports/EDB-SPRINT-001.md).
+Source is frozen at `63bde7fc66ce3f2ca79e1db923a30023aabfc859`; no correction or next
+sprint is authorized by this report. Details below describe the candidate and
+intended contracts subject to these explicit gaps.
+
 ## Module and toolchain decision (FDN G0)
 
 The EDB module path was not assigned in the architecture baseline. Following
@@ -61,7 +70,7 @@ Native runtime sidecars may change. One writer/bounded readers, WAL/FULL all rol
 
 ## Schema, codecs and manifest
 
-Use NewSchema[T](version).Field("json.path",FieldOptions{Required:true}).Build(), then
+Use `NewSchema[T](version)`.Field("json.path",FieldOptions{Required:true}).Build(), then
 schema.Manifest("namespace","collection"), Compose selected modules and Options.Manifest.
 See executable ExampleCollection and TestSprintComposition. BindCollection never
 creates structure; it checks declared type/schema/persisted identity and closed scope.
@@ -87,8 +96,8 @@ aliases/objects/arrays/string maps. Documents≤64KiB, depth16/elements1024, fie
 No patterns/strong refs/protected/decimal/infrastructure fallback. Immutable guards
 same Tx; ambiguous immutable paths inside array/map elements rejected.
 
-RegisterCodec[T](Codec[T]{Name,Version,Parameters,Wire,Capabilities,Validate,Encode,Decode})
-and RegisterValidator[T](name,version,pureFunction), then NewRegistry and Options.Registry.
+`RegisterCodec[T](Codec[T]{Name,Version,Parameters,Wire,Capabilities,Validate,Encode,Decode})`
+and `RegisterValidator[T](name,version,pureFunction)`, then NewRegistry and Options.Registry.
 Custom wire canonical scalar string/int/float/bool; exact name/version/parameters/wire/
 capability required. StandardCapabilities explicit. Missing/mismatched executables fail
 closed, no global init or dynamic code from catalog. Functions pure/deterministic/bounded,

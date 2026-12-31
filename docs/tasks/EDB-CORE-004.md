@@ -1,6 +1,6 @@
 # EDB-CORE-004 — TTL, Expiry & Atomic Consume (Sprint 01 / step 01.4)
 
-Date: 2026-12-31. Status: **TECHNICAL PASS — G0–G4 / 24 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **HISTORICAL STEP TECHNICAL PASS — G0–G4 / 24 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-003 published technical PASS. Integrate absolute expiry, visibility/clock, transactional reuse and bounded cleanup into the SAME catalog/query/mutation/admission architecture; no side TTL engine.
@@ -75,3 +75,5 @@ TTL descriptors, clock and state, bounded worker/cleanup API, Touch/Set/Clear/Co
 Report: `docs/reports/EDB-CORE-004.md` (to be created by executor, not a pre-existing report). Step exit only after all mandatory AC and publication; technical PASS is not owner acceptance or release. Preserve previous reports; any later regression findings belong to sprint report or authorized correction, not silent historical rewrite.
 
 Owner launched Sprint 01; predecessor published PASS at `b16c53f`. [Evidence](../reports/EDB-CORE-004.md).
+
+Current cumulative status: historical step evidence retained; **batch S-G1 FAIL**, no batch acceptance. See [final sprint report](../reports/EDB-SPRINT-001.md). Owner Acceptance PENDING AT SPRINT LEVEL; STOP for Owner decision, no source corrections or next sprint launch.

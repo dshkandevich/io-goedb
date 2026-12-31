@@ -3,7 +3,7 @@
 Embedded document database for Go applications in DVUE / IOFabric.
 
 **Status:** Sprint 01 implementation complete (CORE-001–004, 95 step AC submitted);
-**S-G1 cumulative regression/review PENDING; Owner Acceptance PENDING**. Experimental,
+**S-G1 FAIL / STOP; Owner Acceptance PENDING**. Experimental,
 no release, production readiness or complete P0 claim. Accepted FDN remains Owner Accepted.
 
 - Typed schema/manifest/catalog/codecs and explicit owned Create/Open/Inspect/Close.
@@ -27,5 +27,7 @@ step reports [001](docs/reports/EDB-CORE-001.md), [002](docs/reports/EDB-CORE-00
 [FDN acceptance](docs/tasks/EDB-FDN-001.md#5-owner-acceptance) and
 [accepted documentation review](docs/reports/EDB-ARCH-REVIEW-001.md) retained.
 
-Next only Sprint01 cumulative gate and Owner decision. **Sprint02 / CORE-005,
+Four unresolved mandatory findings (2 HIGH, 2 MEDIUM): Tx reentry, Verify metadata,
+bulk preparation budgets and NUL prefix/suffix semantics. See the
+[final cumulative report](docs/reports/EDB-SPRINT-001.md). Next: Owner decision only. **Sprint02 / CORE-005,
 releases/tags and P1 not authorized.**

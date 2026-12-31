@@ -1,6 +1,6 @@
 # EDB-CORE-003 — Resource Budgets, WAL & Maintenance (Sprint 01 / step 01.3)
 
-Date: 2026-12-31. Status: **TECHNICAL PASS — G0–G4 / 20 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **HISTORICAL STEP TECHNICAL PASS — G0–G4 / 20 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-002 published technical PASS. Turn retained persistent engine and admission primitives into bounded, inspectable operations; preserve WAL/FULL and all public transaction contracts.
@@ -71,3 +71,5 @@ Typed resource/maintenance/stat/health APIs, bounded coordinator and tests (nati
 Report: `docs/reports/EDB-CORE-003.md` (to be created by executor, not a pre-existing report). Step exit only after all mandatory AC and publication; technical PASS is not owner acceptance or release. Preserve previous reports; any later regression findings belong to sprint report or authorized correction, not silent historical rewrite.
 
 Owner launched Sprint 01; predecessor published PASS at `ed3a6bc`. [Evidence](../reports/EDB-CORE-003.md).
+
+Current cumulative status: **requirements reopened / batch FAIL**. R-02/R-03 reopen C003-AC-01/04/13/14/15. See [final sprint report](../reports/EDB-SPRINT-001.md). Owner Acceptance PENDING AT SPRINT LEVEL; STOP for Owner decision, no source corrections or next sprint launch.

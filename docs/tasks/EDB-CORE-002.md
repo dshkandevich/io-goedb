@@ -1,6 +1,6 @@
 # EDB-CORE-002 — Indexes, Query & Transactions (Sprint 01 / step 01.2)
 
-Date: 2026-12-31. Status: **TECHNICAL PASS — G0–G4 / 27 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **HISTORICAL STEP TECHNICAL PASS — G0–G4 / 27 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-001 published technical PASS. Extend its same public API, catalog, codec and mutation executor. Implement native typed queries and transactional mutation semantics, not a separate query/storage engine.
@@ -78,3 +78,5 @@ Native index registry/DDL, typed compiler/query APIs/cursor, Tx/CAS/Batch/GetMan
 Report: `docs/reports/EDB-CORE-002.md` (to be created by executor, not a pre-existing report). Step exit only after all mandatory AC and publication; technical PASS is not owner acceptance or release. Preserve previous reports; any later regression findings belong to sprint report or authorized correction, not silent historical rewrite.
 
 Owner launched Sprint 01; predecessor published PASS at `0ec4a66`. [Implementation evidence](../reports/EDB-CORE-002.md).
+
+Current cumulative status: **requirements reopened / batch FAIL**. R-01/R-03/R-04 reopen C002-AC-10/11/16/24. See [final sprint report](../reports/EDB-SPRINT-001.md). Owner Acceptance PENDING AT SPRINT LEVEL; STOP for Owner decision, no source corrections or next sprint launch.
