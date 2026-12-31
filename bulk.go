@@ -80,7 +80,7 @@ func InsertOp[T any](c *Collection[T], id RecordID, value T) Operation {
 }
 func ReplaceOp[T any](c *Collection[T], id RecordID, guard Revision, value T) Operation {
 	raw, e := c.schema.Encode(value, false)
-	return Operation{c.db, mutationRequest{replaceMutation, c.binding, id, guard, raw}, e}
+	return Operation{c.db, mutationRequest{kind: replaceMutation, binding: c.binding, id: id, guard: guard, raw: raw}, e}
 }
 func DeleteOp[T any](c *Collection[T], id RecordID, guard Revision) Operation {
 	return Operation{db: c.db, request: mutationRequest{kind: deleteMutation, binding: c.binding, id: id, guard: guard}}

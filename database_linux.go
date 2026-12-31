@@ -11,6 +11,8 @@ import (
 // Options configures an owned database. ReadWrite is the only supported mode.
 // Zero Readers selects two; an explicit value must be between one and eight.
 type Options struct {
+	Clock             Clock
+	MaxClockSkew      time.Duration
 	Resources         ResourceOptions
 	Observer          chan<- CommitMetadata
 	Registry          Registry
@@ -24,6 +26,7 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
+	clock           clockState
 	storageFull     atomic.Bool
 	maintenance     maintenanceState
 	resources       ResourceOptions
@@ -40,7 +43,7 @@ type Database struct {
 type Metadata = engine.Metadata
 
 func (o Options) engineOptions() engine.Options {
-	return engine.Options{Resources: o.Resources.Connections, Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 3, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
+	return engine.Options{Resources: o.Resources.Connections, Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 4, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
 		actual, e := loadCatalog(c)
 		if e != nil {
 			return e
@@ -68,6 +71,12 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if e != nil {
 		return nil, e
 	}
+	if o.MaxClockSkew == 0 {
+		o.MaxClockSkew = time.Second
+	}
+	if o.MaxClockSkew < time.Microsecond || o.MaxClockSkew > time.Minute {
+		return nil, rejection("EDB_CLOCK_OPTIONS")
+	}
 	m, e := Compose(o.Manifest)
 	if e != nil {
 		return nil, e
@@ -93,6 +102,11 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 		return nil, e
 	}
 	d := &Database{engine: eng, registry: o.Registry, observer: o.Observer, resources: o.Resources, readers: o.Readers}
+	source := o.Clock
+	if source == nil {
+		source = systemClock{time.Now()}
+	}
+	d.clock = clockState{source: source, explicit: o.Clock != nil, maxSkew: o.MaxClockSkew}
 	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()

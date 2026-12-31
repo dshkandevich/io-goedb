@@ -109,7 +109,7 @@ func (b *SchemaBuilder[T]) Build() (Schema[T], error) {
 	if len(used) != len(b.options) {
 		return zero, rejection("EDB_SCHEMA_INVALID")
 	}
-	return Schema[T]{descriptor{Version: b.version, Fields: fields, Description: b.description, Validator: b.validator, ValidatorVersion: b.validatorVersion}, t}, nil
+	return Schema[T]{descriptor{TTL: TTLPolicy{Mode: "Optional", Version: 1}, Version: b.version, Fields: fields, Description: b.description, Validator: b.validator, ValidatorVersion: b.validatorVersion}, t}, nil
 }
 
 // Manifest declares one schema-bound collection; Compose combines explicit modules.

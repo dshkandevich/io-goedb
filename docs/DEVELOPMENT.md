@@ -346,3 +346,16 @@ until TTL004. Timeout preserves ownership and retryable Close. Internal FDN nati
 backup estimate separately includes one target connection/cache suggestion2000KiB
 and16×4096 page workspace; these estimates exclude native/Go overhead and are not
 hard memory caps or full public Backup qualification.
+
+### TTL policy / clock (CORE-004 G0)
+
+Current Core format4 requires ttl.v1 and never upgrades prior Core formats. WithTTL
+selects version1 Optional(default)/Required/Disabled, static DefaultTTL/MinTTL/MaxTTL/
+MaxLifetime and Strict. All expiry options mutually exclusive, UTC microsecond
+precision, already expired/invalid ranges rejected; no clamp/sliding/reset. Relative
+deadline computed after writer admission. Clock.Observe supplies wall/elapsed/trust;
+MaxClockSkew default1s (1us–1min) detects discontinuity, nondecreasing effective time,
+sticky uncertainty until explicit ReauthorizeClock. Strict requires injected source.
+Default general clock assumes correctly maintained OS wall time; no persisted floor,
+clock attestation or universal no-resurrection after DB+clock rollback. App owns
+trusted continuity/readiness after reboot/restore and security epoch reconciliation.

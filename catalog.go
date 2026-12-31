@@ -34,6 +34,7 @@ type collectionDef struct {
 	model                                              reflect.Type
 }
 type descriptor struct {
+	TTL              TTLPolicy
 	Indexes          []IndexSpec
 	validatorRuntime *ValidatorRegistration
 	Version          uint32
@@ -157,6 +158,11 @@ func Compose(modules ...Manifest) (Manifest, error) {
 	nsDescriptions := map[string]string{}
 	for _, m := range modules {
 		for _, c := range m.collections {
+			var ttlErr error
+			c.Schema.TTL, ttlErr = normalizeTTL(c.Schema.TTL)
+			if ttlErr != nil {
+				return Manifest{}, ttlErr
+			}
 			k := c.Namespace + "/" + c.Name
 			if !validKey(c.Namespace) || !validKey(c.Name) || seen[k] || !descriptionOK(c.Description) || !descriptionOK(c.NamespaceDescription) {
 				return Manifest{}, rejection(ioerrors.CodeInvalidArgument)
@@ -186,6 +192,8 @@ func execBound(c *sqlite3.Conn, q string, args ...any) error {
 	defer s.Close()
 	for i, v := range args {
 		switch x := v.(type) {
+		case nil:
+			e = s.BindNull(i + 1)
 		case string:
 			e = s.BindText(i+1, x)
 		case []byte:
@@ -270,6 +278,11 @@ func initializeCatalog(c *sqlite3.Conn, m Manifest) error {
 		}
 		if e = c.Exec(recordDDL(physical)); e != nil {
 			return e
+		}
+		if d.Schema.TTL.Mode != "Disabled" {
+			if e = c.Exec(ttlIndexDDL(physical)); e != nil {
+				return e
+			}
 		}
 		if e = initializeIndexes(c, id, physical, d.Schema); e != nil {
 			return e
@@ -412,6 +425,20 @@ func loadCatalog(c *sqlite3.Conn) (map[string]catalogCollection, error) {
 	indexNames, err := loadIndexes(c, out)
 	if err != nil {
 		return nil, err
+	}
+	for _, b := range out {
+		policy, err := normalizeTTL(b.Def.Schema.TTL)
+		if err != nil || policy != b.Def.Schema.TTL {
+			return nil, rejection("EDB_TTL_POLICY")
+		}
+		if policy.Mode != "Disabled" {
+			name := ttlIndexName(b.Physical)
+			q, err := readText(c, "SELECT sql FROM sqlite_schema WHERE name="+sqlQuote(name)+" AND type='index'")
+			if err != nil || q != ttlIndexDDL(b.Physical) {
+				return nil, rejection("EDB_TTL_INDEX_DRIFT")
+			}
+			indexNames[name] = true
+		}
 	}
 	allowed := map[string]bool{"_ioedb_indexes": true, "_ioedb_database": true, "_ioedb_namespaces": true, "_ioedb_collections": true, "_ioedb_schemas": true, "_ioedb_fields": true}
 	for _, x := range out {

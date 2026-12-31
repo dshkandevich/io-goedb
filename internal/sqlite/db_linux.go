@@ -74,7 +74,7 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 	if o.Format == 0 {
 		o.Format = 1
 	}
-	if o.Format < 1 || o.Format > 3 {
+	if o.Format < 1 || o.Format > 4 {
 		return nil, fail("EDB_UNSUPPORTED_FORMAT")
 	}
 	if o.Format >= 2 && (o.Validate == nil || (create && o.Bootstrap == nil)) {
@@ -184,7 +184,7 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		if e != nil {
 			return nil, safeError(e)
 		}
-		bindErr := errors.Join(s.BindBlob(1, id[:]), s.BindBlob(2, generation[:]), s.BindText(3, o.Name), s.BindInt(4, o.Format), s.BindInt64(5, time.Now().UTC().UnixMicro()), s.BindText(6, map[int]string{1: "fdn-001", 2: "core-001", 3: "core-002"}[o.Format]), s.BindInt64(7, 1), s.BindText(8, map[int]string{1: capability, 2: `["core.v1"]`, 3: `["core.v1","indexes.v1"]`}[o.Format]), s.BindText(9, o.Description))
+		bindErr := errors.Join(s.BindBlob(1, id[:]), s.BindBlob(2, generation[:]), s.BindText(3, o.Name), s.BindInt(4, o.Format), s.BindInt64(5, time.Now().UTC().UnixMicro()), s.BindText(6, map[int]string{1: "fdn-001", 2: "core-001", 3: "core-002", 4: "core-004"}[o.Format]), s.BindInt64(7, 1), s.BindText(8, map[int]string{1: capability, 2: `["core.v1"]`, 3: `["core.v1","indexes.v1"]`, 4: `["core.v1","indexes.v1","ttl.v1"]`}[o.Format]), s.BindText(9, o.Description))
 		if bindErr == nil {
 			bindErr = s.Exec()
 		}

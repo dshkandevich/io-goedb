@@ -251,6 +251,10 @@ func (c *Collection[T]) findOn(ctx context.Context, conn *sqlite3.Conn, q Query)
 	if !q.scan && (cf.scan || q.filter.n.op != "All" && !indexedFilter(q.filter, c.binding) || len(q.sort) > 0) {
 		return out, rejection("EDB_SCAN_REQUIRED")
 	}
+	now, e := c.db.readTime(ctx, c.binding)
+	if e != nil {
+		return out, e
+	}
 	queryHash := hash([]any{cf.shape, q.sort})
 	where := cf.sql
 	args := append([]any(nil), cf.args...)
@@ -276,6 +280,8 @@ func (c *Collection[T]) findOn(ctx context.Context, conn *sqlite3.Conn, q Query)
 		where = "(" + where + ") AND " + predicate
 		args = append(args, more...)
 	}
+	where = "(" + where + ") AND (expires_at IS NULL OR expires_at>?)"
+	args = append(args, now.UnixMicro())
 	var order []string
 	for _, k := range keys {
 		direction := " ASC"
@@ -401,7 +407,12 @@ func (c *Collection[T]) Count(ctx context.Context, q Query) (int64, error) {
 		if !q.scan && (cf.scan || !indexedFilter(q.filter, c.binding)) {
 			return rejection("EDB_SCAN_REQUIRED")
 		}
-		s, _, e := conn.Prepare("SELECT count(*) FROM " + c.binding.Physical + " WHERE (" + cf.sql + ")")
+		now, e := c.db.readTime(ctx, c.binding)
+		if e != nil {
+			return e
+		}
+		cf.args = append(cf.args, now.UnixMicro())
+		s, _, e := conn.Prepare("SELECT count(*) FROM " + c.binding.Physical + " WHERE (" + cf.sql + ") AND (expires_at IS NULL OR expires_at>?)")
 		if e != nil {
 			return e
 		}

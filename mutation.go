@@ -132,6 +132,7 @@ type Record[T any] struct {
 
 // InsertOptions selects an optional explicit UUIDv7 ID and correlation metadata.
 type InsertOptions struct {
+	Expiry   ExpiryOptions
 	ID       RecordID
 	Mutation MutationContext
 }
@@ -212,8 +213,11 @@ func readStored(c *sqlite3.Conn, b catalogCollection, id RecordID, g StorageGene
 	if err != nil || string(canonical) != string(r.raw) {
 		return r, rejection("EDB_INVALID_RECORD")
 	}
-	if r.expiry != nil {
-		return r, rejection("EDB_UNSUPPORTED_CAPABILITY")
+	if b.Def.Schema.TTL.Mode == "Disabled" && r.expiry != nil || b.Def.Schema.TTL.Mode == "Required" && r.expiry == nil {
+		return r, rejection("EDB_INVALID_RECORD")
+	}
+	if r.expiry != nil && (*r.expiry <= 0 || *r.expiry > 253402300799999999) {
+		return r, rejection("EDB_INVALID_RECORD")
 	}
 	if len(r.raw) > MaxDocumentBytes {
 		return r, rejection("EDB_INVALID_RECORD")
@@ -246,7 +250,11 @@ func (c *Collection[T]) Get(ctx context.Context, id RecordID) (Record[T], error)
 	}
 	var result Record[T]
 	e := c.db.engine.Read(ctx, func(conn *sqlite3.Conn) error {
-		r, e := readStored(conn, c.binding, id, c.db.Metadata().GenerationID)
+		now, e := c.db.readTime(ctx, c.binding)
+		if e != nil {
+			return e
+		}
+		r, e := c.db.visibleStored(conn, c.binding, id, now)
 		if e != nil {
 			return e
 		}
@@ -274,9 +282,12 @@ const (
 	insertMutation mutationKind = iota
 	replaceMutation
 	deleteMutation
+	expiryMutation
+	expireMutation
 )
 
 type mutationRequest struct {
+	expiry  ExpiryOptions
 	kind    mutationKind
 	binding catalogCollection
 	id      RecordID
@@ -315,7 +326,10 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 		return zero, rejection(ioerrors.CodeInvalidArgument)
 	}
 	var current storedRecord
-	var e error
+	nowTime, e := d.visibilityTime(q.binding)
+	if e != nil {
+		return zero, e
+	}
 	if q.kind != insertMutation {
 		if !q.guard.Valid() || q.guard.generation != d.Metadata().GenerationID {
 			return zero, rejection("EDB_REVISION_CONFLICT")
@@ -324,13 +338,19 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 		if e != nil {
 			return zero, e
 		}
+		if (q.kind == expireMutation && visibleAt(current, nowTime)) || (q.kind != expireMutation && !visibleAt(current, nowTime)) {
+			return zero, rejection("NOT_FOUND")
+		}
 		if current.revision != q.guard {
 			return zero, rejection("EDB_REVISION_CONFLICT")
 		}
 	}
-	if q.kind == deleteMutation {
+	if q.kind == deleteMutation || q.kind == expireMutation {
 		e = execBound(conn, "DELETE FROM "+q.binding.Physical+" WHERE id=?", q.id[:])
 		return current, e
+	}
+	if q.kind == expiryMutation {
+		q.raw = current.raw
 	}
 	if e = d.checkRecordSize(q.raw); e != nil {
 		return zero, e
@@ -352,7 +372,20 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 			return zero, err
 		}
 	}
-	if q.kind == replaceMutation && string(raw) == string(current.raw) {
+	var expiry *int64
+	if q.kind == insertMutation {
+		expiry, e = expiryAt(q.binding.Def.Schema.TTL, q.expiry, nowTime, nowTime)
+	} else {
+		expiry = current.expiry
+		if q.kind == expiryMutation {
+			expiry, e = expiryAt(q.binding.Def.Schema.TTL, q.expiry, nowTime, time.UnixMicro(current.created))
+		}
+	}
+	if e != nil {
+		return zero, e
+	}
+	sameExpiry := expiry == nil && current.expiry == nil || expiry != nil && current.expiry != nil && *expiry == *current.expiry
+	if q.kind != insertMutation && string(raw) == string(current.raw) && sameExpiry {
 		return current, nil
 	}
 	if e = d.growthPreflight(conn, len(raw)); e != nil {
@@ -362,20 +395,20 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 	if e != nil {
 		return zero, rejection("EDB_IDENTITY_UNAVAILABLE")
 	}
-	now := time.Now().UTC().UnixMicro()
+	now := nowTime.UnixMicro()
 	if now <= 0 {
 		return zero, rejection("EDB_CLOCK_UNAVAILABLE")
 	}
-	r := storedRecord{id: q.id, revision: Revision{d.Metadata().GenerationID, token}, created: now, updated: now, schema: q.binding.Def.Schema.Version, raw: raw}
+	r := storedRecord{id: q.id, revision: Revision{d.Metadata().GenerationID, token}, created: now, updated: now, schema: q.binding.Def.Schema.Version, raw: raw, expiry: expiry}
 	if q.kind == insertMutation {
-		e = execBound(conn, "INSERT INTO "+q.binding.Physical+"(id,revision,created_at,updated_at,schema_version,expires_at,payload) VALUES(?,?,?,?,?,NULL,?)", r.id[:], token[:], r.created, r.updated, int64(r.schema), string(raw))
+		e = execBound(conn, "INSERT INTO "+q.binding.Physical+"(id,revision,created_at,updated_at,schema_version,expires_at,payload) VALUES(?,?,?,?,?,?,?)", r.id[:], token[:], r.created, r.updated, int64(r.schema), expiryBind(r.expiry), string(raw))
 	} else {
 		r.created = current.created
-		r.expiry = current.expiry
+		r.expiry = expiry
 		if now < current.updated {
 			r.updated = current.updated
 		}
-		e = execBound(conn, "UPDATE "+q.binding.Physical+" SET revision=?,updated_at=?,payload=? WHERE id=?", token[:], r.updated, string(raw), r.id[:])
+		e = execBound(conn, "UPDATE "+q.binding.Physical+" SET revision=?,updated_at=?,expires_at=?,payload=? WHERE id=?", token[:], r.updated, expiryBind(r.expiry), string(raw), r.id[:])
 	}
 	return r, e
 }
@@ -425,7 +458,7 @@ func (c *Collection[T]) Insert(ctx context.Context, value T, o InsertOptions) (R
 		}
 	}
 	var result Record[T]
-	_, e = c.db.executeMutation(ctx, mutationRequest{kind: insertMutation, binding: c.binding, id: id, raw: raw}, o.Mutation, func(r storedRecord) error { var err error; result, err = decodeRecord(c.schema, r); return err })
+	_, e = c.db.executeMutation(ctx, mutationRequest{kind: insertMutation, binding: c.binding, id: id, raw: raw, expiry: freezeExpiry(o.Expiry)}, o.Mutation, func(r storedRecord) error { var err error; result, err = decodeRecord(c.schema, r); return err })
 	if e != nil {
 		return Record[T]{}, e
 	}
@@ -440,7 +473,7 @@ func (c *Collection[T]) Replace(ctx context.Context, id RecordID, guard Revision
 		return Record[T]{}, e
 	}
 	var result Record[T]
-	_, e = c.db.executeMutation(ctx, mutationRequest{replaceMutation, c.binding, id, guard, raw}, mc, func(r storedRecord) error { var err error; result, err = decodeRecord(c.schema, r); return err })
+	_, e = c.db.executeMutation(ctx, mutationRequest{kind: replaceMutation, binding: c.binding, id: id, guard: guard, raw: raw}, mc, func(r storedRecord) error { var err error; result, err = decodeRecord(c.schema, r); return err })
 	if e != nil {
 		return Record[T]{}, e
 	}
@@ -476,4 +509,11 @@ func checkImmutable(old, candidate any, fields []fieldDescriptor) error {
 		}
 	}
 	return nil
+}
+
+func expiryBind(p *int64) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

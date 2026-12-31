@@ -3,6 +3,7 @@ package ioedb
 import (
 	"context"
 	"sync"
+	"time"
 
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
 	"github.com/ncruces/go-sqlite3"
@@ -27,6 +28,7 @@ type CommitMetadata struct {
 }
 type txContextKey struct{}
 type txState struct {
+	readTime                   time.Time
 	mu                         sync.Mutex
 	db                         *Database
 	conn                       *sqlite3.Conn
@@ -180,7 +182,11 @@ func (c *TxCollection[T]) Get(ctx context.Context, id RecordID) (Record[T], erro
 	if !id.Valid() {
 		return Record[T]{}, rejection("INVALID_ARGUMENT")
 	}
-	r, e := readStored(c.state.conn, c.collection.binding, id, c.state.db.Metadata().GenerationID)
+	now, e := c.state.db.readTime(ctx, c.collection.binding)
+	if e != nil {
+		return Record[T]{}, e
+	}
+	r, e := c.state.db.visibleStored(c.state.conn, c.collection.binding, id, now)
 	if e != nil {
 		return Record[T]{}, e
 	}
@@ -201,7 +207,7 @@ func (c *TxCollection[T]) Find(ctx context.Context, q Query) (Page[T], error) {
 	defer unlock()
 	return c.collection.findOn(ctx, c.state.conn, q)
 }
-func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id RecordID, guard Revision, value *T) (Record[T], error) {
+func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id RecordID, guard Revision, value *T, expiry ExpiryOptions) (Record[T], error) {
 	unlock, e := c.state.enter(ctx, true)
 	if e != nil {
 		return Record[T]{}, e
@@ -230,7 +236,7 @@ func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id Reco
 			return fail(rejection("EDB_BATCH_LIMIT"))
 		}
 	}
-	r, e := s.db.applyMutation(s.conn, mutationRequest{kind, c.collection.binding, id, guard, raw})
+	r, e := s.db.applyMutation(s.conn, mutationRequest{kind: kind, binding: c.collection.binding, id: id, guard: guard, raw: raw, expiry: expiry})
 	if e != nil {
 		return fail(e)
 	}
@@ -249,13 +255,13 @@ func (c *TxCollection[T]) mutate(ctx context.Context, kind mutationKind, id Reco
 	return result, nil
 }
 func (c *TxCollection[T]) Insert(ctx context.Context, value T, o InsertOptions) (Record[T], error) {
-	return c.mutate(ctx, insertMutation, o.ID, Revision{}, &value)
+	return c.mutate(ctx, insertMutation, o.ID, Revision{}, &value, freezeExpiry(o.Expiry))
 }
 func (c *TxCollection[T]) Replace(ctx context.Context, id RecordID, guard Revision, value T, _ MutationContext) (Record[T], error) {
-	return c.mutate(ctx, replaceMutation, id, guard, &value)
+	return c.mutate(ctx, replaceMutation, id, guard, &value, ExpiryOptions{})
 }
 func (c *TxCollection[T]) Delete(ctx context.Context, id RecordID, guard Revision, _ MutationContext) error {
-	_, e := c.mutate(ctx, deleteMutation, id, guard, nil)
+	_, e := c.mutate(ctx, deleteMutation, id, guard, nil, ExpiryOptions{})
 	return e
 }
 
