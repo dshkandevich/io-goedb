@@ -383,6 +383,9 @@ func (d *DB) Read(ctx context.Context, fn func(*sqlite3.Conn) error) error {
 		}
 	}()
 	if e = fn(c); e != nil {
+		if ctx.Err() != nil {
+			return safeError(ctx.Err())
+		}
 		return safeError(e)
 	}
 	if e = ctx.Err(); e != nil {
@@ -419,6 +422,9 @@ func (d *DB) Write(ctx context.Context, fn func(*sqlite3.Conn) error) (Outcome, 
 		e = ctx.Err()
 	}
 	if e != nil {
+		if ctx.Err() != nil {
+			e = ctx.Err()
+		}
 		if !c.GetAutocommit() {
 			if r := rollback(c); r != nil {
 				d.markUnavailable()

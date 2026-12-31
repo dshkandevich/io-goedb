@@ -52,3 +52,20 @@ restored options + explicit recheck permits progress. C003-AC-09–12 supporting
 retained IO/corruption typed mapping and FDN crash tests final regression, no reset.
 
 G1 published/readback `27041507827dd22b6f261e59c5f17bfc4da443b7`.
+
+## G3 — explicit integrity / maintenance prerequisites
+
+G2 published/readback SHA appended below. Verify Quick/Full one bounded read snapshot:
+native quick_check/integrity_check, catalog/IDs/DDL/index descriptors, required runtime
+contracts; Full actual envelope/canonical payload/codec/validator records with explicit
+record budget. Per-check PASS/FAIL/NOT_CHECKED, no repair. TTL/protected checks not
+falsely PASS while deferred. Full budget exhaustion not PASS. Optimize is explicit
+bounded PRAGMA analysis_limit/optimize in same writer coordinator outside active Tx;
+Vacuum/IncrementalVacuum/Rebuild reject absent backup/configuration/migration lifecycle.
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run TestVerifyActualRecords -count=1 -timeout 60s`: exit0 PASS0.006s.
+Actual good records/native/catalog check, invalid logical payload fixture Full FAIL,
+main bytes unchanged by verification; unsupported maintenance fails, no silent repair.
+C003-AC-13–16 supporting PASS. Native interruption now preserves context cause at
+managed read/write seam instead of generic driver interrupt code; focused checks G4.
+
+G2 published/readback `f94e786e4db4f42d57e75a02ae493bf414f60354`.

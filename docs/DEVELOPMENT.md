@@ -328,3 +328,14 @@ continue but deletion can itself require space and fail. StorageFull retains fau
 health; explicit RecheckStorage only clears after safe metrics. No replay/delete/reset/
 durability downgrade. Page-limit test is native SQLITE_FULL, not actual host ENOSPC
 or power loss. Full physical/hardware qualification remains QA.
+
+### Verification / maintenance (CORE-003 G3)
+
+Verify(ctx,Quick/FullVerify,maxRecords) uses one bounded read snapshot. Native SQLite
+physical check, catalog/DDL/index/runtime contracts always; Full scans actual bounded
+records. Each check PASS/FAIL/NOT_CHECKED; Quick does not prove payloads. Full record
+budget exhaustion is not PASS. Protected/key checks deferred, TTL added004. No repair,
+mutation or schema overwrite; sidecars may be maintained by SQLite under ownership.
+Maintain(ctx,Optimize) is explicit bounded planner statistics work, not compaction.
+Vacuum/IncrementalVacuum/RebuildIndexes fail until verified backup/configuration/
+exclusive migration prerequisites exist. Freelist reuse remains native default.
