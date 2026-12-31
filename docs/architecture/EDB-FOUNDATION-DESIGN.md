@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 0.3\
+**Версия:** 0.4\
 **Дата:** 2026-12-31\
-**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель и иерархия; квалификация впереди\
+**Статус:** DISCOVERY — согласованы название, кандидат движка, гибридная модель, иерархия и Schema & Type System; квалификация впереди\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.3 актуализирует исходный IOSTORE Foundation Design v0.1.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v0.4 актуализирует исходный IOSTORE Foundation Design v0.1.
 
 > Главная договорённость владельца: SQLite + `modernc.org/sqlite` — основной кандидат для `go-ioedb`. Полное хранение базы в RAM снимается с обязательных требований. Окончательный production-выбор — после сравнительного PoC и подтверждения критериев надёжности. Реализация, PoC и спринты ещё не запускались. Существующие решения других проектов IOFabric автоматически не изменяются.
 
@@ -382,7 +382,7 @@ Any Store v2 — вне критического пути, отдельный н
 
 ## 17. Передача контекста в новый чат
 
-> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — обсудить Schema & Type System (раздел 19), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
+> Мы продолжаем обсуждение самостоятельной фундаментальной Go-библиотеки `go-ioedb` для DVUE/IOFabric. Основной кандидат согласован: SQLite + `modernc.org/sqlite`. Обязательный полный RAM-слой снят, собственный дисковый движок не пишем. Сравним с `ncruces/go-sqlite3`, bbolt как baseline, при необходимости BadgerDB и go-memdb + bbolt/snapshots. Any Store v2 пока экспериментальный research, не критический путь. Нужны typed collections, транзакции, TTL, CAS, индексы, миграции, backup/restore, логический экспорт, секреты и опциональный адаптер go-ioresource. Руководствуйся этим документом; отличай решения владельца от предложений. Следующий шаг — согласовать Index Management (раздел 20), подробно спроектировать контракты и пакет EDB-FDN-001 с ADR, roadmap, AC и планом PoC в нашем стиле. Не запускать спринты, PoC или реализацию до отдельной договорённости; не менять автоматически архитектуры ioKeryx, ioKleis и других продуктов.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -517,8 +517,8 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 
 1. Hybrid Document Model — ACCEPTED.
 2. Database / Namespace / Collection / Record — ACCEPTED (ADR-012–023).
-3. Schema & Type System — PROPOSED (раздел 19).
-4. Indexes (unique, composite, nested, multikey).
+3. Schema & Type System — ACCEPTED (ADR-024–030, отдельный Schema Builder).
+4. Index Management — PROPOSED (раздел 20).
 5. Query Engine (filters, sorting, cursor pagination).
 6. Transactions / concurrency / CAS / batch.
 7. TTL / expiration / cleanup (включая unique-reuse).
@@ -533,13 +533,13 @@ err = rules.Update(ctx, record.ID, record.Revision, record.Value)
 
 Никаких работ по реализации, запуску PoC или спринтов по факту публикации документа.
 
-## 19. Schema & Type System — архитектурное предложение
+## 19. Schema & Type System — архитектурное решение
 
-Статус: PROPOSED, не разрешение на реализацию. Цель: стабильная типизированная документная схема без ORM, SQL-генерации для каждого поля или отдельного языка описания для обычных Go structs.
+Статус: ACCEPTED — владелец утвердил все ADR-024–030 и вариант B, отдельный Schema Builder, 2026-12-31. Это не разрешение на реализацию. Цель: стабильная типизированная документная схема без ORM, SQL-генерации для каждого поля или отдельного языка описания для обычных Go structs.
 
 ### 19.1. Schema-first contracts, derived from Go
 
-Рекомендуемый гибрид: Go struct является удобным источником типов и JSON-имён, а явный descriptor задаёт правила required/optional/nullable, ограничения, codec, индексы и версию. Reflection/compile descriptor — при регистрации; затем immutable cached descriptor. Не обещать zero-reflection кодеки до измерений. Сохранять независимый от Go type name стабильный schema descriptor и fingerprint формата, версии и параметров; не включать случайные значения, адреса функций или порядок обхода map. Алгоритм canonicalization/hash — отдельный контракт. Изменение Go package path или Go-поля при неизменном JSON contract не требует миграции. Не хранить Go-имена как единственную идентичность схемы.
+Согласованный гибрид: Go struct является удобным источником типов и JSON-имён, а явный descriptor задаёт правила required/optional/nullable, ограничения, codec, индексы и версию. Вариант B: Go struct и стандартные json tags определяют shape и JSON paths; отдельный Schema Builder / декларативный descriptor определяет правила хранения. Специальные ioedb struct tags не вводятся, двух конкурирующих источников правил нет. Builder может использовать Go generics и возвращает проверенный immutable descriptor; окончательные сигнатуры не утверждены. Reflection/compile descriptor — при регистрации; затем immutable cached descriptor. Не обещать zero-reflection кодеки до измерений. Сохранять независимый от Go type name стабильный schema descriptor и fingerprint формата, версии и параметров; не включать случайные значения, адреса функций или порядок обхода map. Алгоритм canonicalization/hash — отдельный контракт. Изменение Go package path или Go-поля при неизменном JSON contract не требует миграции. Не хранить Go-имена как единственную идентичность схемы.
 
 Для P0 в обычном режиме: JSON object root, явные стабильные json tags, запрет конфликтующих имён, неизвестных и дублирующихся ключей, silent conversions и неоднозначных embedded fields. Исключить json:"-" из схемы; omitempty управляет сериализацией, не является правилом бизнес-валидации. Не считать, что обычный encoding/json сам обеспечивает strict schema. Пользовательские codecs требуют известного ID/version и объявленного wire contract; неизвестные отклонять. Schema-less режим не является P0.
 
@@ -606,20 +606,148 @@ interfaces, err := ioedb.RegisterCollection[Interface](
 
 Name: required, nonempty string, length limit; Enabled: required bool (false valid); MTU: bounded integer (application supplies bounds); Tags: array of strings, explicit empty/null rules. Не встраивать бизнес-правила конкретного интерфейса в generic ioedb.
 
-### 19.6. Предложенные ADR
+### 19.6. ADR register — решения владельца
 
 | ADR | Решение | Статус |
 | --- | --- | --- |
-| ADR-024 | Hybrid schema definition: Go struct + явные декларативные field policies | PROPOSED |
-| ADR-025 | Immutable persisted descriptor, stable JSON contract + version + fingerprint | PROPOSED |
-| ADR-026 | Строгий ограниченный portable type system и versioned codecs | PROPOSED |
-| ADR-027 | Required, optional, nullable, default — независимые политики | PROPOSED |
-| ADR-028 | Единый validation pipeline для typed/raw/import и transactional guards | PROPOSED |
-| ADR-029 | Explicit schema migration; unknown/drift schema fail closed | PROPOSED |
-| ADR-030 | Schema introspection; никакого ORM, schema-less core или произвольного SQL API v0.1 | PROPOSED |
+| ADR-024 | Hybrid schema definition: Go struct + отдельный Schema Builder (вариант B) | ACCEPTED |
+| ADR-025 | Immutable persisted descriptor, stable JSON contract + version + fingerprint | ACCEPTED |
+| ADR-026 | Строгий ограниченный portable type system и versioned codecs | ACCEPTED |
+| ADR-027 | Required, optional, nullable, default — независимые политики | ACCEPTED |
+| ADR-028 | Единый validation pipeline для typed/raw/import и transactional guards | ACCEPTED |
+| ADR-029 | Explicit schema migration; unknown/drift schema fail closed | ACCEPTED |
+| ADR-030 | Schema introspection; никакого ORM, schema-less core или произвольного SQL API v0.1 | ACCEPTED |
 
-Открытые вопросы следующего согласования: формат field policies (Go builder vs tags), допустимые map/bytes/custom codecs P0, точность time, presence-wrapper, canonical hashing, ограничения вложенности и семантика миграции. После решения — Indexes.
+Field policies: отдельный Schema Builder утверждён. Открытые детали реализации: допустимые map/bytes/custom codecs P0, точность time, presence-wrapper, canonical hashing, ограничения вложенности и семантика миграции. Далее — Index Management (раздел 20).
 
 Справочные источники: [SQLite JSON functions](https://www.sqlite.org/json1.html), [Go encoding/json](https://pkg.go.dev/encoding/json). Production-поведение и поддержка версий проверяются на pinned dependencies в EDB-FDN-001/PoC.
+
+## 20. Index Management — архитектурное предложение
+
+Дата: 2026-12-31. Статус: PROPOSED. Не является разрешением на реализацию/PoC. Основной принцип ADR-011: использовать нативные B-tree/index/query planner SQLite. Индексы являются производными от authoritative JSON payload и системных метаданных; отдельного storage engine, отдельной БД индексов, Go RAM-index и dual-write нет.
+
+### 20.1. Типы индексов и предлагаемая очередность
+
+| Возможность | Физический механизм | Предложенная фаза |
+| --- | --- | --- |
+| Primary | Primary key Record ID в таблице Collection | P0 mandatory |
+| System TTL | Частичный индекс expires_at IS NOT NULL | P0 mandatory для TTL-enabled |
+| Single-field secondary | Expression index на типизированный scalar JSON path | P0 |
+| Unique | Native UNIQUE index с явной missing/null policy | P0 |
+| Composite | Native ordered multi-column/expression index | P0 |
+| Nested scalar | Те же expression indexes по registered nested path | P0 |
+| Sorted / order | ASC/DESC, типизированная сортировка и tie-breaker ID | P0 |
+| Sparse | Частичный index с явной presence/null policy | P0 |
+| Partial | Restricted deterministic predicate AST, native WHERE | P0, ограниченный набор |
+| Multikey scalar array | Вспомогательная SQLite table и native index; bounded fan-out | P1, отдельный gate |
+| Multikey object array | Индексная projection одной array traversal; correlated predicates | P1+ после scalar |
+| Composite multikey / unique multikey | Требует чёткого контракта correlation и uniqueness | Deferred |
+| Full-text | FTS5, отдельная квалификация modernc build/options | P1 research |
+| Spatial / vector / custom expressions | Только по конкретному use case | Out of v0.1 scope |
+
+Обычный scalar/unique/compound index не поддерживается вручную в Go: SQLite атомарно обслуживает его на write path. Не считать каждый JSON leaf автоматически индексированным. Все дополнительные индексные структуры создаются явно.
+
+### 20.2. Index Descriptor и Schema Builder
+
+Отдельный Schema Builder может регистрировать IndexSpec (пример API, не утверждённые имена):
+- IndexID (устойчивый UUID), Name (unique в Collection), CollectionID, ordered Fields (FieldPath, logical type, ASC/DESC), Unique, mode (scalar/multikey), PresencePolicy, Collation/normalization ID+version, Predicate (optional restricted AST), descriptor version/fingerprint.
+- Logical path привязан к canonical JSON schema, не к Go field name. Проверять поле, тип, array traversal, допустимость сортировки, collation, predicate, максимальные размеры. Не принимать SQL, произвольные JSON path expressions или callback с внешними эффектами.
+- Schema fingerprint и индексный manifest/fingerprint можно хранить раздельно, но Register проверяет оба. Любое несовпадение требует explicit catalog migration/maintenance; не выполнять скрытые DDL при Open. Нативный UNIQUE — storage invariant, его нельзя автоматически обойти/удалить ради производительности.
+- Physical name безопасно формируется из opaque IndexID (например i_<UUID>); индексы и sidecar таблицы принадлежат конкретной Collection, зарегистрированы в _ioedb_indexes. Переименование не меняет identity.
+
+Conceptual Go:
+```go
+schema := ioedb.Schema[DHCPLease]().
+    Index(ioedb.Index("ip_unique").Field("ip").Unique()).
+    Index(ioedb.Index("by_network_state_expiry").
+        Field("network_id").Field("state").Asc("lease_until")).
+    Index(ioedb.Index("hostname").Field("client.hostname"))
+```
+
+Name/ID/TTL metadata paths имеют отдельное явное пространство имён (например meta.id, meta.expires_at); не смешивать с пользовательскими JSON ключами. Синтаксис meta/payload уточнить. Index declarations включены в контракт регистрации, но не требуют разворачивать все поля JSON в таблице.
+
+### 20.3. Physical design и query compatibility
+
+Предварительный default: прямые SQLite expression indexes по нормализованным scalar JSON expressions. Generated VIRTUAL columns — сравнительный вариант при подтверждённой пользе (например для повторного использования expressions), STORED не принимать по умолчанию. Одинаковая canonical expression generator для DDL и WHERE/ORDER BY; SQLite сопоставляет выражения в запросе и индексе по их форме, значит тестировать EXPLAIN QUERY PLAN для declared workload. Путь берётся из validated descriptor и safely quoted literal; значения запросов — bind parameters, не строить строку из пользовательского SQL.
+
+Пример (иллюстрация SQL, не финальная схема):
+```sql
+CREATE UNIQUE INDEX i_ip_unique
+ON c_leases (json_extract(payload, '$.ip'));
+
+CREATE INDEX i_network_state_expiry
+ON c_leases (
+  json_extract(payload, '$.network_id'),
+  json_extract(payload, '$.state'),
+  json_extract(payload, '$.lease_until')
+);
+
+CREATE INDEX i_expiry
+ON c_leases (expires_at)
+WHERE expires_at IS NOT NULL;
+```
+
+Composite порядок полей значим: equality prefix, range/sort suffix и tie-breaker — согласовать с query engine. Не обещать оптимизацию любого запроса или произвольного suffix. Сравнить native planner, index prefix usage и sort costs; индекс на каждой колонке не является заменой composite index.
+
+### 20.4. Uniqueness, typed comparison, NULL/missing и TTL
+
+- Uniqueness по отдельной Collection, для composite по tuple, check и write в одной транзакции. Не реализовывать uniqueness через SELECT-before-INSERT вне транзакции; обрабатывать native constraint errors через safe error details, без payload/secrets.
+- BINARY / case-sensitive как default; ASCII NOCASE отдельно и явно (не Unicode folding). Unicode/IDNA/email/IP canonicalization — versioned policy или нормализованное поле; не lower-case всех строк автоматически. Изменение policy = rebuild/migration. Locale-sensitive и arbitrary Go comparators не P0. Для IP/CIDR нужна отдельная canonical representation (string equality не означает network ordering), numeric/temporal index values canonical и typed; не преобразовывать integers через float64.
+- Required non-null unique — обычный native unique index. Optional/nullable требует explicit presence policy: AllValues, PresentOnly, NonNullOnly (названия-кандидаты). SQL NULL считается distinct в native UNIQUE; политика null-equal/unique-null не объявляется универсальной в P0. Для distinguishing missing/null использовать json_type или эквивалент; sparse index — частичный index, не просто использование nullable column. Unique sparse NonNullOnly исключает missing и null, но не false/zero/empty string.
+- Partial predicate только deterministic validated AST с типизированными literals, без now(), subquery, SQL fragments или динамической внешней логики. SQLite partial planner требует proof соответствия predicate; проверять целевые запросы. Partial unique, например уникальность только active=true, не означает глобальную уникальность.
+- TTL: логически expired документ невидим чтениям, но может оставаться в native index до физического удаления. Не применять clock-dependent index predicate. Предложить reuse через проверку conflicting expired records и их транзакционную физическую очистку + insert в той же write Tx (если подтверждены clock/TTL policy и корректность всех unique constraints; recheck и rollback). Смена clock, cleanup events, CAS/ABA и budget отдельно в TTL design. До квалификации безопасное поведение — явный conflict, а не silent overwrite. Не обещать reuse до согласованной семантики.
+
+### 20.5. Multikey: индексирование массивов без второго движка
+
+Обычный native B-tree index на JSON array индексирует одно выражение на строку, а не каждый элемент массива. Для array membership запрос json_each/EXISTS корректен при bounded scan, но не является произвольным native multikey index.
+
+Proposed P1: отдельная внутренняя SQLite relation per multikey index:
+```text
+Record r1: tags = ["wan", "active", "edge"]
+Record r2: tags = ["lan", "active"]
+Derived index relation: typed_key | record_id
+active | r1
+active | r2
+edge   | r1
+lan    | r2
+wan    | r1
+```
+- Native B-tree on (typed_key, record_id); index on record_id for maintenance; FK to parent Record with tested cascade/deletion behavior. For scalar membership set semantics deduplicate equal keys per record. Keep payload original (order/duplicates preserved). Results are distinct documents; query recheck if needed.
+- Parent record and projections updated in same SQLite database and same write transaction. Insert/Update/Delete/TTL cleanup/import/restore/migration follow invariant: either both committed or neither; no asynchronous publish, no in-memory authoritative sidecar. Update delta vs rebuild per record benchmark. FK enabled/verified on all connections when used.
+- Fan-out limits on entries per record, key bytes, array length, indexed paths, total indexes, rebuild transaction/resource budgets. Reject oversized writes before partial publish.
+- Arrays of objects need same-element correlation, e.g. addresses[].ip and addresses[].prefix in a single Any() must match one array element, not two. Model one projection per matching element with element ordinal or stable correlation key, dedup document IDs after matching. No parallel-array Cartesian product in v0.1; unique multikey semantics deferred.
+- Sidecar data included in consistent SQLite snapshot/backup and regenerated from payload for logical export/import; validate equality with authoritative data. Fault/recovery/TTL/concurrent CAS qualification required before production. Native scalar indexes remain P0, no mandatory multikey cost.
+
+### 20.6. Management, observability and safety
+
+Proposed explicit API: ListIndexes/DescribeIndex, CreateIndex/DropIndex/RenameIndex/RebuildIndex via maintenance/migration, ValidateIndexes, Explain(query), Analyze/statistics (diagnostic P1 where applicable). Stable IndexID + descriptor saved in catalog; preflight duplicate scan and actual UNIQUE DDL with transactional guard. Failed create/rebuild cannot publish READY or replace prior valid index. No automatic index drops, auto-index creation or schema drift repair at normal Open. Detect missing/mismatched native index/sidecar, classify as unavailable/drift, fail closed for invariant-bearing indexes; operator-approved repair only. Native SQLite integrity checks + catalog/descriptor consistency + sidecar logical check. Never expose raw SQL or secrets in diagnostics.
+
+Index creation / rebuild can block writers and use space; maintenance windows, cancellation, disk budgets and no half-visible index; no claim of online concurrent builds without proven mechanism. Native planner decides exact plan. Non-indexed queries correctness preserved if approved bounded full scan; expensive scans explicit / budgeted, never silently unbounded. No custom optimizer P0. Metrics: index bytes/keys where supported, build duration, failures, query plans, write amplification, WAL growth and memory; avoid per-query high-cardinality/secret labels.
+
+### 20.7. Qualification
+
+- Compare exact reference results with native indexed/unindexed queries, scalar/nested types, null/missing/empty/false/zero, collation, duplicate unique tuple and partial predicates.
+- Verify query plans on representative datasets and expected sort/cursor workloads, not result latency alone.
+- Concurrent unique race + CAS; failed write/DDL, rollback, ENOSPC, crash, backup/restore and schema drift.
+- Multikey separately: duplicate array values, updates/removals/empty arrays, scoped membership, same-element correlation, fan-out limit, no orphan/missing index entry after restart, atomic TTL cleanup and restore.
+- Measure read vs write cost, database/WAL size, build peak memory/latency (1000/10000/100000 docs and representative key counts); thresholds set during EDB-FDN-001. No performance numbers asserted before PoC.
+
+### 20.8. Proposed ADRs
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| ADR-031 | Native SQLite indexing; mandatory PK/system TTL and explicit declared secondary indexes | PROPOSED |
+| ADR-032 | Versioned Index Descriptor in Schema Builder/catalog, stable IndexID, explicit lifecycle | PROPOSED |
+| ADR-033 | Canonical typed field paths and expression generator for DDL/query; expression native baseline | PROPOSED |
+| ADR-034 | Single/unique/composite/nested scalar/sort indexes in P0 | PROPOSED |
+| ADR-035 | Explicit presence/collation/partial predicates and unique/TTL semantics, no time-dependent index | PROPOSED |
+| ADR-036 | Scalar multikey as P1 SQLite projections; atomic maintenance and bounded fan-out | PROPOSED |
+| ADR-037 | Object array correlation separately; composite/unique multikey deferred | PROPOSED |
+| ADR-038 | Explicit index migration/rebuild, drift detection, plan diagnostics and qualification | PROPOSED |
+| ADR-039 | FTS5 optional P1; spatial/vector/custom index engine out of v0.1 scope | PROPOSED |
+
+Reference: [SQLite expression indexes](https://www.sqlite.org/expridx.html), [partial indexes](https://www.sqlite.org/partialindex.html), [CREATE INDEX](https://sqlite.org/lang_createindex.html), [query planner](https://www.sqlite.org/queryplanner.html), [collations](https://www.sqlite.org/datatype3.html), [JSON functions](https://www.sqlite.org/json1.html). Confirm behavior and options on pinned modernc version during qualification.
+
+Next: approve scope and Index Management ADR, then Query Engine / typed filters / sorting / pagination.
 
 **End of document.**
