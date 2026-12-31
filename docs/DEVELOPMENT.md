@@ -264,3 +264,19 @@ Cursors bind DB/collection/generation/schema/filter/sort and typed last tuple. T
 contain sort values and are neither auth nor confidential: application signs/encrypts
 or keeps server-side handles when crossing trust boundaries. New snapshot/time each
 page; concurrent changes can cause gaps/repeats. No web-request-spanning transaction.
+
+### Transactions / observer (CORE-002 G3)
+
+`db.ReadTx(ctx,func(scoped context.Context,tx *ReadTx)error)` and
+`db.WriteTx(ctx,MutationContext,func(scoped context.Context,tx *WriteTx)error)` pin
+one connection. Bind(tx,collection), use only scoped context and bound methods.
+No nested/reentry/cross-DB/background/parallel use; detected wrong context/closed/
+concurrent use rejected. Go cannot forcibly stop arbitrary callbacks; keep them pure
+and bounded, no external IO. Mutation error poisons commit even if ignored. Expected
+negative reads may be handled. Results in callback provisional until Committed;
+NotApplied/Unknown distinct, no replay. Sequential same-record edits use new provisional
+guard. Canonical no-op validates original guard first, preserves revision/time/indexes.
+Optional Options.Observer is an application-owned channel of metadata-only commits:
+nonblocking best-effort handoff outside writer, nil default, drops counted by
+ObserverDropped. Consumer manages its own lifecycle; closed channel never changes
+commit result. No library callback goroutine, Watch, audit or durable delivery.

@@ -25,6 +25,8 @@ func ParseActorID(s string) (ActorID, error) { return identity.Parse[identity.Ac
 // Zero OperationID requests a generated ID. It is not durable deduplication.
 // ActorID is optional and is never fabricated. Do not put secrets in these fields.
 type MutationContext struct {
+	ActorKind                   string
+	Description                 string
 	OperationID                 OperationID
 	ActorID                     ActorID
 	Source, Reason, Correlation string
@@ -38,10 +40,13 @@ func freezeMutationContext(m MutationContext) (MutationContext, error) {
 			return MutationContext{}, rejection("EDB_IDENTITY_UNAVAILABLE")
 		}
 	}
+	if m.ActorKind != "" && m.ActorKind != "Unknown" && m.ActorKind != "User" && m.ActorKind != "Service" && m.ActorKind != "System" {
+		return MutationContext{}, rejection("INVALID_ARGUMENT")
+	}
 	if !m.OperationID.Valid() || m.ActorID != (ActorID{}) && !m.ActorID.Valid() {
 		return MutationContext{}, rejection(ioerrors.CodeInvalidArgument)
 	}
-	for _, s := range []string{m.Source, m.Reason, m.Correlation} {
+	for _, s := range []string{m.Source, m.Reason, m.Correlation, m.Description} {
 		if len(s) > 256 || !utf8.ValidString(s) {
 			return MutationContext{}, rejection(ioerrors.CodeInvalidArgument)
 		}
@@ -233,6 +238,9 @@ func decodeRecord[T any](s Schema[T], r storedRecord) (Record[T], error) {
 
 // Get returns a validated detached record from a bounded read snapshot.
 func (c *Collection[T]) Get(ctx context.Context, id RecordID) (Record[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return Record[T]{}, e
+	}
 	if !id.Valid() {
 		return Record[T]{}, rejection(ioerrors.CodeInvalidArgument)
 	}
@@ -341,6 +349,9 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 			return zero, err
 		}
 	}
+	if q.kind == replaceMutation && string(raw) == string(current.raw) {
+		return current, nil
+	}
 	token, e := NewRecordID()
 	if e != nil {
 		return zero, rejection("EDB_IDENTITY_UNAVAILABLE")
@@ -363,7 +374,11 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 	return r, e
 }
 func (d *Database) executeMutation(ctx context.Context, q mutationRequest, mc MutationContext, finalize func(storedRecord) error) (storedRecord, error) {
-	if _, e := freezeMutationContext(mc); e != nil {
+	if e := rejectReentry(ctx, d); e != nil {
+		return storedRecord{}, e
+	}
+	frozen, e := freezeMutationContext(mc)
+	if e != nil {
 		return storedRecord{}, e
 	}
 	var provisional storedRecord
@@ -380,6 +395,9 @@ func (d *Database) executeMutation(ctx context.Context, q mutationRequest, mc Mu
 			e = rejection("EDB_COMMIT_OUTCOME_UNKNOWN")
 		}
 		return storedRecord{}, e
+	}
+	if q.kind == insertMutation || q.kind == deleteMutation || provisional.revision != q.guard {
+		d.observe(frozen, 1)
 	}
 	return provisional, nil
 }

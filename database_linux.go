@@ -4,12 +4,14 @@ import (
 	"context"
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
 	"github.com/ncruces/go-sqlite3"
+	"sync/atomic"
 	"time"
 )
 
 // Options configures an owned database. ReadWrite is the only supported mode.
 // Zero Readers selects two; an explicit value must be between one and eight.
 type Options struct {
+	Observer          chan<- CommitMetadata
 	Registry          Registry
 	Name, Description string
 	Readers           int
@@ -21,10 +23,12 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
-	engine      *engine.DB
-	catalog     map[string]catalogCollection
-	differences []Difference
-	registry    Registry
+	observer        chan<- CommitMetadata
+	observerDropped atomic.Uint64
+	engine          *engine.DB
+	catalog         map[string]catalogCollection
+	differences     []Difference
+	registry        Registry
 }
 
 // Metadata is a detached, non-secret format and identity snapshot.
@@ -79,7 +83,7 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if e != nil {
 		return nil, e
 	}
-	d := &Database{engine: eng, registry: o.Registry}
+	d := &Database{engine: eng, registry: o.Registry, observer: o.Observer}
 	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()

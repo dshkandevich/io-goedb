@@ -339,6 +339,9 @@ func (c *Collection[T]) findOn(ctx context.Context, conn *sqlite3.Conn, q Query)
 	return out, nil
 }
 func (c *Collection[T]) Find(ctx context.Context, q Query) (Page[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return Page[T]{}, e
+	}
 	var out Page[T]
 	e := c.db.engine.Read(ctx, func(conn *sqlite3.Conn) error { var err error; out, err = c.findOn(ctx, conn, q); return err })
 	if e != nil {
@@ -383,6 +386,9 @@ func (c *Collection[T]) ExistsWhere(ctx context.Context, q Query) (bool, error) 
 // Count explicitly counts the complete match, not a result page. AllowScan or a
 // qualified index predicate is required. Caller deadline and managed timeout bound work.
 func (c *Collection[T]) Count(ctx context.Context, q Query) (int64, error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return 0, e
+	}
 	var count int64
 	e := c.db.engine.Read(ctx, func(conn *sqlite3.Conn) error {
 		cf, e := compileFilter(q.filter, c.schema.desc.Fields)

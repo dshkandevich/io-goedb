@@ -65,3 +65,25 @@ cursor, optional sort/implicit scan rejects, FindOne zero/one/many, Count/Iterat
 actual cancellation; prior injection/truth-table/array oracle retained.
 C002-AC-07,12–15 supporting PASS. TTL visibility seam remains outside user AST;
 no TTL declarations enabled until004. G3 Tx/CAS/observer next.
+
+## G3 — pinned Tx / CAS / outcomes / observer
+
+G2 published/readback `cb6849f2aee3383abb689cfd59be67d8aac8860c`.
+ReadTx/WriteTx callback pinned connection, scoped context and sealed Bind, same-DB
+multi-collection/namespace. Reject detectable nested/ordinary reentry, cross-DB,
+wrong context/concurrent/closed scope; callback pure/bounded, no goroutine-local
+magic or external IO. Mutation failure poisons Tx even when ignored; negative read
+may be handled. Generation/non-reused UUID revision, guard before no-op, immutable
+checks/current values inside writer; canonical no-op preserves metadata.
+Outcome NotApplied/Committed/Unknown, no replay. Test-only native CommitHook veto
+at actual COMMIT demonstrates conservative Unknown + withdrawn admission/no event;
+not a physical IO/power fault. One nonblocking metadata-only channel handoff outside
+writer after known commit, nil no-op default; full/closed consumer drops observable,
+never changes durable result or launches callback/worker. No Watch/durable audit.
+
+`GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestTransactions|TestCASNoop|TestTransactionCommitUnknown' -count=1 -timeout 60s`: exit0 PASS (0.010s).
+Same selector CGO_ENABLED=1 `go test -race . ... -timeout 90s`: PASS.
+Actual snapshot while separate writer commits, read-your-writes, multi-collection
+rollback after ignored duplicate, escaped handle, nested/reentry/read escalation,
+8 controlled competing CAS (one winner), no-op/no event and closed-observer safe
+handoff. C002-AC-16–21 supporting PASS. G4 bulk/GetOrCreate next.
