@@ -15,7 +15,7 @@
 Решение владельца 2026-12-31: [EDB-ARCH-REVIEW-001](docs/reports/EDB-ARCH-REVIEW-001.md) REVIEW COMPLETE / OWNER ACCEPTED; ADR-001–217 приняты с явно отмеченными superseded историческими положениями; [ADR-216–217](docs/architecture/ADR-216-217.md) и F-03 закрывают замечания на уровне документации. Технической квалификации кода этот review не доказывает.
 
 - [ADR-140](docs/architecture/ADR-140.md) — окончательный выбор `github.com/ncruces/go-sqlite3`. Отдельные PoC, сравнительный engine qualification, EDB-GATE-001 и альтернативный драйвер отменены. Не возобновляй их под видом предварительного исследования.
-- На момент введения AGENTS.md: **EDB-FDN-001 AUTHORIZED / NOT STARTED; launch hold released**. Точное состояние при следующем запуске сверяй с roadmap/ТЗ/опубликованным отчётом и новым явным решением владельца. [EDB-FDN-001 v3.0](docs/tasks/EDB-FDN-001.md) — 6 checkpoints (G0–G5), 30 AC; reusable foundation, не disposable prototype. Execute all authorized checkpoints per §5. CORE-001 и остальные задачи не авторизованы этим решением.
+- Решение владельца 2026-12-31: **EDB-FDN-001 TECHNICAL PASS / OWNER ACCEPTED**, G0–G5 / 30 AC; [приёмка](docs/tasks/EDB-FDN-001.md#5-owner-acceptance), [исходный технический отчёт](docs/reports/EDB-FDN-001.md), accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`. Native amd64 PASS, native arm64 NOT_RUN (допустимо по AC-18), обязательное закрытие в QA-003. Не повторять принятый FDN, не проводить отдельный PoC/qualification или Foundation Hardening Sprint. Текущее состояние сверяй с roadmap/ТЗ и явным решением владельца. **CORE-001 NOT STARTED / NOT AUTHORIZED**; следующая задача только после согласования ТЗ и отдельного launch.
 - FDN: root module, exact released driver/go-ioerrors pins, UUIDv7, minimum catalog/format/capabilities, managed ownership, внутренний lifecycle/admission, WAL/FULL, focused CRUD/Tx/concurrency/crash/online backup smoke, CGO-free builds и документация. Native backup smoke — не full Backup Manager, не writable restore activation. Не добавляй public document API, полноценные catalog registries, manifest, mutation framework, TTL, encryption, migrations, Watch/History, CLI и optional adapters раньше их этапов. ADR-216 (CORE-007/QA-002) и ADR-217 (P1-007) не расширяют FDN.
 - План следующей задачи, архитектурное AGREED, реализация IN PROGRESS, технический результат и Owner Acceptance — разные состояния. Принимает работу только владелец. После принятия требуется отдельный launch следующего TZ; если владелец явно авторизует последовательный batch, действуй только внутри него.
 
@@ -80,7 +80,7 @@
 - Точные toolchain/module pins, runtime SQLite identity, native vs cross-build coverage — когда применимо; команды/результаты и ссылки на sanitized evidence.
 - Изменённые ключевые исходники/документы, фактически проверенные guards, путь отчёта.
 - Starting HEAD, branch, финальный commit SHA и remote HEAD/readback, состояние worktree и публикации. Если итоговый отчёт находится внутри финального commit, укажи его parent/предшествующий проверенный SHA в отчёте, а сам published SHA — после commit в handoff; не выдумывай self-referential SHA.
-- Следующий безопасный шаг: остановиться перед следующей неавторизованной задачей. По EDB-FDN-001 — **CORE-001 NOT STARTED**, ожидать Owner Acceptance и отдельный launch.
+- Следующий безопасный шаг: остановиться перед следующей неавторизованной задачей. По завершённому и принятому EDB-FDN-001 — **CORE-001 NOT STARTED / NOT AUTHORIZED**, ожидать отдельного согласования ТЗ и launch.
 
 ---
 
