@@ -12,12 +12,13 @@ type physicalID struct{ dev, ino uint64 }
 
 var owners = struct {
 	sync.Mutex
-	roots map[physicalID]bool
-}{roots: make(map[physicalID]bool)}
+	roots map[physicalID]*ownership
+}{roots: make(map[physicalID]*ownership)}
 
 type ownership struct {
 	dir, lock *os.File
 	key       physicalID
+	retained  any // Keeps uncertain/native lifecycle resources alive until safe release.
 }
 
 // openDirectory rejects aliases in every path component without following links.
@@ -103,17 +104,17 @@ func own(path string, create bool) (*ownership, error) {
 		return nil, fail("EDB_UNSUPPORTED_FILESYSTEM")
 	}
 	key := physicalID{uint64(st.Dev), st.Ino}
+	o := &ownership{dir: dir, key: key}
 	owners.Lock()
-	duplicate := owners.roots[key]
+	_, duplicate := owners.roots[key]
 	if !duplicate {
-		owners.roots[key] = true
+		owners.roots[key] = o
 	}
 	owners.Unlock()
 	if duplicate {
 		dir.Close()
 		return nil, fail("EDB_OWNED")
 	}
-	o := &ownership{dir: dir, key: key}
 	flags := syscall.O_RDWR
 	if create {
 		flags |= syscall.O_CREAT | syscall.O_EXCL
@@ -148,6 +149,7 @@ func own(path string, create bool) (*ownership, error) {
 }
 
 func (o *ownership) release() error {
+	o.retained = nil
 	var err error
 	if o.lock != nil {
 		err = o.lock.Close()

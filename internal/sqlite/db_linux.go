@@ -67,6 +67,9 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		return nil, e
 	}
 	d := &DB{owner: owner, writer: make(chan *sqlite3.Conn, 1), readers: make(chan *sqlite3.Conn, o.Readers), stopping: make(chan struct{}), drained: make(chan struct{}), closing: make(chan struct{}, 1)}
+	// Registry roots ownership and native resources, including failed cleanup.
+	// Do not let an os.File finalizer release a lock while SQLite may remain open.
+	owner.retained = d
 	// No connection may outlive ownership, including a failed startup.
 	defer func() {
 		if retErr != nil {

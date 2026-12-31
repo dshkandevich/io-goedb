@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -231,6 +232,17 @@ func TestCloseBusyRetainsOwnership(t *testing.T) {
 	if _, e := Open(testContext(t), p, Options{}); e == nil {
 		t.Fatal("released ownership on busy close")
 	}
+	exe, e := os.Executable()
+	if e != nil {
+		t.Fatal(e)
+	}
+	child := exec.CommandContext(testContext(t), exe, "-test.run=^TestOwnerChild$")
+	child.Env = append(os.Environ(), "IOEDB_OWNER_CHILD=1", "IOEDB_FIXTURE_PATH="+p)
+	output, e := child.CombinedOutput()
+	if e != nil || !strings.Contains(string(output), "OWNER_DENIED") {
+		t.Fatalf("kernel owner after busy close: %v %s", e, output)
+	}
+
 	if e := held.Close(); e != nil {
 		t.Fatal(e)
 	}

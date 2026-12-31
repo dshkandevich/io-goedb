@@ -129,3 +129,10 @@ mandatory native arm64 verification remains QA-003. No emulation, OS/power crash
 production-host, hardware-flush or performance qualification. tmpfs is not durable
 across reboot; process-crash tests and ext filesystem smoke do not certify power
 safety. Linux procfs and cooperative private ownership are required.
+
+Ownership registry holds live owner/native resources until explicit successful
+Close; it is not merely a boolean alias marker. An uncertain startup/inspection
+cleanup retains ownership/resources fail closed rather than allowing a file
+finalizer to unlock an active native resource. A failed operation may therefore
+require process-level recovery after evidence/reconciliation; there is no auto
+unlock or reset. Native failure injection of every cleanup path is later QA work.

@@ -27,6 +27,11 @@ func (d *DB) Snapshot(ctx context.Context, target string) (metadata Metadata, re
 		return Metadata{}, e
 	}
 	defer func() {
+		if o.retained != nil {
+			metadata = Metadata{}
+			retErr = fail("EDB_SNAPSHOT_CLEANUP_UNCERTAIN")
+			return
+		}
 		if e := o.protectSidecars(); retErr == nil {
 			retErr = e
 		}
@@ -82,7 +87,7 @@ func (d *DB) Snapshot(ctx context.Context, target string) (metadata Metadata, re
 	if e = c.Exec("COMMIT"); e != nil {
 		return Metadata{}, safeError(e)
 	}
-	verified, e := inspectFile(ctx, filename)
+	verified, e := inspectFile(ctx, filename, o)
 	if e != nil {
 		return Metadata{}, e
 	}
@@ -107,15 +112,18 @@ func (d *DB) Snapshot(ctx context.Context, target string) (metadata Metadata, re
 	return verified, nil
 }
 
-func inspectFile(ctx context.Context, path string) (_ Metadata, retErr error) {
+func inspectFile(ctx context.Context, path string, owner *ownership) (_ Metadata, retErr error) {
 	c, e := sqlite3.OpenFlags(path, sqlite3.OPEN_READONLY)
 	if e != nil {
 		return Metadata{}, safeError(e)
 	}
+	owner.retained = c
 	defer func() {
-		if e := c.Close(); retErr == nil {
+		if e := c.Close(); e != nil {
 			retErr = safeError(e)
+			return
 		}
+		owner.retained = nil
 	}()
 	c.SetInterrupt(ctx)
 	m, e := readMetadata(c)

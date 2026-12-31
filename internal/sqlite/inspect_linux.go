@@ -29,6 +29,7 @@ func Inspect(ctx context.Context, path string) (metadata Metadata, retErr error)
 				return
 			}
 		}
+		o.retained = nil
 		if e := o.protectSidecars(); retErr == nil {
 			retErr = e
 		}
@@ -50,6 +51,7 @@ func Inspect(ctx context.Context, path string) (metadata Metadata, retErr error)
 	if e != nil {
 		return Metadata{}, safeError(e)
 	}
+	o.retained = c
 	c.SetInterrupt(ctx)
 	if e = c.Exec("PRAGMA query_only=ON"); e != nil {
 		return Metadata{}, safeError(e)
