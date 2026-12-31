@@ -2,7 +2,7 @@
 
 Embedded document database for DVUE / IOFabric Go applications.
 
-**Status:** DEVELOPMENT AUTHORIZED — ADR-140–188 accepted; EDB-FDN-001 implementation NOT STARTED. No separate PoC.
+**Status:** DEVELOPMENT AUTHORIZED — ADR-140–198 accepted; EDB-FDN-001 implementation NOT STARTED. No separate PoC.
 
 - Library name: `go-ioedb`; repository: `dshkandevich/io-goedb`.
 - SQLite + `github.com/ncruces/go-sqlite3`: selected sole production driver; implementation/verification pending.
@@ -29,12 +29,14 @@ Embedded document database for DVUE / IOFabric Go applications.
 
 - Practical CRUD API & Developer Experience (ADR-179–188): accepted; atomic GetOrCreate/Batch and typed transactions in P0, Patch/Singleton/KV/UpdateFunc post-P0.
 
+- Data Integrity, Constraints & Relationships (ADR-189–198): accepted; P0 constraints/validators/verification, Strong References/RESTRICT/Where Used post-P0.
+
 ## Architecture
 
-- [Foundation Design v1.7 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
-- [Consolidated ADR Register — ADR-001–188](docs/architecture/ADR-REGISTER.md)
-- [Foundation Roadmap v1.7](docs/ROADMAP.md)
+- [Foundation Design v1.8 — architecture baseline](docs/architecture/EDB-FOUNDATION-DESIGN.md)
+- [Consolidated ADR Register — ADR-001–198](docs/architecture/ADR-REGISTER.md)
+- [Foundation Roadmap v1.8](docs/ROADMAP.md)
 - [EDB-FDN-001 — detailed specification / 6 checkpoints, 30 AC](docs/tasks/EDB-FDN-001.md)
 - [Native Backup API / Embedded Backup Policy discussion](docs/architecture/BACKUP-API-DISCUSSION.md) — native backup/restore P0; optional managed backup policy for later discussion.
 
-[ADR-179–188 — Practical CRUD API](docs/architecture/ADR-179-188.md). [ADR-169–178 — Codec Extension Contract](docs/architecture/ADR-169-178.md). [ADR-160–168 — Application Bootstrap & Schema Manifest](docs/architecture/ADR-160-168.md). [ADR-153–159 — Unified Mutation Pipeline](docs/architecture/ADR-153-159.md). [ADR-152 — Description & Metadata](docs/architecture/ADR-152.md). [ADR-141–151 — Database Format & Ownership](docs/architecture/ADR-141-151.md). [ADR-140 — Final driver selection](docs/architecture/ADR-140.md). No Go module, driver pin or release has been initialized yet. EDB-FDN-001 is authorized; subsequent stages require separate approval.
+[ADR-189–198 — Data Integrity](docs/architecture/ADR-189-198.md). [ADR-179–188 — Practical CRUD API](docs/architecture/ADR-179-188.md). [ADR-169–178 — Codec Extension Contract](docs/architecture/ADR-169-178.md). [ADR-160–168 — Application Bootstrap & Schema Manifest](docs/architecture/ADR-160-168.md). [ADR-153–159 — Unified Mutation Pipeline](docs/architecture/ADR-153-159.md). [ADR-152 — Description & Metadata](docs/architecture/ADR-152.md). [ADR-141–151 — Database Format & Ownership](docs/architecture/ADR-141-151.md). [ADR-140 — Final driver selection](docs/architecture/ADR-140.md). No Go module, driver pin or release has been initialized yet. EDB-FDN-001 is authorized; subsequent stages require separate approval.

@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.7\
+**Версия:** 1.8\
 **Дата:** 2026-12-31\
 **Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.7 актуализирует v1.6 по ADR-179–188, сохраняя ADR-140–178.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.8 актуализирует v1.7 по ADR-189–198, сохраняя ADR-140–188.
 
 > Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
@@ -322,7 +322,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 188 IDs, 178 detailed ADR-011–188 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 198 IDs, 188 detailed ADR-011–198 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +340,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.7: ADR-140–188 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.8: ADR-140–198 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -1741,7 +1741,7 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–188; historical statuses preserved.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–198; historical statuses preserved.
 - [Roadmap v1.6](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
 - [EDB-FDN-001 v2.5](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
 - [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
@@ -1772,6 +1772,10 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 38. ADR-179–188 — Practical CRUD API & Developer Experience
 
-**ACCEPTED (Owner).** [ADR-179–188](ADR-179-188.md) normative: typed Manifest-bound collection handles, detached Record Envelope, CAS conditional mutations and verified no-op, atomic GetOrCreate by declared unique key, bounded GetMany and ordered atomic Batch, typed multi-collection transaction composition, commit outcome/error/idempotency boundaries. P1 convenience: Atomic Patch, Singleton, typed KV, UpdateFunc through same executor. Later chunked ops/receipts/array operations only by use case; no query-wide bulk mutation, ORM, unguarded write or new mandatory stage. Existing CORE-001/002/004 implement P0; FDN trace only. Data Integrity, Constraints & Relationships next discussion (not accepted yet).
+**ACCEPTED (Owner).** [ADR-179–188](ADR-179-188.md) normative: typed Manifest-bound collection handles, detached Record Envelope, CAS conditional mutations and verified no-op, atomic GetOrCreate by declared unique key, bounded GetMany and ordered atomic Batch, typed multi-collection transaction composition, commit outcome/error/idempotency boundaries. P1 convenience: Atomic Patch, Singleton, typed KV, UpdateFunc through same executor. Later chunked ops/receipts/array operations only by use case; no query-wide bulk mutation, ORM, unguarded write or new mandatory stage. Existing CORE-001/002/004 implement P0; FDN trace only. Data Integrity, Constraints & Relationships accepted by ADR-189–198 below.
+
+## 39. ADR-189–198 — Data Integrity, Constraints & Relationships
+
+**ACCEPTED (Owner).** [ADR-189–198](ADR-189-198.md) normative: strict Field Constraints, static create defaults and immutable transactional guards, native unique/composite/partial indexes, explicit versioned pure document validators, soft references P0; strong references P1 with stable collection UUIDv7 binding, indexed transactional existence and RESTRICT checks, non-TTL target, physical expired source dependencies, bounded Where Used. Cascade/set-null later, no graph/ORM. Explicit Quick/Full integrity verification in existing Core, per-check scope and honest not-checked, read-only verification and separate controlled repair. No FDN gates or new mandatory stages. Data Change Tracking, Audit & Revision History next discussion (not accepted yet).
 
 **End of document.**

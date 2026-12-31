@@ -1,6 +1,6 @@
-# go-ioedb — Consolidated ADR Register v1.7
+# go-ioedb — Consolidated ADR Register v1.8
 
-Date 2026-12-31. Source: [Foundation Design v1.7](EDB-FOUNDATION-DESIGN.md). **188 unique IDs, ADR-001 through ADR-188, no gaps.** ADR-011–188 accepted by owner (178); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
+Date 2026-12-31. Source: [Foundation Design v1.8](EDB-FOUNDATION-DESIGN.md). **198 unique IDs, ADR-001 through ADR-198, no gaps.** ADR-011–198 accepted by owner (188); initial ADR-001–010 original statuses preserved. ADR-140 supersedes comparison-only clauses; ADR-141–151 refine format, identity (UUIDv7), ownership/lifecycle and CLI; ADR-152 accepts descriptive metadata policy; ADR-153–159 refine unified mutation execution; ADR-160–168 accept application Manifest/bootstrap; ADR-169–178 accept Codec Extension Contract; ADR-179–188 accept Practical CRUD API & Developer Experience; ADR-189–198 accept Data Integrity, Constraints & Relationships; original history retained. ncruces selected; implementation authorized but NOT STARTED; no runtime qualification claim.
 
 Canonical source is the corresponding numbered section of Foundation Design; this register provides the exact decision summary, not a substitute for its detailed constraints. If discrepancy exists, stop and resolve via explicit ADR; do not silently override. P1 acceptance means design intent/priority, not launch authorization. Exact pins remain to be established in FDN; numerical budgets remain provisional, driver selected by ADR-140. 
 
@@ -27,6 +27,7 @@ Canonical source is the corresponding numbered section of Foundation Design; thi
 | ADR-160–168 | Application Bootstrap & Schema Manifest | [ADR-160–168](ADR-160-168.md) / §36 |
 | ADR-169–178 | Codec Extension Contract & Infrastructure Types | [ADR-169–178](ADR-169-178.md) / §37 |
 | ADR-179–188 | Practical CRUD API & Developer Experience | [ADR-179–188](ADR-179-188.md) / §38 |
+| ADR-189–198 | Data Integrity, Constraints & Relationships | [ADR-189–198](ADR-189-198.md) / §39 |
 
 ## Initial decisions (original statuses preserved)
 
@@ -339,6 +340,23 @@ Normative details: [ADR-141–151](ADR-141-151.md). Description policy resolved 
 | ADR-188 | DX convenience scope and P0/P1 boundary | ACCEPTED |
 
 [Normative details](ADR-179-188.md). No new FDN AC or mandatory P0 stage.
+
+## ADR-189–198 — Data Integrity, Constraints & Relationships (§39)
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-189 | Typed field constraints and validation | ACCEPTED |
+| ADR-190 | Static create defaults and transactional immutable fields | ACCEPTED |
+| ADR-191 | Native unique/composite/partial constraint contract | ACCEPTED |
+| ADR-192 | Explicit versioned pure document validators | ACCEPTED |
+| ADR-193 | Soft reference P0; declared strong references P1 | ACCEPTED |
+| ADR-194 | Stable catalog relationship identity and indexed enforcement | ACCEPTED |
+| ADR-195 | Referential integrity RESTRICT; cascade/set-null deferred | ACCEPTED |
+| ADR-196 | Strong target non-TTL; physical source cleanup policy | ACCEPTED |
+| ADR-197 | Bounded dependency inspection / Where Used | ACCEPTED |
+| ADR-198 | Explicit integrity verification; separate repair authority | ACCEPTED |
+
+[Normative details](ADR-189-198.md). No new FDN AC or mandatory P0 stage.
 
 ## Separate P1 / research decisions
 
