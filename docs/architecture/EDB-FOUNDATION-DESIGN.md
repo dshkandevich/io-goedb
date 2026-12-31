@@ -2,11 +2,11 @@
 
 **Экосистема:** DVUE / IOFabric\
 **Документ:** EDB-FOUNDATION-DESIGN\
-**Версия:** 1.5\
+**Версия:** 1.6\
 **Дата:** 2026-12-31\
 **Статус:** DEVELOPMENT AUTHORIZED — SQLite/ncruces selected, EDB-FDN-001 implementation NOT STARTED. No separate PoC.\
 **Репозиторий:** [dshkandevich/io-goedb](https://github.com/dshkandevich/io-goedb)\
-**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.5 актуализирует v1.4 по ADR-160–168, сохраняя ADR-140–159.
+**Назначение:** актуальная архитектурная база для обсуждения. Имя библиотеки — go-ioedb; имя Go-пакета предварительно ioedb; module path не утверждён. Документ v1.6 актуализирует v1.5 по ADR-169–178, сохраняя ADR-140–168.
 
 > Главная договорённость владельца: SQLite + `github.com/ncruces/go-sqlite3` — единственный выбранный движок/драйвер по [ADR-140](ADR-140.md). Сравнительный PoC отменён. [ADR-141–151](ADR-141-151.md) утверждают format/catalog, строго UUIDv7, managed directory, exclusive owner и границы ioedb-cli. Реализация EDB-FDN-001 разрешена; техническая квалификация впереди. Исторические сравнительные требования §14/30 не исполняются.
 
@@ -322,7 +322,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 15. Текущий статус и следующие решения
 
-[ADR-REGISTER.md](ADR-REGISTER.md): 168 IDs, 158 detailed ADR-011–168 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
+[ADR-REGISTER.md](ADR-REGISTER.md): 178 IDs, 168 detailed ADR-011–178 accepted, initial status preserved. Sole driver ncruces selected; [EDB-FDN-001](../tasks/EDB-FDN-001.md) direct implementation authorized. No runtime evidence yet. Separate Core/QA/release approvals. [Backup Manager discussion](BACKUP-API-DISCUSSION.md) future only; native backup P0 remains mandatory.
 
 ## 16. Источники и пределы текущего анализа
 
@@ -340,7 +340,7 @@ Watch — уведомление перечитать актуальное со�
 
 ## 17. Передача контекста в новый чат
 
-> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.5: ADR-140–168 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
+> Продолжаем go-ioedb DVUE/IOFabric, Foundation v1.6: ADR-140–178 ACCEPTED, SQLite/ncruces sole driver, EDB-FDN-001 implementation authorized. No separate PoC. Read [ADR-REGISTER](ADR-REGISTER.md), [ROADMAP](../ROADMAP.md), [EDB-FDN-001](../tasks/EDB-FDN-001.md). Stop after FDN; separate Core authorization. Native Backup/Restore P0; optional Backup Manager future discussion.
 
 ## 18. Database / Namespace / Collection / Record — архитектурное обсуждение
 
@@ -1741,9 +1741,9 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 31. Consolidated baseline, roadmap and next Backup API discussion
 
-- [ADR Register](ADR-REGISTER.md) contains ADR-001–168; historical statuses preserved.
-- [Roadmap v1.5](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
-- [EDB-FDN-001 v2.4](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
+- [ADR Register](ADR-REGISTER.md) contains ADR-001–178; historical statuses preserved.
+- [Roadmap v1.6](../ROADMAP.md) is authoritative; 14 active P0-path items, six independent P1.
+- [EDB-FDN-001 v2.5](../tasks/EDB-FDN-001.md) is authorized direct foundation implementation; no separate PoC.
 - [Backup API follow-up](BACKUP-API-DISCUSSION.md): native root Backup/Verify/Restore and Export/Import/recovery remain P0 (CORE-006); optional local scheduling/retention/policy later discussion, app-owned current contract.
 
 ## 32. ADR-140 — Final SQLite Driver Selection & Simplified Qualification
@@ -1764,6 +1764,10 @@ Next: [EDB-FDN-001](../tasks/EDB-FDN-001.md) — отдельно авториз
 
 ## 36. ADR-160–168 — Application Bootstrap & Schema Manifest
 
-**ACCEPTED (Owner).** [ADR-160–168](ADR-160-168.md) normative: explicit typed modular expected manifest separate from runtime options and authoritative actual catalog, stable logical declaration keys resolved to persisted UUIDv7, deterministic structural fingerprint, Create/Bootstrap and Open/compatibility binding, structured diff, explicit additive Provision vs Migration, Strict/Required mode without dropping extras, separate app-owned initial data, serializable non-executable snapshot and later CLI. No implicit schema changes/reseed, global registry, alternate executable manifest or extra FDN gates. FDN minimal owned catalog, full manifest in existing Core. Codec Extension Contract next discussion, not accepted yet.
+**ACCEPTED (Owner).** [ADR-160–168](ADR-160-168.md) normative: explicit typed modular expected manifest separate from runtime options and authoritative actual catalog, stable logical declaration keys resolved to persisted UUIDv7, deterministic structural fingerprint, Create/Bootstrap and Open/compatibility binding, structured diff, explicit additive Provision vs Migration, Strict/Required mode without dropping extras, separate app-owned initial data, serializable non-executable snapshot and later CLI. No implicit schema changes/reseed, global registry, alternate executable manifest or extra FDN gates. FDN minimal owned catalog, full manifest in existing Core. Codec Extension Contract accepted by ADR-169–178 below.
+
+## 37. ADR-169–178 — Codec Extension Contract & Infrastructure Types
+
+**ACCEPTED (Owner).** [ADR-169–178](ADR-169-178.md) normative: distinct logical/wire/index representation; strict standard typed codecs and explicit immutable Registry with stable versioned identity; deterministic normalization, declared query/index capabilities and no arbitrary SQL; native P0 indexes and optional qualified atomic projections; first optional network codecs, exact numeric/time/duration policies, SecretRef vs protected value, versioned manifest/export/migration compatibility. FDN existing UUIDv7/minimal system timestamps only, no extra AC; actual core contracts CORE-001/002, optional extensions later. Practical CRUD API & Developer Experience next discussion, not accepted yet.
 
 **End of document.**
