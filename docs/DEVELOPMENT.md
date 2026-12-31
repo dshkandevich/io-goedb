@@ -136,3 +136,21 @@ cleanup retains ownership/resources fail closed rather than allowing a file
 finalizer to unlock an active native resource. A failed operation may therefore
 require process-level recovery after evidence/reconciliation; there is no auto
 unlock or reset. Native failure injection of every cleanup path is later QA work.
+
+## Sprint 01 lifecycle (CORE-001 G0)
+
+Root now imports the internal engine; shared identity domains live in
+`internal/identity`, with the same root aliases and one UUID implementation.
+`Create(ctx, absoluteDirectory, Options{Name: "app"})`, `Open`, offline `Inspect`,
+`Metadata`, and retryable draining `Close` are public experimental operations.
+This checkpoint exposes the retained Foundation lifecycle, not completed Core
+readiness or schema/manifest support; later checkpoints add mandatory bootstrap.
+No raw connection or SQL is public. Options accept only empty/ReadWrite Mode,
+1–8 readers (zero selects 2), name UTF-8 1–128 bytes, description ≤4096 bytes.
+
+Errors use go-ioerrors `CodeOf`/`KindOf` and `errors.Is/As`:
+`EDB_INVALID_OPTIONS`, unsafe path, unsupported mode/format/capability are
+validation; owned/ownership unavailable are conflict; closed/draining/busy/storage
+failures are availability. Context cancellation/deadline preserve standard causes.
+Format/catalog corruption fails closed. Never parse an error string or replay a
+write on an unknown outcome. Document not-found/revision errors arrive with CRUD.

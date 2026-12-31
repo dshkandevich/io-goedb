@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	ioedb "github.com/dshkandevich/io-goedb"
+	ioedb "github.com/dshkandevich/io-goedb/internal/identity"
 	"github.com/ncruces/go-sqlite3"
 )
 

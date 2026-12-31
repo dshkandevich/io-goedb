@@ -10,7 +10,14 @@ import (
 )
 
 func fail(code ioerrors.Code) error {
-	return ioerrors.New(code, "ioedb foundation operation rejected", ioerrors.WithKind(ioerrors.KindAvailability), ioerrors.WithPublicMessage("database operation unavailable"))
+	kind := ioerrors.KindAvailability
+	switch code {
+	case "EDB_INVALID_OPTIONS", "EDB_UNSAFE_PATH", "EDB_UNSUPPORTED_MODE", "EDB_UNSUPPORTED_FORMAT", "EDB_UNSUPPORTED_CAPABILITY":
+		kind = ioerrors.KindValidation
+	case "EDB_OWNED", "EDB_OWNERSHIP_UNAVAILABLE":
+		kind = ioerrors.KindConflict
+	}
+	return ioerrors.New(code, "database operation rejected", ioerrors.WithKind(kind), ioerrors.WithPublicMessage("database operation rejected"))
 }
 
 // Preserve typed classification, never driver messages, SQL, payloads or paths.

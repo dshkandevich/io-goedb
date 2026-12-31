@@ -2,8 +2,8 @@ package ioedb
 
 import "github.com/dshkandevich/io-goedb/internal/identity"
 
-type databaseIDKind struct{}
-type storageGenerationKind struct{}
+type databaseIDKind = identity.DatabaseKind
+type storageGenerationKind = identity.StorageGenerationKind
 
 // DatabaseID identifies a database independently of its location.
 type DatabaseID = identity.ID[databaseIDKind]
