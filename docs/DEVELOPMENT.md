@@ -185,3 +185,23 @@ finite floats, canonical Base64 and UUIDv7. Standard nil slice/map is JSON null 
 needs nullable Presence; use empty slice/map for empty. Static defaults must have the
 exact field Go type; applied only missing on create. Pure validators/typed custom
 codecs are explicit per-DB registry contracts in G3; no global init or SQL/provider IO.
+
+### Registry / compatibility (G3)
+
+`RegisterCodec[T](Codec[T]{Name,Version,Parameters,Wire,Capabilities,Validate,Encode,Decode})`
+returns a registration; `RegisterValidator[T](name, version, pureFunction)` returns
+validator registration. `NewRegistry(codecs,validators)` freezes exact declarations;
+pass `Options.Registry` explicitly. Schema builder FieldOptions references exact codec
+name/version/parameters/wire/capabilities; Validator references name/version. Runtime
+function changes require a new contract version. Functions must be pure/bounded;
+library sanitizes their errors/panics but cannot enforce absence of application IO.
+Use `schema.WithRegistry(registry)` for standalone validation. Standard codecs need
+no registration; `StandardCapabilities` documents comparison/index qualification.
+Custom wire is canonical standard scalar string/int/float/bool; specialized projections
+and arbitrary decimal/infrastructure/protected semantics are unsupported here.
+
+Manifest fingerprint excludes descriptions, local UUIDs, Go names/runtime options.
+`Options.Comparison` Strict (zero) rejects extras; Required retains compatible extras,
+which still require their registered executable contracts. `CompatibilityError` via
+errors.As returns safe structural differences; successful `db.Differences()` includes
+informational description/extra differences. Snapshots contain no function/provider.

@@ -10,6 +10,7 @@ import (
 // Options configures an owned database. ReadWrite is the only supported mode.
 // Zero Readers selects two; an explicit value must be between one and eight.
 type Options struct {
+	Registry          Registry
 	Name, Description string
 	Readers           int
 	Mode              string
@@ -23,13 +24,25 @@ type Database struct {
 	engine      *engine.DB
 	catalog     map[string]catalogCollection
 	differences []Difference
+	registry    Registry
 }
 
 // Metadata is a detached, non-secret format and identity snapshot.
 type Metadata = engine.Metadata
 
 func (o Options) engineOptions() engine.Options {
-	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 2, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error { _, e := loadCatalog(c); return e }}
+	return engine.Options{Name: o.Name, Description: o.Description, Readers: o.Readers, Mode: o.Mode, Format: 2, Bootstrap: func(c *sqlite3.Conn) error { return initializeCatalog(c, o.Manifest) }, Validate: func(c *sqlite3.Conn) error {
+		actual, e := loadCatalog(c)
+		if e != nil {
+			return e
+		}
+		for _, x := range actual {
+			if _, e = bindDescriptor(x.Def.Schema, o.Registry, nil); e != nil {
+				return e
+			}
+		}
+		return nil
+	}}
 }
 
 // Create explicitly creates a new database; it never adopts or overwrites a path.
@@ -46,6 +59,13 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if e != nil {
 		return nil, e
 	}
+	for i := range m.collections {
+		bound, err := bindDescriptor(m.collections[i].Schema, o.Registry, m.collections[i].model)
+		if err != nil {
+			return nil, err
+		}
+		m.collections[i].Schema = bound
+	}
 	o.Manifest = m
 	if o.Comparison != Strict && o.Comparison != Required {
 		return nil, rejection("INVALID_ARGUMENT")
@@ -59,7 +79,7 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	if e != nil {
 		return nil, e
 	}
-	d := &Database{engine: eng}
+	d := &Database{engine: eng, registry: o.Registry}
 	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()

@@ -36,6 +36,8 @@ var durationType = reflect.TypeFor[time.Duration]()
 // Length uses UTF-8 bytes, decoded bytes or container element count.
 // Default must be a static typed value; nil means no default.
 type FieldOptions struct {
+	Wire                          string
+	Capabilities                  CodecCapabilities
 	Required, Nullable, Immutable bool
 	Min, Max                      *int64
 	MinFloat, MaxFloat            *float64
@@ -267,12 +269,17 @@ func compileType(t reflect.Type, path string, opts map[string]FieldOptions, used
 			return f, rejection("EDB_SCHEMA_INVALID")
 		}
 		f.Kind = "custom"
+		if !wireSupported(o.Wire) {
+			return f, rejection("EDB_CODEC_INVALID")
+		}
+		f.Wire = o.Wire
+		f.Capabilities = o.Capabilities
 		f.Codec = o.Codec
 		f.CodecVersion = o.CodecVersion
 		f.Parameters = o.Parameters
 		return f, nil
 	}
-	if o.CodecVersion != 0 || o.Parameters != "" {
+	if o.CodecVersion != 0 || o.Parameters != "" || o.Wire != "" || o.Capabilities != (CodecCapabilities{}) {
 		return f, rejection("EDB_SCHEMA_INVALID")
 	}
 	if t == timeType {
@@ -388,7 +395,10 @@ func encodeObject(v reflect.Value, fields []fieldDescriptor) (map[string]any, er
 func encodeValue(v reflect.Value, f fieldDescriptor) (any, error) {
 	switch f.Kind {
 	case "custom":
-		return nil, rejection("EDB_CODEC_UNAVAILABLE")
+		if f.runtime == nil {
+			return nil, rejection("EDB_CODEC_UNAVAILABLE")
+		}
+		return f.runtime.encode(v)
 	case "time":
 		t := v.Interface().(time.Time)
 		if t.Year() < 1 || t.Year() > 9999 || t.Nanosecond()%1000 != 0 {
@@ -590,7 +600,16 @@ func validateValue(v any, f fieldDescriptor, create bool) error {
 	}
 	switch f.Kind {
 	case "custom":
-		return rejection("EDB_CODEC_UNAVAILABLE")
+		if f.runtime == nil {
+			return rejection("EDB_CODEC_UNAVAILABLE")
+		}
+		wire := f
+		wire.Kind = f.Wire
+		wire.Bits = 64
+		if e := validateValue(v, wire, false); e != nil {
+			return e
+		}
+		return f.runtime.decode(v, reflect.New(f.runtime.model).Elem())
 	case "bool":
 		if _, ok := v.(bool); !ok {
 			return invalid
@@ -709,6 +728,10 @@ func (s Schema[T]) CanonicalJSON(raw []byte, create bool) ([]byte, error) {
 	if e = validateObject(m, s.desc.Fields, create); e != nil {
 		return nil, e
 	}
+	normalizeObject(m, s.desc.Fields)
+	if e = runValidator(m, s.desc); e != nil {
+		return nil, e
+	}
 	b, e := json.Marshal(m)
 	if e != nil || len(b) > MaxDocumentBytes {
 		return nil, rejection("EDB_LIMIT")
@@ -750,6 +773,10 @@ func (s Schema[T]) Decode(raw []byte) (T, error) {
 	if e = validateObject(m, s.desc.Fields, false); e != nil {
 		return out, e
 	}
+	normalizeObject(m, s.desc.Fields)
+	if e = runValidator(m, s.desc); e != nil {
+		return out, e
+	}
 	dst := reflect.New(s.model).Elem()
 	if e = decodeObject(m, dst, s.desc.Fields); e != nil {
 		return out, e
@@ -788,7 +815,10 @@ func decodeObject(m map[string]any, dst reflect.Value, fields []fieldDescriptor)
 func decodeValue(v any, dst reflect.Value, f fieldDescriptor) error {
 	switch f.Kind {
 	case "custom":
-		return rejection("EDB_CODEC_UNAVAILABLE")
+		if f.runtime == nil {
+			return rejection("EDB_CODEC_UNAVAILABLE")
+		}
+		return f.runtime.decode(v, dst)
 	case "time":
 		t, e := time.Parse(timeLayout, v.(string))
 		if e != nil {
@@ -853,4 +883,44 @@ func decodeValue(v any, dst reflect.Value, f fieldDescriptor) error {
 		return rejection("EDB_SCHEMA_INVALID")
 	}
 	return nil
+}
+
+func normalizeObject(m map[string]any, fields []fieldDescriptor) {
+	for _, f := range fields {
+		k := leaf(f.Path)
+		if v, ok := m[k]; ok {
+			m[k] = normalizeValue(v, f)
+		}
+	}
+}
+func normalizeValue(v any, f fieldDescriptor) any {
+	if v == nil {
+		return nil
+	}
+	switch f.Kind {
+	case "float":
+		x, _ := strconv.ParseFloat(string(v.(json.Number)), f.Bits)
+		if x == 0 {
+			x = 0
+		}
+		return json.Number(strconv.FormatFloat(x, 'g', -1, f.Bits))
+	case "object":
+		normalizeObject(v.(map[string]any), f.Children)
+	case "array":
+		a := v.([]any)
+		for i := range a {
+			a[i] = normalizeValue(a[i], f.Children[0])
+		}
+	case "map":
+		m := v.(map[string]any)
+		for k, x := range m {
+			m[k] = normalizeValue(x, f.Children[0])
+		}
+	case "custom":
+		wire := f
+		wire.Kind = f.Wire
+		wire.Bits = 64
+		return normalizeValue(v, wire)
+	}
+	return v
 }

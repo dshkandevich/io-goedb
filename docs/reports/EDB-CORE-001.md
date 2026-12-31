@@ -106,3 +106,28 @@ G2 publication preflight found remote ahead by owner-authored documentation comm
 stopped before commit/push; inspected diff, safely fast-forwarded without changing
 staged G2 or unstaged G3 work. AGENTS reread; Sprint02 remains NOT AUTHORIZED.
 No reset/stash/rebase/force used. G2 candidate staged before subsequent G3 work.
+
+## G3 — explicit runtime registry and manifest compatibility
+
+G2 publication/readback SHA recorded below from Git. One immutable per-DB registry
+binds named/versioned/parameterized custom typed scalar codecs and typed document
+validators. No global registration, runtime SQL or executable snapshot. Standard
+capability matrix explicit; custom equality/order/index declared with wire semantics;
+unknown optional decimal/protected/infrastructure types rejected, no fallback.
+Required-subset extras still require all stored executable codecs/validators.
+Create validates runtime and shape before filesystem bootstrap; Open checks actual
+registry needs during readonly preflight before RW. Structured CompatibilityError
+with detached safe Differences for missing/version/fingerprint/extras; descriptions
+informational. Ordinary Open never overwrites declarations or dropped modules.
+
+Focused command: `GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test . -run 'TestRegistry|TestManifestComposition|TestCoreCatalogBindings|TestSchema' -count=1 -timeout 60s`, exit0 PASS (0.017 s).
+Tests exercise custom typed roundtrip, canonical wire, validator invalid cross-field
+candidate, raw wire validation, missing runtime at Create/Open, version/parameter/type
+mismatch, duplicate registry IDs, explicit capabilities, description/order/Go-name
+independent fingerprints, namespace extras and immutable snapshots.
+C001-AC-14–19 PASS at G3; actual no-write invalid mutations proved in G4.
+No reviewer or broad regression. G4 typed CRUD and mutation context next.
+
+G2 confirmed published/readback: `1f13e62d9988cb60c3ee6eb2e0215f23eb478fe1`.
+G3 final focused rerun after safe compatibility error and numeric canonicalization
+changes: same selector, exit0 PASS (0.017 s).

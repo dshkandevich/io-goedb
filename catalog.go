@@ -34,6 +34,7 @@ type collectionDef struct {
 	model                                              reflect.Type
 }
 type descriptor struct {
+	validatorRuntime *ValidatorRegistration
 	Version          uint32
 	Fields           []fieldDescriptor
 	Description      string
@@ -41,6 +42,9 @@ type descriptor struct {
 	ValidatorVersion uint32
 }
 type fieldDescriptor struct {
+	Wire                          string
+	Capabilities                  CodecCapabilities
+	runtime                       *codecBinding
 	Bits                          int
 	MinFloat, MaxFloat            *float64
 	Path, Kind, Codec             string
@@ -421,6 +425,14 @@ func bindCatalog(ctx context.Context, d *Database, m Manifest, mode ComparisonMo
 		if e != nil {
 			return e
 		}
+		for k, x := range actual {
+			bound, err := bindDescriptor(x.Def.Schema, d.registry, nil)
+			if err != nil {
+				return err
+			}
+			x.Def.Schema = bound
+			actual[k] = x
+		}
 		d.catalog = actual
 		d.differences = nil
 		selected := map[string]bool{}
@@ -430,6 +442,10 @@ func bindCatalog(ctx context.Context, d *Database, m Manifest, mode ComparisonMo
 			got, ok := actual[k]
 			if !ok {
 				d.differences = append(d.differences, Difference{k, "Missing"})
+				continue
+			}
+			if want.Schema.Version != got.Def.Schema.Version {
+				d.differences = append(d.differences, Difference{k, "VersionMismatch"})
 				continue
 			}
 			if structural(want) != structural(got.Def) {
@@ -450,7 +466,7 @@ func bindCatalog(ctx context.Context, d *Database, m Manifest, mode ComparisonMo
 		sort.Slice(d.differences, func(i, j int) bool { return d.differences[i].Scope < d.differences[j].Scope })
 		for _, diff := range d.differences {
 			if diff.Kind != "DescriptionChanged" && (diff.Kind != "Extra" || mode == Strict) {
-				return rejection("EDB_MANIFEST_MISMATCH")
+				return &CompatibilityError{details: append([]Difference(nil), d.differences...), cause: rejection("EDB_MANIFEST_MISMATCH")}
 			}
 		}
 		return nil
@@ -459,3 +475,16 @@ func bindCatalog(ctx context.Context, d *Database, m Manifest, mode ComparisonMo
 
 // Differences returns detached compatibility information, without modifying storage.
 func (d *Database) Differences() []Difference { return append([]Difference(nil), d.differences...) }
+
+// CompatibilityError exposes safe structural differences on a failed Open.
+// It unwraps to the stable go-ioerrors schema error; it is not an executable plan.
+type CompatibilityError struct {
+	details []Difference
+	cause   error
+}
+
+func (e *CompatibilityError) Error() string { return "database manifest incompatible" }
+func (e *CompatibilityError) Unwrap() error { return e.cause }
+func (e *CompatibilityError) Differences() []Difference {
+	return append([]Difference(nil), e.details...)
+}
