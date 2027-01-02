@@ -44,6 +44,9 @@ func normalizeCleanup(o CleanupOptions, max int) (CleanupOptions, error) {
 	return o, nil
 }
 func (d *Database) CleanupExpired(ctx context.Context, limit int) (CleanupResult, error) {
+	if e := rejectReentry(ctx, d); e != nil {
+		return CleanupResult{}, e
+	}
 	start := time.Now()
 	var result CleanupResult
 	if limit < 1 || limit > d.resources.BatchRecords {

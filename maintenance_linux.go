@@ -138,6 +138,9 @@ func (d *Database) growthPreflight(c *sqlite3.Conn, bytes int) error {
 // RecheckStorage clears a retained StorageFull admission fault only after explicit
 // safe metrics check. It never deletes data, changes page limit or replays writes.
 func (d *Database) RecheckStorage(ctx context.Context) error {
+	if e := rejectReentry(ctx, d); e != nil {
+		return e
+	}
 	return d.engine.WithWriterConnection(ctx, func(c *sqlite3.Conn) error {
 		s, e := d.engine.StorageStatsOn(c)
 		if e != nil {

@@ -137,6 +137,9 @@ func (d *Database) Metadata() Metadata { return d.engine.Metadata() }
 // Close withdraws admission and drains operations before releasing ownership.
 // A timeout or BUSY preserves ownership; callers may retry Close.
 func (d *Database) Close(ctx context.Context) error {
+	if e := rejectReentry(ctx, d); e != nil {
+		return e
+	}
 	if e := d.stopCleanup(ctx); e != nil {
 		return e
 	}

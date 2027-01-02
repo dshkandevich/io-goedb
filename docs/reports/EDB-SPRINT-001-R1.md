@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Дата: 2027-01-02. **IN PROGRESS — G0 PASS**. Owner Acceptance **PENDING**.
+Дата: 2027-01-02. **IN PROGRESS — G1 PASS**. Owner Acceptance **PENDING**.
 SPRINT-002 / CORE-005 NOT STARTED / NOT AUTHORIZED. STOP после G5.
 Основное [ТЗ](../tasks/EDB-SPRINT-001-R1.md); исторический
 [FAIL](EDB-SPRINT-001.md) не переписывается. Scope только R-01–04, без изменения
@@ -42,9 +42,9 @@ intentionally failing commits не создаются. Fixtures synthetic/privat
 | --- | --- | --- |
 | R1-AC-01 | PASS | G0 pre-sync/source equivalence, historical blobs ниже |
 | R1-AC-02 | PASS | G0 четыре baseline RED, контракты и план permanent coverage |
-| R1-AC-03 | NOT_RUN | G1 |
-| R1-AC-04 | NOT_RUN | G1 |
-| R1-AC-05 | NOT_RUN | G1 |
+| R1-AC-03 | PASS | G1 TestR1Reentry/OtherScopedEntrypoints + retained Tx/bulk/focused race |
+| R1-AC-04 | PASS | G1 TestR1Reentry/OtherScopedEntrypoints + retained Tx/bulk/focused race |
+| R1-AC-05 | PASS | G1 TestR1Reentry/OtherScopedEntrypoints + retained Tx/bulk/focused race |
 | R1-AC-06 | NOT_RUN | G2 |
 | R1-AC-07 | NOT_RUN | G2 |
 | R1-AC-08 | NOT_RUN | G2 |
@@ -72,3 +72,26 @@ handoff. Ни force/reset/rebase/stash, ни tags/releases. Историческ
 | CORE-003 | 1feb2bbf4ed58de283640b2055905304d25700eb |
 | CORE-004 | a053dfd907fa3192e8417939eed77c7aec014e02 |
 | SPRINT-001 | 31bfbc9afba7fd18fadee0a18b175a7bf16be6a0 |
+
+## G1 — R-01 correction / PASS
+
+G0 published/readback `921bd2f62a08bdbe63d790ab46c79df5ded929e5`.
+GetMany/RecheckStorage используют существующий rejectReentry до preparation/admission.
+Ограниченный просмотр public entrypoints: Get/Find/Count/Stats/Health/Verify/Maintain/
+Checkpoint/ReadTx/WriteTx/common mutation уже защищали admission; bindCatalog вызывается
+только lifecycle bootstrap, не публичный повторный admission. Закрыты одинаковые поздние
+preparation guards Batch/Many/GetOrCreate/Insert/Replace, CleanupExpired (включая
+пустой catalog) и Close (self-drain callback). Tx-bound views и контракты не менялись.
+
+Permanent `TestR1Reentry`: readers1/2 × ReadTx/WriteTx, actual pinned read,
+provisional insert/replace/read-your-writes, reentry вместо deadline/stale snapshot,
+обычные GetMany/RecheckStorage после Tx и отсутствие утечки admission.
+`TestR1OtherScopedEntrypoints`: early guard всех перечисленных путей, handle остаётся
+ready; разрешённая bound Insert коммитится, отсутствуют посторонние записи.
+R-01 HIGH: implementation/test closure подтверждена, final CLOSED зависит от G5.
+C002-AC-16 дополнен этими tests, retained poison/rollback/outcome/scope tests сохранены.
+
+Все команды pinned GOTOOLCHAIN=go1.27.5 GOWORK=off:
+- CGO0 `go test . -run 'TestR1Reentry|TestR1OtherScopedEntrypoints|TestTransactions|TestTransactionCrossDB|TestCASNoop|TestBulkSnapshot' -count=1 -timeout 30s`: exit0 PASS0.032s.
+- CGO1 `go test -race . -run 'TestR1Reentry|TestR1OtherScopedEntrypoints' -count=1 -timeout 60s`: exit0 PASS1.126s.
+- gofmt changed source/tests и diff check PASS. Полная suite/reviewer не запускались.

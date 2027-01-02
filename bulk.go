@@ -14,6 +14,9 @@ type ManyResult[T any] struct {
 }
 
 func (c *Collection[T]) GetMany(ctx context.Context, ids []RecordID) ([]ManyResult[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return nil, e
+	}
 	if len(ids) > c.db.resources.BatchRecords {
 		return nil, rejection("EDB_BATCH_LIMIT")
 	}
@@ -97,6 +100,9 @@ func DeleteOp[T any](c *Collection[T], id RecordID, guard Revision) Operation {
 	return Operation{db: c.db, request: mutationRequest{kind: deleteMutation, binding: c.binding, id: id, guard: guard}}
 }
 func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...Operation) ([]MutationResult, Outcome, error) {
+	if e := rejectReentry(ctx, d); e != nil {
+		return nil, NotApplied, e
+	}
 	if len(operations) < 1 || len(operations) > d.resources.BatchRecords {
 		return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
 	}
@@ -159,6 +165,9 @@ type DeleteItem struct {
 }
 
 func (c *Collection[T]) InsertMany(ctx context.Context, items []InsertItem[T], mc MutationContext) ([]Record[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return nil, e
+	}
 	ops := make([]Operation, len(items))
 	for i, x := range items {
 		ops[i] = InsertOp(c, x.ID, x.Value, x.Expiry)
@@ -166,6 +175,9 @@ func (c *Collection[T]) InsertMany(ctx context.Context, items []InsertItem[T], m
 	return c.many(ctx, ops, mc)
 }
 func (c *Collection[T]) ReplaceMany(ctx context.Context, items []ReplaceItem[T], mc MutationContext) ([]Record[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return nil, e
+	}
 	ops := make([]Operation, len(items))
 	for i, x := range items {
 		ops[i] = ReplaceOp(c, x.ID, x.Revision, x.Value)
@@ -173,6 +185,9 @@ func (c *Collection[T]) ReplaceMany(ctx context.Context, items []ReplaceItem[T],
 	return c.many(ctx, ops, mc)
 }
 func (c *Collection[T]) DeleteMany(ctx context.Context, items []DeleteItem, mc MutationContext) error {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return e
+	}
 	ops := make([]Operation, len(items))
 	for i, x := range items {
 		ops[i] = DeleteOp(c, x.ID, x.Revision)
@@ -233,6 +248,9 @@ func (c *Collection[T]) GetOrCreateUnique(ctx context.Context, index string, key
 	return c.getOrCreate(ctx, RecordID{}, index, key, value, mc)
 }
 func (c *Collection[T]) getOrCreate(ctx context.Context, id RecordID, indexName string, key []any, value T, mc MutationContext) (Record[T], bool, error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return Record[T]{}, false, e
+	}
 	raw, e := c.schema.Encode(value, true)
 	if e != nil {
 		return Record[T]{}, false, e

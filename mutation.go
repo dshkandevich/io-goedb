@@ -454,6 +454,9 @@ func (d *Database) executeMutation(ctx context.Context, q mutationRequest, mc Mu
 
 // Insert is create-only. Zero ID requests a new UUIDv7; duplicates never overwrite.
 func (c *Collection[T]) Insert(ctx context.Context, value T, o InsertOptions) (Record[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return Record[T]{}, e
+	}
 	raw, e := c.schema.Encode(value, true)
 	if e != nil {
 		return Record[T]{}, e
@@ -476,6 +479,9 @@ func (c *Collection[T]) Insert(ctx context.Context, value T, o InsertOptions) (R
 // Replace validates the complete candidate and checks the generation/revision
 // against authoritative state in the same writer transaction. It preserves expiry.
 func (c *Collection[T]) Replace(ctx context.Context, id RecordID, guard Revision, value T, mc MutationContext) (Record[T], error) {
+	if e := rejectReentry(ctx, c.db); e != nil {
+		return Record[T]{}, e
+	}
 	raw, e := c.schema.Encode(value, false)
 	if e != nil {
 		return Record[T]{}, e
