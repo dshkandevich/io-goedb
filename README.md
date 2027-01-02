@@ -41,3 +41,5 @@ Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 
 CORE-005 implemented: opaque protected values, standard AES-256-GCM, explicit Seal/Reveal, injected independently accountable key policy, bounded key-aware verification and rotation fence. Experimental; full Sprint02 QA and Owner Acceptance pending.
 
 CORE006 final source `3a7802628b54ec79a5114d68b3659c46db328775`: native backup/trust/rehearsal, fenced new-path restore/reconciliation, journaled offline replacement and streaming logical staged clone/recovery. [CORE006 report](docs/reports/EDB-CORE-006.md). Full Sprint02 QA/Owner Acceptance pending.
+
+Post-P0 [roadmap Sprint04–07](docs/ROADMAP.md): [Sprint04 — Change Intelligence & Developer Experience](docs/tasks/EDB-SPRINT-004.md) specified (History, Watch, Practical CRUD DX and opt-in IOSignal mapping; 23 checkpoints / 108 AC), NOT STARTED / NOT AUTHORIZED. Sprint05–07 planned only; require qualified P0 release and separate launch/acceptance. No P1 capabilities claimed implemented by planning.

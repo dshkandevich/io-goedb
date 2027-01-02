@@ -62,24 +62,48 @@ All depend transitively on accepted EDB-FDN-001 and the preceding stage technica
 
 Result: 14 P0-path items (1 Foundation + CORE-001–004 completed and accepted; CORE-005–008 + 5 QA/release), 9 remaining; 5 former PoC/Gate IDs cancelled. Seven independent P1 stages (including separately approved Revision History) remain. FDN G0–G5 TECHNICAL PASS / OWNER ACCEPTED. Sprint 01 PASS AFTER R1 / OWNER ACCEPTED / CLOSED; Sprint02 authorized, Sprint03 and release require their respective launch/approval. All CORE-001–008, QA-001–004 and REL-001 detailed AC specified in Sprint01/02/03 batch TZ. Sprint03 prepared only, not launched.
 
-## Phase D — seven independent P1 stages (after qualified P0 release)
+## Phase D — P1 delivery plan after qualified P0 release
+
+Seven original independent numbered P1 IDs remain unchanged; owner approved grouping into Sprint04–07 on 2027-01-02. Architecture acceptance and roadmap preparation do not grant launch. Additional previously accepted unnumbered DX/relationship/operations/audit/CLI backlog is now scheduled using distinct delivery IDs; no new ADR or P0-stage expansion.
 
 | ID | Stage | Prerequisites / boundary |
 | --- | --- | --- |
 | EDB-P1-001 | Multikey | ADR-036–037; bounded scalar array projections in same Tx, dedup/TTL/CAS/query equivalence; object array correlation/unique/composite separately assessed |
 | EDB-P1-002 | RAM-only Database | ADR-079; explicit volatile mode, no durable commit, no silent disk/RAM switch |
-| EDB-P1-003 | Watch / ChangeSet | ADR-080–089, 205–206; bounded process-local commit notifications, epoch/resync, optional history correlation, no durable CDC/outbox |
+| [EDB-P1-003](tasks/EDB-P1-003.md) | Watch / ChangeSet | ADR-080–089, 205–206; bounded process-local commit notifications, epoch/resync, optional history correlation, no durable CDC/outbox |
 | EDB-P1-004 | Resumable Migration | ADR-098; large offline shadow generation, restart/cutover/failure qualification, not rolling mixed schema |
 | EDB-P1-005 | Blind Index | ADR-106; explicitly opt-in equality, leakage, HMAC domain/collision/rotation semantics, no generic protected-field search |
 | EDB-P1-006 | Advanced Key Management | ADR-105; separate KMS/TPM/envelope/KEK-DEK/rewrap/resumable re-encryption qualification, no dependency on Blind Index launch |
-| EDB-P1-007 | Revision History | ADR-199–204, 217; optional MetadataOnly/Snapshot, query/diff/same-incarnation guarded restore (cross-incarnation rejected), retention, security, backup/migration compatibility; independent of Watch |
+| [EDB-P1-007](tasks/EDB-P1-007.md) | Revision History | ADR-199–204, 217; optional MetadataOnly/Snapshot, query/diff/same-incarnation guarded restore (cross-incarnation rejected), retention, security, backup/migration compatibility; independent of Watch |
 
-P1 numbering is identity not mandatory total order; owner selects work independently; shared key contracts and actual dependencies qualify before execution. No P1 code or release tags in P0 merely because architecture is accepted.
+P1 numbering is identity, not mandatory total order. History/Watch and Blind Index/Advanced Key Management retain independent contracts, tests and IDs even within shared delivery batches. Runtime dependencies are not implied by sprint order; shared actual contracts qualify before execution. No P1 code or release tags in P0.
 
-## Additional tooling and deferred research (not mandatory stages)
+### Post-P0 Sprint04–07 batching (Owner approved 2027-01-02)
+
+| Sprint | Ordered steps | Proposed milestone | Status |
+| --- | --- | --- | --- |
+| [04 — Change Intelligence & Developer Experience](tasks/EDB-SPRINT-004.md) | [P1-007 History](tasks/EDB-P1-007.md) → [P1-003 Watch](tasks/EDB-P1-003.md) → [P1-DX-001 Practical CRUD](tasks/EDB-P1-DX-001.md) → [P1-AUD-001 IOSignal mapping](tasks/EDB-P1-AUD-001.md) | v0.2.0 | SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED |
+| 05 — Advanced Data & Storage | P1-001 Multikey → P1-REF-001 Strong References / RESTRICT / Where Used → P1-002 RAM-only | v0.3.0 | PLANNED / NOT AUTHORIZED; detailed TZ later |
+| 06 — Advanced Security & Data Evolution | P1-004 Resumable Migration → P1-005 Blind Index → P1-006 Advanced Key Management | v0.4.0 | PLANNED / NOT AUTHORIZED; detailed TZ later |
+| 07 — Database Operations & Administration | OPS-001 optional BackupManager → CLI-001 interactive query console → CLI-002 management/diagnostics | v0.5.0 | PLANNED / NOT AUTHORIZED; detailed TZ later |
+
+Sprint04: 22 step checkpoints / 100 step AC + one final S-G1 / 8 sprint AC (23 checkpoints / 108 AC); four independent step reports and one cumulative report. Sprint05–07 scope/ordering only, exact step AC/checkpoints separately agreed. Proposed milestone versions are not fixed release tags or approval. Prerequisite first qualified P0 release v0.1.0 and Sprint03 Owner Accepted; after each batch, technical PASS + Owner Acceptance and separate next launch; separate exact owner release approval, applicable final qualification and remote cold-consumer proof before claiming a new published version. No release per step, no automatic next batch. Sprint07 may be reprioritized only by explicit Owner decision if adoption requires operations tools earlier.
+
+| Additional delivery ID | Previously accepted backlog | Boundary |
+| --- | --- | --- |
+| [EDB-P1-DX-001](tasks/EDB-P1-DX-001.md) | ADR-181–183/188 | Atomic Patch, Singleton, typed KV, UpdateFunc; no blind Set/unconditional Put; PatchMany/array operations/chunked writes/receipts deferred |
+| [EDB-P1-AUD-001](tasks/EDB-P1-AUD-001.md) | ADR-207–208/125 | Explicit opt-in safe IOSignal mapping; app-owned actor verification/outbox/durable audit, no native Audit Engine |
+| EDB-P1-REF-001 | ADR-193–197 | Declared strong refs, indexed enforcement, RESTRICT, Where Used; no cascade/set-null |
+| EDB-OPS-001 | ADR-209–211 | Optional embedded local BackupManager over root Backup API, explicit scheduling/retention/lifecycle |
+| EDB-CLI-001 | ADR-151/212 | Independent ioedb-cli interactive query console; default read-only, public typed bounded API |
+| EDB-CLI-002 | ADR-151/212 | Meta/admin/diagnostics on same CLI; explicit mutation/maintenance authorization, no raw SQLite SQL or ownership bypass |
+
+Batch workflow: targeted checks, separate checkpoint commit/push/readback and step report, one cumulative final regression plus one independent review per sprint; preserve immutable prior reports/tags and actual released compatibility. Mandatory blockers stop dependent work, no automatic review loop. History, Watch, DX and audit mapping remain independently usable; default Disabled/no subscriptions/no optional adapter preserve existing P0 behavior. RAM-only feature support separately qualified; no promise of every persistent capability. Advanced security/migration steps preserve separate IDs and test boundaries. No new ADR, root mandatory SDK or product deployment approved by this planning.
+
+## Scheduled optional tooling and remaining deferred research (not P0 requirements)
 
 - **ioedb-cli** (ADR-151/212): interactive query and meta/admin console, read-only by default, public API only, offline under ownership or verified artifacts; future optional local active-owner transport. SQL-like logical grammar, scripts and controlled meta/admin commands; exact syntax and dedicated implementation to be separately approved after Core; does not add a P0 FDN deliverable.
-- Application Bootstrap/Schema Manifest accepted in ADR-160–168; Codec Extension Contract accepted in ADR-169–178; Practical CRUD API accepted in ADR-179–188 (P1 DX backlog: Patch/Singleton/KV/UpdateFunc; later chunking/receipts/array ops; no new mandatory stage), Data Integrity/Relationships accepted in ADR-189–198 (P1 strong refs/RESTRICT/Where Used backlog; later Cascade/SetNull); Change Tracking/Audit/Revision History accepted in ADR-199–208 (P0 observer/context, P1 Watch and independent Revision History, optional IOSignal mutation mapping; no native Audit Engine); Unified Mutation Pipeline accepted in ADR-153–159; no new mandatory work from discussion alone. ADR-152 Description is scoped to existing FDN/Core tasks, no additional stage.
+- Application Bootstrap/Schema Manifest accepted in ADR-160–168; Codec Extension Contract accepted in ADR-169–178; Practical CRUD API accepted in ADR-179–188 (P1 DX scheduled as P1-DX-001 in Sprint04; later PatchMany/chunking/receipts/array ops remain deferred), Data Integrity/Relationships accepted in ADR-189–198 (P1-REF-001 scheduled in Sprint05 for strong refs/RESTRICT/Where Used; later Cascade/SetNull); Change Tracking/Audit/Revision History accepted in ADR-199–208 (P0 observer/context, P1 Watch and independent Revision History, optional IOSignal mutation mapping scheduled as P1-AUD-001 in Sprint04; no native Audit Engine); Unified Mutation Pipeline accepted in ADR-153–159; no new mandatory work from discussion alone. ADR-152 Description is scoped to existing FDN/Core tasks, no additional stage.
 
 - [Native Backup API follow-up](architecture/BACKUP-API-DISCUSSION.md) — P0 local API mandatory by ADR-110–119/CORE-006; **optional embedded BackupManager** accepted by ADR-209–211 with opt-in local scheduler/retention, explicit lifecycle and ownership; separate implementation authorization and detailed policy TZ required. No implicit backup/deletion/restore from ordinary Open or untrusted config. Incremental/differential/PITR, live merge, salvage/manual recovery research, external artifact bridge independent. No blocking P0 by extra automation.
 - FTS5, advanced query/projection/aggregation, broader multikey; optional hardware/whole-file security and future storage integrations only after use-case/qualification.
@@ -121,3 +145,7 @@ Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 
 Owner requested documentation-only preparation of [EDB-SPRINT-003](tasks/EDB-SPRINT-003.md), [QA-003](tasks/EDB-QA-003.md), [QA-004](tasks/EDB-QA-004.md), [REL-001](tasks/EDB-REL-001.md): 18 total checkpoints (17 step + final S-G1), 84 AC (76 step + 8 sprint). **SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED**. Native amd64 and arm64 runtime mandatory; actual target availability/permission verified at launch, no implicit provisioning. One independent review before tags at QA-004; separate exact Owner release approval before REL-001 publication; root v0.1.0 then independent supported adapters, immutable remote tags and cold consumers, final Owner Acceptance. No source/ADR/pin changes, PoC, new P0 item, tests/infrastructure, tag/release or P1 launch by this preparation. Sprint02 ongoing authorization and actual progress unchanged.
 
 CORE006 final source `3a7802628b54ec79a5114d68b3659c46db328775`: native backup/trust/rehearsal, fenced new-path restore/reconciliation, journaled offline replacement and streaming logical staged clone/recovery. [CORE006 report](reports/EDB-CORE-006.md). Full Sprint02 QA/Owner Acceptance pending.
+
+### Owner planning decision — Sprint04–07, 2027-01-02
+
+Approved the post-P0 delivery grouping above and detailed [Sprint04](tasks/EDB-SPRINT-004.md) specifications: History, Watch, Practical CRUD DX and optional IOSignal mapping, 23 checkpoints / 108 AC. **SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED**. Sprint05–07 planned only. No P1 implementation, release, ADR/pin change, additional P0 stage or effect on current P0 authorizations. Exact release/version and launch decisions separate.
