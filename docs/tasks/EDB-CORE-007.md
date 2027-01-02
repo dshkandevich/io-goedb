@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility (Sprint 02 / step 02.3)
 
-Date: 2026-12-31. Status: **IN PROGRESS /G5 SOURCE CANDIDATE**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **TECHNICAL PASS /G0–G5 /25 AC; OWNER ACCEPTANCE PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-006 technical PASS with report. Implement explicit bounded reconciliation of desired manifest vs authoritative actual catalog, controlled additive provisioning, planned atomic migrations and bounded offline protected re-encryption using verified recovery artifact.
@@ -79,3 +79,5 @@ No implicit upgrade/downgrade/provision/repair on Open, online mixed/rolling sch
 Explicit manifest diff/provision/migration manager, immutable plans/approval with generation binding, atomic ledger and bounded transform/re-encryption workflow, actual compatibility/rollback/recovery tests and docs.
 
 Report: `docs/reports/EDB-CORE-007.md` (created by executor, not a pre-existing report). Step technical PASS requires applicable mandatory AC and confirmed publication; not release or independent Owner Acceptance. Preserve historical reports; later regressions recorded in QA/sprint report.
+
+2027-01-02: [complete execution report](../reports/EDB-CORE-007.md), exact validated source `4c0ca6fdc0a72bb926f2f0701517b05664af48ba`, published/readback. Next CORE008 within authorized Sprint02.

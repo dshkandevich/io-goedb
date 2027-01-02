@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility
 
-2027-01-02. **IN PROGRESS /G0–G5 source candidate / publication closure pending**.
+2027-01-02. **TECHNICAL PASS /G0–G5 /25 AC**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Prerequisite CORE006 TECHNICAL PASS,6 gates/
 29 AC, source3a7802628b54ec79a5114d68b3659c46db328775, complete report/readback commit
 `ecf5149728179d88ff71f89bc3677506db997ded` (step starting SHA).
@@ -61,7 +61,7 @@ duplicate registry and panic sanitation. No full suite/reviewer. gofmt/diff PASS
 | C007-AC-22 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
 | C007-AC-23 | PASS | G5 external public API example, actual compatibility matrix and integrated evidence |
 | C007-AC-24 | PASS | G5 external public API example, actual compatibility matrix and integrated evidence |
-| C007-AC-25 | PARTIAL | build/pins/complete report ready; final source/report publication closure follows |
+| C007-AC-25 | PASS | source4c0ca6fdc0a72bb926f2f0701517b05664af48ba published/readback, complete report/matrix/build/pins; closure docs-only |
 
 ## G1 — additive apply, immutable plans and generation-bound approval
 
@@ -387,7 +387,7 @@ P1, infrastructure или upstream modification. Следующий разреш
 | Owner docs FF | 914d2136675c35075f0aa6bd0b8a0e3c89b14861 |
 | G3 | 6f63ff9466bf6a903d8d8465b627be60c42c5f31 |
 | G4 | 9bf74fdc88d3125053bb7577d862e9803d40d250 |
-| G5 source | exact SHA after atomic source publication, then docs-only closure |
+| G5 source | 4c0ca6fdc0a72bb926f2f0701517b05664af48ba |
 
 Root remains standalone. Trusted app pure callbacks/code equivalence and legacy/remote
 writer exclusion are application contracts, not sandbox/global IAM guarantees. Native
@@ -398,3 +398,15 @@ Historical FDN/Sprint01/R1/CORE005/006 reports preserved; CORE006 scope-complete
 correction explicitly recorded in G2 and final QA. Owner Acceptance PENDING AT SPRINT LEVEL.
 
 CGO1 `go test -race . -run 'TestMigrationLedgerLegacyV1AndUnknownVersion|ExampleDatabase_PlanMigration' -count=1 -timeout 60s`: exit0 PASS1.641s.
+
+## Final closure
+
+**TECHNICAL PASS —6 checkpoints /25 of25 AC PASS. Owner Acceptance PENDING AT SPRINT LEVEL.**
+Exact validated source candidate `4c0ca6fdc0a72bb926f2f0701517b05664af48ba`:
+nonforce push, fetch, local/origin/live HEAD equality, all changed files byte readback,
+clean worktree confirmed. This final closure changes docs only; its own publication
+SHA belongs next-step provenance/handoff, no self-reference invented. Starting step
+`ecf5149728179d88ff71f89bc3677506db997ded`, authorized Sprint02 baseline1c5d6e4...;
+Owner docs-only914d213 preserved. Root source/pins/accepted historical reports retained.
+Next CORE008 under existing batch launch, no intermediate Owner gate. Sprint03/04–07,
+QA003/004, release/tags and P1 NOT STARTED / NOT AUTHORIZED.

@@ -3,7 +3,7 @@
 Embedded document database for Go applications in DVUE / IOFabric.
 
 **Status:** Sprint 01 implementation complete (CORE-001–004, 95 step AC submitted);
-**Sprint 01 PASS AFTER R1 / OWNER ACCEPTED / CLOSED; Sprint 02 IN PROGRESS / CORE-006 PASS / CORE-007 NEXT**. Experimental,
+**Sprint 01 PASS AFTER R1 / OWNER ACCEPTED / CLOSED; Sprint 02 IN PROGRESS / CORE-007 PASS / CORE-008 NEXT**. Experimental,
 no release, production readiness or complete P0 claim. Accepted FDN remains Owner Accepted.
 
 - Typed schema/manifest/catalog/codecs and explicit owned Create/Open/Inspect/Close.
@@ -32,9 +32,9 @@ bulk preparation budgets and NUL literal queries. Full regression and one indepe
 corrective review PASS. [Current report and matrices](docs/reports/EDB-SPRINT-001-R1.md)
 supplement the unchanged [historical S-G1 FAIL](docs/reports/EDB-SPRINT-001.md).
 Sprint01/R1 accepted 2027-01-02 on corrected source `80030c14d135359d5eac0d339f6ab3e445acf563` ([decision](docs/tasks/EDB-SPRINT-001.md#10-owner-acceptance)). Native arm64 remains NOT_RUN / mandatory QA-003.
-[Sprint02](docs/tasks/EDB-SPRINT-002.md) IN PROGRESS: CORE-005/006 PASS; CORE-007/008 and QA-001/002 NOT STARTED. Sprint03, releases/tags and P1 NOT AUTHORIZED.
+[Sprint02](docs/tasks/EDB-SPRINT-002.md) IN PROGRESS: CORE-005/006/007 PASS; CORE-008 and QA-001/002 NOT STARTED. Sprint03, releases/tags and P1 NOT AUTHORIZED.
 
-Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 G0–G5 /29 AC published PASS; CORE-007 next. [Evidence](docs/reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.
+Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 G0–G5 /29 AC published PASS; CORE-007 G0–G5 /25 AC published PASS; CORE-008 next. [Evidence](docs/reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.
 
 [Sprint03 — Qualification & Release](docs/tasks/EDB-SPRINT-003.md) specified only, NOT STARTED / NOT AUTHORIZED. Requires Sprint02 Owner Acceptance and separate launch; actual native amd64/arm64 runtime and separate release approval before tags remain mandatory.
 
@@ -43,3 +43,5 @@ CORE-005 implemented: opaque protected values, standard AES-256-GCM, explicit Se
 CORE006 final source `3a7802628b54ec79a5114d68b3659c46db328775`: native backup/trust/rehearsal, fenced new-path restore/reconciliation, journaled offline replacement and streaming logical staged clone/recovery. [CORE006 report](docs/reports/EDB-CORE-006.md). Full Sprint02 QA/Owner Acceptance pending.
 
 Post-P0 [roadmap Sprint04–07](docs/ROADMAP.md): [Sprint04 — Change Intelligence & Developer Experience](docs/tasks/EDB-SPRINT-004.md) specified (History, Watch, Practical CRUD DX and opt-in IOSignal mapping; 23 checkpoints / 108 AC), NOT STARTED / NOT AUTHORIZED. Sprint05–07 planned only; require qualified P0 release and separate launch/acceptance. No P1 capabilities claimed implemented by planning.
+
+CORE007 TECHNICAL PASS /6 checkpoints /25 AC, source `4c0ca6fdc0a72bb926f2f0701517b05664af48ba`: explicit provisioning/diff, generation-bound plan/approval, exact-source backup/rehearsal, atomic schema/index/codec/ledger migration and bounded key-only rewrite. [Report](docs/reports/EDB-CORE-007.md). Sprint02 QA and Owner Acceptance pending.
