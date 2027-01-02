@@ -1,6 +1,6 @@
 # EDB-QA-001 — Complete P0 Functional Conformance (Sprint 02 / step 02.5)
 
-Date: 2026-12-31. Status: **SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **OWNER AUTHORIZED WITHIN ORDERED SPRINT02 BATCH / NOT STARTED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-008 technical PASS with report plus accepted Sprint 01. QA-001 is the broad functional regression portion of the final Sprint 02 verification. Execute retained tests once across actual root and all nested modules, close coverage gaps with focused tests on the same candidate; do not relaunch architecture or comparative driver study.

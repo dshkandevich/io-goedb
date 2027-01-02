@@ -1,6 +1,6 @@
 # Developer guide — experimental Sprint 01 candidate
 
-Sprint01 historical S-G1 **FAIL**, Owner Acceptance **PENDING**. The original reviewed candidate had four mandatory gaps:
+Sprint01 **PASS AFTER R1 / OWNER ACCEPTED / CLOSED** (2027-01-02); historical S-G1 FAIL retained. The original reviewed candidate had four mandatory gaps:
 GetMany/RecheckStorage bypass scoped reentry detection; Verify omits current database
 metadata/format validation; Many helpers enforce limits after preparing the input;
 literal prefix/suffix comparison mishandles accepted strings containing NUL.
@@ -12,8 +12,7 @@ Original reviewed source: `63bde7fc66ce3f2ca79e1db923a30023aabfc859`. Owner auth
 Refer to its [execution report](reports/EDB-SPRINT-001-R1.md) and [roadmap](ROADMAP.md)
 for current progress and closure evidence. Historical findings remain recorded;
 this guide describes the intended contracts, not a new verification or acceptance.
-Sprint02 / CORE-005 remains NOT AUTHORIZED, including after a technical R1 PASS
-until separate Owner Acceptance and launch.
+Sprint02 / CORE-005 is OWNER AUTHORIZED / NOT STARTED under the [batch TZ](tasks/EDB-SPRINT-002.md); Sprint03, release and P1 remain NOT AUTHORIZED.
 
 ## Module and toolchain decision (FDN G0)
 
@@ -51,8 +50,7 @@ Upstream references:
 
 ## Current API and format
 
-Sprint 01 CORE-001–004 implementation submitted for cumulative gate, Owner Acceptance
-PENDING. [Reports](reports/EDB-CORE-001.md), [002](reports/EDB-CORE-002.md),
+Sprint 01 CORE-001–004 PASS AFTER R1 / OWNER ACCEPTED. [Reports](reports/EDB-CORE-001.md), [002](reports/EDB-CORE-002.md),
 [003](reports/EDB-CORE-003.md), [004](reports/EDB-CORE-004.md). No release/stable API,
 complete P0 or production claim. Root package ioedb; no external runtime/daemon/SDK.
 
@@ -241,10 +239,10 @@ accepted FDN limitation, mandatory QA003. No physical power/OS crash/hardware fl
 performance/production SLA proof. tmpfs not reboot durable. Native internal FDN
 Snapshot is not full public Backup/Verify-artifact/Restore activation/Manager.
 Security005/backup006/migration007/adapters008/QA/CLI/P1/release remain later scope.
-STOP before Sprint02/Core005; Owner Acceptance PENDING.
+Sprint01/R1 Owner Accepted; Sprint02 authorized, implementation not started. STOP before Sprint03/QA003.
 
 
-## R1 corrective behavior (G5 PASS; Owner Acceptance PENDING)
+## R1 corrective behavior (G5 PASS / OWNER ACCEPTED)
 
 Scoped same-DB contexts are rejected with EDB_TX_REENTRY before ordinary GetMany,
 RecheckStorage, bulk/single-record preparation or Close admission/drain; use supported
@@ -259,4 +257,4 @@ must still be bounded and cooperative within one Encode. Limits are unchanged.
 Literal prefix/suffix/contains operate on full UTF-8 bytes, including embedded NUL,
 with parameterized BLOB expressions. Missing/null/case/wildcard semantics are unchanged.
 No database format/index change or migration is required. R1 TECHNICAL PASS, frozen source `80030c14d135359d5eac0d339f6ab3e445acf563`. Final status and evidence
-are in [the corrective report](reports/EDB-SPRINT-001-R1.md); Owner Acceptance PENDING.
+are in [the corrective report](reports/EDB-SPRINT-001-R1.md); [Owner Accepted](tasks/EDB-SPRINT-001-R1.md#7-owner-acceptance).

@@ -1,6 +1,6 @@
 # EDB-CORE-004 — TTL, Expiry & Atomic Consume (Sprint 01 / step 01.4)
 
-Date: 2026-12-31. Status: **HISTORICAL STEP TECHNICAL PASS — G0–G4 / 24 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **PASS AFTER R1 / OWNER ACCEPTED AT SPRINT LEVEL / CLOSED**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Prerequisite CORE-003 published technical PASS. Integrate absolute expiry, visibility/clock, transactional reuse and bounded cleanup into the SAME catalog/query/mutation/admission architecture; no side TTL engine.
@@ -76,4 +76,4 @@ Report: `docs/reports/EDB-CORE-004.md` (to be created by executor, not a pre-exi
 
 Owner launched Sprint 01; predecessor published PASS at `b16c53f`. [Evidence](../reports/EDB-CORE-004.md).
 
-Current cumulative status (R1 2027-01-02): **technical requirements reconciled / Owner Acceptance PENDING AT SPRINT LEVEL**. Historical step report and original Sprint01 FAIL remain unchanged. [R1 report](../reports/EDB-SPRINT-001-R1.md) closes R-01–04, nine reopened AC and all8 current S01 AC on source80030c14d135359d5eac0d339f6ab3e445acf563 with single corrective reviewer PASS. STOP for Owner Acceptance; Sprint02/CORE005 NOT AUTHORIZED.
+Current cumulative status (R1 2027-01-02): **PASS AFTER R1 / OWNER ACCEPTED AT SPRINT LEVEL / CLOSED**. Historical step report and original Sprint01 FAIL remain unchanged. [R1 report](../reports/EDB-SPRINT-001-R1.md) closes R-01–04, nine reopened AC and all8 current S01 AC on source80030c14d135359d5eac0d339f6ab3e445acf563 with single corrective reviewer PASS. [Owner acceptance](EDB-SPRINT-001.md#10-owner-acceptance) granted 2027-01-02. Sprint02 separately authorized; no further work on this step.

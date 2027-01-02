@@ -1,6 +1,6 @@
 # EDB-SPRINT-001 — Database Core & Storage
 
-Date: 2026-12-31. Status: **HISTORICAL S-G1 FAIL / R1 OWNER AUTHORIZED / NOT STARTED / OWNER ACCEPTANCE PENDING**. Parent batch for existing CORE-001–004; no new functional stage or ADR. Scope approved by owner as the delivery organization; execution begins only on separate owner launch of this entire TZ. FDN-001 PASS / OWNER ACCEPTED; accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`, acceptance commit `401b8fa7b94de97a4cfdd3c5378bf8f1aedc503c`. Read current main, not a stale baseline. [FDN acceptance](EDB-FDN-001.md#5-owner-acceptance); [roadmap](../ROADMAP.md); [AGENTS.md](../../AGENTS.md); [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md); [ADR register](../architecture/ADR-REGISTER.md).
+Date: 2026-12-31. Status: **PASS AFTER R1 / OWNER ACCEPTED / CLOSED**. Parent batch for existing CORE-001–004; no new functional stage or ADR. Scope approved by owner as the delivery organization; execution begins only on separate owner launch of this entire TZ. FDN-001 PASS / OWNER ACCEPTED; accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`, acceptance commit `401b8fa7b94de97a4cfdd3c5378bf8f1aedc503c`. Read current main, not a stale baseline. [FDN acceptance](EDB-FDN-001.md#5-owner-acceptance); [roadmap](../ROADMAP.md); [AGENTS.md](../../AGENTS.md); [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md); [ADR register](../architecture/ADR-REGISTER.md).
 
 ## 1. Goal
 
@@ -67,4 +67,10 @@ Owner authorizes [EDB-SPRINT-001-R1](EDB-SPRINT-001-R1.md) only: G0–G5 / 18 AC
 PASS, four findings CLOSED, nine reopened step AC and all eight current S01 AC PASS
 on source80030c14d135359d5eac0d339f6ab3e445acf563. Historical five reports/FAIL unchanged.
 One corrective independent reviewer PASS; no further source changes or review loop.
-Sprint01/R1 eligible for Owner Acceptance, **PENDING**. STOP before Sprint02/CORE005.
+Sprint01/R1 technical handoff had Owner Acceptance PENDING; final decision below.
+
+## 10. Owner acceptance
+
+2027-01-02: Owner accepts EDB-SPRINT-001-R1 (6/6 checkpoints, 18/18 AC, R-01–04 CLOSED, 9/9 reopened AC and 8/8 current S01 AC PASS) and EDB-SPRINT-001 (CORE-001–004) as PASS AFTER R1 / OWNER ACCEPTED / CLOSED. Accepted source `80030c14d135359d5eac0d339f6ab3e445acf563`; final evidence commit `702ef692c919faf66d229fa0f237040a906997c2`. Historical S-G1 FAIL and all six reports remain immutable. Native arm64 NOT_RUN remains an accepted limitation; QA-003 mandatory. No R2, FDN/PoC rerun, release or P1.
+
+2027-01-02: Following Sprint01/R1 Owner Acceptance, Owner explicitly authorizes EDB-SPRINT-002 in its entirety (CORE-005–008, QA-001–002, S-G1; 32 step checkpoints + one final gate / 149 step AC + 8 sprint AC). OWNER AUTHORIZED / NOT STARTED; no execution by this documentation commit. Execute sequentially with existing mandatory AC and reports; no intermediate owner acceptance or extra review loops. STOP after final gate for Owner Acceptance, or on an unresolved mandatory blocker. Sprint03/QA-003, releases/tags and P1 NOT AUTHORIZED.

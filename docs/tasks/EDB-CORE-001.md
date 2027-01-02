@@ -1,6 +1,6 @@
 # EDB-CORE-001 — Document Core, Schema & Bootstrap (Sprint 01 / step 01.1)
 
-Date: 2026-12-31. Status: **HISTORICAL STEP TECHNICAL PASS — G0–G4 / 24 AC; PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
+Date: 2026-12-31. Status: **PASS AFTER R1 / OWNER ACCEPTED AT SPRINT LEVEL / CLOSED**. Parent batch: [EDB-SPRINT-001](EDB-SPRINT-001.md). This is an execution specification; accepted ADR remain authoritative. Exact Go API signatures may be selected within their contracts; document decisions and avoid public stability claim.
 
 ## Goal and prerequisite
 Use accepted FDN implementation a354e734644b6d49ef373bad8285d31761acbe30 and its later governance commits; extend in place. Deliver independently usable typed database/collection APIs and canonical document persistence on one SQLite engine.
@@ -80,4 +80,4 @@ Owner launched Sprint 01 on 2026-12-31. Starting main `7ccc4098636d02cc8af04fb02
 
 Step completed: all 24 AC PASS; [full report](../reports/EDB-CORE-001.md). G4 publication checked before CORE-002.
 
-Current cumulative status (R1 2027-01-02): **technical requirements reconciled / Owner Acceptance PENDING AT SPRINT LEVEL**. Historical step report and original Sprint01 FAIL remain unchanged. [R1 report](../reports/EDB-SPRINT-001-R1.md) closes R-01–04, nine reopened AC and all8 current S01 AC on source80030c14d135359d5eac0d339f6ab3e445acf563 with single corrective reviewer PASS. STOP for Owner Acceptance; Sprint02/CORE005 NOT AUTHORIZED.
+Current cumulative status (R1 2027-01-02): **PASS AFTER R1 / OWNER ACCEPTED AT SPRINT LEVEL / CLOSED**. Historical step report and original Sprint01 FAIL remain unchanged. [R1 report](../reports/EDB-SPRINT-001-R1.md) closes R-01–04, nine reopened AC and all8 current S01 AC on source80030c14d135359d5eac0d339f6ab3e445acf563 with single corrective reviewer PASS. [Owner acceptance](EDB-SPRINT-001.md#10-owner-acceptance) granted 2027-01-02. Sprint02 separately authorized; no further work on this step.

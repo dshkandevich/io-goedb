@@ -3,7 +3,7 @@
 Embedded document database for Go applications in DVUE / IOFabric.
 
 **Status:** Sprint 01 implementation complete (CORE-001–004, 95 step AC submitted);
-**Historical S-G1 FAIL; R1 TECHNICAL PASS (G0–G5 / 18 AC); Owner Acceptance PENDING**. Experimental,
+**Sprint 01 PASS AFTER R1 / OWNER ACCEPTED / CLOSED; Sprint 02 OWNER AUTHORIZED / NOT STARTED**. Experimental,
 no release, production readiness or complete P0 claim. Accepted FDN remains Owner Accepted.
 
 - Typed schema/manifest/catalog/codecs and explicit owned Create/Open/Inspect/Close.
@@ -31,5 +31,5 @@ R1 closed all four mandatory findings (2 HIGH, 2 MEDIUM): Tx reentry, Verify met
 bulk preparation budgets and NUL literal queries. Full regression and one independent
 corrective review PASS. [Current report and matrices](docs/reports/EDB-SPRINT-001-R1.md)
 supplement the unchanged [historical S-G1 FAIL](docs/reports/EDB-SPRINT-001.md).
-Sprint01/R1 eligible for Owner Acceptance; **Owner Acceptance PENDING**.
-**STOP. Sprint02 / CORE-005, releases/tags and P1 NOT AUTHORIZED.**
+Sprint01/R1 accepted 2027-01-02 on corrected source `80030c14d135359d5eac0d339f6ab3e445acf563` ([decision](docs/tasks/EDB-SPRINT-001.md#10-owner-acceptance)). Native arm64 remains NOT_RUN / mandatory QA-003.
+[Sprint02](docs/tasks/EDB-SPRINT-002.md) OWNER AUTHORIZED / NOT STARTED: CORE-005–008 and QA-001/002. Sprint03, releases/tags and P1 NOT AUTHORIZED.

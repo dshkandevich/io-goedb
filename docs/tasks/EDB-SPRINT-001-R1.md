@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Date: 2027-01-02. Status: **TECHNICAL PASS / G0–G5 / 18 AC**. Owner accepts the findings as mandatory correction scope, not Sprint 01 as PASS. Follow-up to [EDB-SPRINT-001 S-G1 FAIL](../reports/EDB-SPRINT-001.md); no new functional stage, no ADR or architectural change. Owner Acceptance for Sprint 01 and R1 remains PENDING. Sprint 02 / CORE-005 NOT STARTED / LAUNCH NOT AUTHORIZED.
+Date: 2027-01-02. Status: **TECHNICAL PASS / OWNER ACCEPTED / CLOSED / G0–G5 / 18 AC**. Owner accepted the corrected Sprint01 baseline. Follow-up to [EDB-SPRINT-001 S-G1 FAIL](../reports/EDB-SPRINT-001.md); no new functional stage, no ADR or architectural change. Sprint01/R1 accepted 2027-01-02; Sprint02 separately OWNER AUTHORIZED / NOT STARTED.
 
 ## 1. Baseline, scope and invariants
 
@@ -96,4 +96,10 @@ Single mandatory report: `docs/reports/EDB-SPRINT-001-R1.md`. Record G0–G5 che
 Frozen source `80030c14d135359d5eac0d339f6ab3e445acf563`, single cumulative regression
 matrix and single independent corrective review PASS. Final publication/readback
 confirmed by executor handoff. Native arm64 NOT_RUN per accepted limitation/QA-003.
-Owner Acceptance Sprint01/R1 **PENDING**. STOP; Sprint02 / CORE005 NOT AUTHORIZED.
+Technical handoff had Owner Acceptance PENDING; final decision below.
+
+## 7. Owner acceptance
+
+2027-01-02: Owner accepts EDB-SPRINT-001-R1 (6/6 checkpoints, 18/18 AC, R-01–04 CLOSED, 9/9 reopened AC and 8/8 current S01 AC PASS) and EDB-SPRINT-001 (CORE-001–004) as PASS AFTER R1 / OWNER ACCEPTED / CLOSED. Accepted source `80030c14d135359d5eac0d339f6ab3e445acf563`; final evidence commit `702ef692c919faf66d229fa0f237040a906997c2`. Historical S-G1 FAIL and all six reports remain immutable. Native arm64 NOT_RUN remains an accepted limitation; QA-003 mandatory. No R2, FDN/PoC rerun, release or P1.
+
+2027-01-02: Following Sprint01/R1 Owner Acceptance, Owner explicitly authorizes EDB-SPRINT-002 in its entirety (CORE-005–008, QA-001–002, S-G1; 32 step checkpoints + one final gate / 149 step AC + 8 sprint AC). OWNER AUTHORIZED / NOT STARTED; no execution by this documentation commit. Execute sequentially with existing mandatory AC and reports; no intermediate owner acceptance or extra review loops. STOP after final gate for Owner Acceptance, or on an unresolved mandatory blocker. Sprint03/QA-003, releases/tags and P1 NOT AUTHORIZED.

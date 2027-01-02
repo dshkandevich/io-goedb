@@ -1,6 +1,6 @@
 # EDB-QA-002 — Failure, Recovery & Security Boundary QA (Sprint 02 / step 02.6)
 
-Date: 2026-12-31. Status: **SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **OWNER AUTHORIZED WITHIN ORDERED SPRINT02 BATCH / NOT STARTED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite QA-001 technical PASS with report. Verify actual P0 behavior under controlled failure and recovery, emphasizing native storage/cutover, migration, protected fields, key usage and explicit no-reset/unknown outcomes. This is the second distinct portion of final Sprint 02 verification, not a repeated full functional suite.
