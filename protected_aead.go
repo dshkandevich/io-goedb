@@ -101,24 +101,32 @@ func protectedAADFor(meta Metadata, b catalogCollection, id RecordID, f fieldDes
 	}
 	return out
 }
-func reserveSeal(ctx context.Context, p KeyProvider, epoch OperationID, key KeyID, size uint64) (err error) {
+func reserveSeal(ctx context.Context, p KeyProvider, epoch OperationID, key KeyID, size uint64) error {
+	_, e := reserveSeals(ctx, p, epoch, key, 1, size)
+	return e
+}
+func reserveSeals(ctx context.Context, p KeyProvider, epoch OperationID, key KeyID, attempts, size uint64) (out UsageReservation, err error) {
 	defer func() {
 		if recover() != nil {
+			out = UsageReservation{}
 			err = rejection("EDB_USAGE_UNKNOWN")
 		}
 	}()
+	if !epoch.Valid() || !key.Valid() || attempts < 1 || attempts > MaxKeySealAttempts || size > MaxKeySealBytes || p == nil {
+		return out, rejection("EDB_USAGE_UNKNOWN")
+	}
 	id, e := NewOperationID()
 	if e != nil {
-		return rejection("EDB_USAGE_UNKNOWN")
+		return out, rejection("EDB_USAGE_UNKNOWN")
 	}
-	r, e := p.Reserve(ctx, id, key, 1, size)
+	r, e := p.Reserve(ctx, id, key, attempts, size)
 	if e != nil {
-		return rejection("EDB_USAGE_UNKNOWN")
+		return out, rejection("EDB_USAGE_UNKNOWN")
 	}
-	if !r.Durable || r.ID != id || r.Epoch != epoch || r.Key != key || r.Attempts < 1 || r.Attempts > MaxKeySealAttempts || r.Bytes < size || r.Bytes > MaxKeySealBytes {
-		return rejection("EDB_USAGE_UNKNOWN")
+	if !r.Durable || r.ID != id || r.Epoch != epoch || r.Key != key || r.Attempts < attempts || r.Attempts > MaxKeySealAttempts || r.Bytes < size || r.Bytes > MaxKeySealBytes {
+		return out, rejection("EDB_USAGE_UNKNOWN")
 	}
-	return nil
+	return r, nil
 }
 
 // Seal validates and encrypts before SQLite admission. The caller supplies the

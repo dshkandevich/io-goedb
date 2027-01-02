@@ -4,7 +4,7 @@ package ioedb
 // plans. A trusted snapshot fingerprint is not permission to bypass forward-only
 // versions, stable identity, scope, protection or destructive acknowledgement.
 func validateMigrationRuntime(actual map[string]catalogCollection, p MigrationPlan, registry Registry) error {
-	if p.data.Intent != "Schema" {
+	if (p.data.Intent != "Schema" || p.data.Reencrypt != nil) && (p.data.Intent != "Reencrypt" || p.data.Reencrypt == nil) {
 		return rejection("EDB_MIGRATION_INTENT")
 	}
 	if len(actual) != len(p.target.collections) || len(p.data.Fields) != len(actual) || len(p.data.Indexes) != len(actual) {
@@ -128,7 +128,7 @@ func validateMigrationRuntime(actual map[string]catalogCollection, p MigrationPl
 		}
 	}
 	changes := diffCatalog(actual, p.target, Strict)
-	if len(changes) == 0 && refIndex == 0 {
+	if len(changes) == 0 && refIndex == 0 && p.data.Reencrypt == nil {
 		return rejection("EDB_MIGRATION_EMPTY")
 	}
 	for _, change := range changes {

@@ -70,6 +70,9 @@ func (d *Database) KeyUsage(ctx context.Context, limit int) (KeyUsageReport, err
 					return rejection("EDB_INVALID_RECORD")
 				}
 				r, e := readStored(conn, b, id, d.Metadata().GenerationID)
+				if e == nil {
+					e = d.authenticateProtected(b, id, r.raw, r.raw)
+				}
 				if e != nil {
 					s.Close()
 					return e

@@ -38,6 +38,22 @@ func (d *Database) checkMigrationOn(ctx context.Context, c *sqlite3.Conn, p Migr
 	if e = validateMigrationRuntime(actual, p, d.registry); e != nil {
 		return nil, MigrationPreflight{}, e
 	}
+	if p.data.Reencrypt != nil {
+		if e = d.validateReencrypt(actual, p); e != nil {
+			return nil, MigrationPreflight{}, e
+		}
+		usage, err := d.reencryptUsageOn(ctx, c, p, actual)
+		if err != nil {
+			return nil, MigrationPreflight{}, err
+		}
+		total := uint64(0)
+		for _, v := range usage {
+			total += v.Attempts
+		}
+		if total == 0 {
+			return nil, MigrationPreflight{}, rejection("EDB_REKEY_EMPTY")
+		}
+	}
 	report, e := d.preflightMigrationOn(ctx, c, p, actual)
 	if e != nil {
 		return nil, report, e
@@ -121,6 +137,27 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 				return err
 			}
 		}
+		if p.data.Reencrypt != nil {
+			result.ReservationState = "UnknownOrPartial"
+			result.Reservations, err = d.reserveReencrypt(mc, p)
+			if err != nil {
+				return err
+			}
+			result.ReservationState = "Reserved"
+			if d.migrationFault != nil {
+				if err = d.migrationFault("after-key-reservations"); err != nil {
+					return err
+				}
+			}
+		}
+		writeCtx := mc
+		if p.data.Reencrypt != nil {
+			allowance := map[KeyID]keyBudget{}
+			for _, r := range result.Reservations {
+				allowance[r.Key] = keyBudget{Attempts: r.Attempts, Bytes: r.Bytes}
+			}
+			writeCtx = context.WithValue(mc, reencryptBudgetContext{}, allowance)
+		}
 		outcome, err := d.engine.Write(mc, func(c *sqlite3.Conn) error {
 			// Revalidate in the actual authoritative transaction, even after dry-run.
 			actual, report, e := d.checkMigrationOn(mc, c, p)
@@ -140,7 +177,7 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 					return e
 				}
 				next := targets[name]
-				if e = d.applyMigrationScope(mc, c, p, step, old, next); e != nil {
+				if e = d.applyMigrationScope(writeCtx, c, p, step, old, next); e != nil {
 					return e
 				}
 			}
@@ -153,7 +190,7 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 					return rejection("EDB_MIGRATION_TARGET_VERIFY")
 				}
 			}
-			entry := AppliedMigration{BackupRequiredKeys: proof.manifest.RequiredKeys, Version: 1, Duration: time.Since(executionStarted), Plan: p.ID(), Fingerprint: p.fingerprint, Execution: execution, Source: p.data.Source, TargetCatalog: hash(targetCatalog), TargetManifest: p.data.Target, SourceContracts: artifactContracts(source), TargetContracts: artifactContracts(targetCatalog), Steps: p.data.Steps, Transforms: p.data.Transforms, Backup: capture.ID, BackupManifestSHA256: capture.ManifestSHA256, AppliedAt: time.Now().UTC().Truncate(time.Microsecond), MigrationTime: p.data.Time, Description: p.description, Rows: report.Rows, Result: "Applied"}
+			entry := AppliedMigration{Reencrypt: p.data.Reencrypt, KeyReservations: result.Reservations, Kind: p.data.Intent, BackupRequiredKeys: proof.manifest.RequiredKeys, Version: 1, Duration: time.Since(executionStarted), Plan: p.ID(), Fingerprint: p.fingerprint, Execution: execution, Source: p.data.Source, TargetCatalog: hash(targetCatalog), TargetManifest: p.data.Target, SourceContracts: artifactContracts(source), TargetContracts: artifactContracts(targetCatalog), Steps: p.data.Steps, Transforms: p.data.Transforms, Backup: capture.ID, BackupManifestSHA256: capture.ManifestSHA256, AppliedAt: time.Now().UTC().Truncate(time.Microsecond), MigrationTime: p.data.Time, Description: p.description, Rows: report.Rows, Result: "Applied"}
 			if d.migrationFault != nil {
 				if e = d.migrationFault("before-ledger"); e != nil {
 					return e
@@ -217,7 +254,7 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 	return result, e
 }
 func (d *Database) applyMigrationScope(ctx context.Context, c *sqlite3.Conn, p MigrationPlan, step MigrationStep, old, next catalogCollection) error {
-	if structural(old.Def) == structural(next.Def) && step.Transform == "" {
+	if structural(old.Def) == structural(next.Def) && step.Transform == "" && p.data.Reencrypt == nil {
 		return writeMigrationMetadata(c, next)
 	}
 	shadow := "m_" + hex.EncodeToString(p.data.ID[:]) + "_" + old.Physical
@@ -249,6 +286,13 @@ func (d *Database) applyMigrationScope(ctx context.Context, c *sqlite3.Conn, p M
 		if e != nil {
 			s.Close()
 			return e
+		}
+		if p.data.Reencrypt != nil {
+			candidate.Payload, _, e = d.reencryptDocument(ctx, p, next, id, candidate.Payload, true)
+			if e != nil {
+				s.Close()
+				return e
+			}
 		}
 		token := r.revision.token
 		if r.schema != candidate.SchemaVersion || !bytes.Equal(r.raw, candidate.Payload) {

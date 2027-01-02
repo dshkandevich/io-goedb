@@ -15,6 +15,9 @@ const maxMigrationEntries = 1024
 const maxMigrationLedgerBytes = 8 << 20
 
 type AppliedMigration struct {
+	Reencrypt                        *reencryptSpec           `json:",omitempty"`
+	Kind                             string                   `json:",omitempty"`
+	KeyReservations                  []KeyReservationMetadata `json:",omitempty"`
 	BackupRequiredKeys               []KeyID
 	Version                          uint32
 	Duration                         time.Duration
@@ -44,7 +47,7 @@ func validDigest(s string) bool {
 	return e == nil && len(raw) == 32
 }
 func validateAppliedMigration(v AppliedMigration, db DatabaseID) error {
-	if v.Version != 1 || v.Duration < 0 || v.Duration > time.Minute || !v.Plan.Valid() || !validDigest(v.Fingerprint) || !v.Execution.Valid() || v.Source.Metadata.DatabaseID != db || !v.Source.Metadata.GenerationID.Valid() || v.Source.Metadata.FormatVersion != 4 || v.Source.Metadata.CatalogRevision < 1 || !validDigest(v.Source.Catalog) || !validDigest(v.TargetCatalog) || !validDigest(v.TargetManifest) || !v.Backup.Valid() || !validDigest(v.BackupManifestSHA256) || v.AppliedAt.IsZero() || v.MigrationTime.IsZero() || v.Rows < 0 || v.Rows > 100000 || v.Result != "Applied" || !descriptionOK(v.Description) || len(v.Steps) < 1 || len(v.Steps) > 16 || len(v.BackupRequiredKeys) > 64 || len(v.Transforms) > 16 || len(v.SourceContracts) > 128 || len(v.TargetContracts) > 128 {
+	if (v.Kind != "" && v.Kind != "Schema" && v.Kind != "Reencrypt") || len(v.KeyReservations) > 64 || v.Version != 1 || v.Duration < 0 || v.Duration > time.Minute || !v.Plan.Valid() || !validDigest(v.Fingerprint) || !v.Execution.Valid() || v.Source.Metadata.DatabaseID != db || !v.Source.Metadata.GenerationID.Valid() || v.Source.Metadata.FormatVersion != 4 || v.Source.Metadata.CatalogRevision < 1 || !validDigest(v.Source.Catalog) || !validDigest(v.TargetCatalog) || !validDigest(v.TargetManifest) || !v.Backup.Valid() || !validDigest(v.BackupManifestSHA256) || v.AppliedAt.IsZero() || v.MigrationTime.IsZero() || v.Rows < 0 || v.Rows > 100000 || v.Result != "Applied" || !descriptionOK(v.Description) || len(v.Steps) < 1 || len(v.Steps) > 16 || len(v.BackupRequiredKeys) > 64 || len(v.Transforms) > 16 || len(v.SourceContracts) > 128 || len(v.TargetContracts) > 128 {
 		return rejection("EDB_INVALID_MIGRATION_LEDGER")
 	}
 
@@ -68,6 +71,31 @@ func validateAppliedMigration(v AppliedMigration, db DatabaseID) error {
 					return rejection("EDB_INVALID_MIGRATION_LEDGER")
 				}
 			}
+		}
+	}
+	if v.Kind == "Reencrypt" && (v.Reencrypt == nil || !v.Reencrypt.Epoch.Valid() || len(v.Reencrypt.Targets) < 1 || len(v.Reencrypt.Targets) > 128) || v.Kind != "Reencrypt" && v.Reencrypt != nil {
+		return rejection("EDB_INVALID_MIGRATION_LEDGER")
+	}
+	if v.Reencrypt != nil {
+		for _, target := range v.Reencrypt.Targets {
+			if !validKey(target.Namespace) || !validKey(target.Collection) || len(target.Path) < 1 || len(target.Path) > 512 || !target.TargetKey.Valid() || len(target.SourceKeys) < 1 || len(target.SourceKeys) > 64 {
+				return rejection("EDB_INVALID_MIGRATION_LEDGER")
+			}
+			seen := map[KeyID]bool{}
+			for _, key := range target.SourceKeys {
+				if !key.Valid() || key == target.TargetKey || seen[key] {
+					return rejection("EDB_INVALID_MIGRATION_LEDGER")
+				}
+				seen[key] = true
+			}
+		}
+	}
+	if v.Kind == "Reencrypt" && len(v.KeyReservations) == 0 || v.Kind != "Reencrypt" && len(v.KeyReservations) > 0 {
+		return rejection("EDB_INVALID_MIGRATION_LEDGER")
+	}
+	for _, r := range v.KeyReservations {
+		if !r.Request.Valid() || !r.Key.Valid() || r.Attempts < 1 || r.Attempts > MaxKeySealAttempts || r.Bytes > MaxKeySealBytes {
+			return rejection("EDB_INVALID_MIGRATION_LEDGER")
 		}
 	}
 	for _, key := range v.BackupRequiredKeys {

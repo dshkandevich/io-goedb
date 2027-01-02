@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility
 
-2027-01-02. **IN PROGRESS /G0–G3 ledger/outcomes/reconciliation**.
+2027-01-02. **IN PROGRESS /G0–G4 bounded offline re-encryption**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Prerequisite CORE006 TECHNICAL PASS,6 gates/
 29 AC, source3a7802628b54ec79a5114d68b3659c46db328775, complete report/readback commit
 `ecf5149728179d88ff71f89bc3677506db997ded` (step starting SHA).
@@ -55,10 +55,10 @@ duplicate registry and panic sanitation. No full suite/reviewer. gofmt/diff PASS
 | C007-AC-16 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
 | C007-AC-17 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
 | C007-AC-18 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
-| C007-AC-19 | NOT_RUN | G1–G5 pending |
-| C007-AC-20 | NOT_RUN | G1–G5 pending |
-| C007-AC-21 | NOT_RUN | G1–G5 pending |
-| C007-AC-22 | NOT_RUN | G1–G5 pending |
+| C007-AC-19 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
+| C007-AC-20 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
+| C007-AC-21 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
+| C007-AC-22 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
 | C007-AC-23 | NOT_RUN | G1–G5 pending |
 | C007-AC-24 | NOT_RUN | G1–G5 pending |
 | C007-AC-25 | NOT_RUN | G1–G5 pending |
@@ -273,3 +273,59 @@ AGENTS/README/Roadmap, paths не пересекаются с staged G3; safe fa
 индекс без reset/stash/rebase/force. Актуальный AGENTS прочитан. Source не менялся,
 применимость targeted evidence сохранена. Новые P1 задачи только specified/planned,
 launch NOT AUTHORIZED, scope Sprint02 не расширен.
+
+## G4 — bounded offline protected re-encryption и retirement inspection
+
+G3 опубликован/readback `6f63ff9466bf6a903d8d8465b627be60c42c5f31` после сохранённого
+Owner docs-only FF914d213. PlanReencrypt задаёт конкретные namespace/collection/field,
+source KeyIDs, target active KeyID и policy Epoch, прежние exact generation/catalog/
+backup/resource bindings. Снимок входных slices/maps detached; нулевой/unknown/
+decrypt-only target, absent history, changed epoch, empty source usage fail closed.
+Re-encryption key-only: schema/type/AAD IDs неизменны, нет lazy rotation или P1 KMS.
+
+После quiesce и exact verified/rehearsed backup повторно сканируется фактический usage.
+Все attempted seals/canonical plaintext bytes резервируются в независимо durable
+KeyProvider ДО managed writer admission; batches проверяют точный request/epoch/key/
+cumulative limits2^24/2^34. В writer — только bounded authenticated decrypt и стандартный
+AES-GCM random-nonce reseal, final ciphertext до SQL bind. Внутренний unforgeable
+allowance ограничивает каждый seal заранее зарезервированными attempts/bytes. Raw keys/
+plaintext не сохраняются в SQL, temp/backup, ledger, telemetry или reports; buffers
+best-effort zeroed. Rollback/unused/unknown не возвращают внешний reservation.
+
+Применяется общий atomic migration: retained expired также переписаны, exact IDs/
+CreatedAt/ExpiresAt/UpdatedAt сохранены; только реально переписанный wire получает
+свежий Revision, already-active values неизменны. Ledger содержит bounded declarative
+key-domain/epoch, reservation metadata и backup key refs, не material. Schema ledger
+entries без новых optional fields остаются поддерживаемой v1 историей; unknown forms
+reject, immutable applied history не обновляется. Public CheckMigrationApproval теперь
+использует тот же full guard, включая key policy/usage/workspace, что и Apply.
+
+InspectKeyRetirement аутентифицирует current live/expired usage и явно предоставленные
+trusted native backups, logical exports, actual private recovery/import pending stages
+по expected plan IDs/полной read-only verification. Historical ledger backup mentions
+отдельны от доказательства существования retained artifact. Не сканирует неизвестные
+пути/off-host copies и не считает отсутствие supplied refs глобальной гарантией:
+UnknownExternalDependencies=true, OwnerActionRequired=true, automatic retirement=false.
+Никакого key deletion, автоматической retention или сброса counters. Общая bounded
+inspection10s, данные stages остаются pending/не Ready; uncertain cleanup удерживает
+ownership. KeyUsage теперь подтверждает authentication, а не только envelope headers.
+
+TestReencryptMixedExpiredMetadataBudgetAndHistoricalRestore: mixed active/history +
+expired, реальный key-only commit, exact logical/envelope oracle, два внешних attempts,
+четыре реальные retained dependency формы, отсутствие current old wire, author-approved
+historical native restore с прежними keys и непрерывным counter.
+TestReencryptRollbackUnknownAndBudgetFailure: before-commit rollback, postcommit lost
+ack + ledger reconciliation, insufficient budget, stale epoch, rejected reseal после
+reservation; no source mutation on failure и no refund.
+TestReencryptUnavailableWrongKeyAndSnapshot: zero/unknown/decrypt-only target/source,
+metadata-only key plan reload, failed missing-history refresh не использует fallback.
+
+В первом staging fixture передан ненормализованный options.MaxBytes=0 вместо plan
+budget; guard закономерно отказал copy. Исправлен fixture на утверждённый limit,
+guard не ослаблен. Проверка explicit target KeyID также закреплена negative test,
+нулевой ID никогда не используется как counter domain.
+Pinned CGO0 `go test . ./internal/sqlite -run 'TestReencrypt|TestProtected|TestMigration|TestLogical|TestRestore' -count=1 -timeout 60s`:
+exit0 PASS root0.983s/engine0.002s. Focused race result ниже. No full suite/reviewer,
+no crypto certification/power/KMS/remote-retirement claim, accepted pins/ADR unchanged.
+
+Final CGO1 `go test -race . -run 'TestReencrypt|TestProtectedExternal|TestProtectedInvalidReservations' -count=1 -timeout 60s`: exit0 PASS2.427s.

@@ -437,3 +437,16 @@ plan groups are atomic, app-managed multi-plan sequences expose exact LastConfir
 Description-only edits preserve physical indexes/record metadata; empty no-op plan rejects.
 Resources at apply must equal approved plan budgets. No automatic reverse migration,
 repair, downgrade, old snapshot fallback or SDK-owned workflow.
+
+CORE007 G4: PlanReencrypt targets exact protected field/source key versions/active target
+key/policy Epoch, same IDs/type/schema and approved resource bounds. ApplyMigration
+reserves complete attempted-seal/byte budget independently before writer, then atomic
+ciphertext-only rewrite; expired retained values included, business metadata preserved,
+only rewritten wire gets new Revision. Reservation survives rollback/unknown outcome;
+no automatic retry, lazy rotation, retirement, KMS or counter reset. Zero KeyID rejected.
+InspectKeyRetirement checks current authentication plus explicit trusted Native/Logical/
+RecoveryStaging/ImportStaging dependencies under owned read-only lifecycle. Expected
+plan IDs mandatory for stages, unknown/off-host copies remain unknown; historical
+backup mentions are not proof a copy still exists. Always OwnerActionRequired and no
+automatic permission to delete keys. KeyProvider remains application-owned, context-
+bounded, immutable-versioned and independently durable across processes/clones/restore.

@@ -81,6 +81,8 @@ func normalizeMaintenance(o MaintenanceOptions) (MaintenanceOptions, error) {
 }
 
 type MaintenanceResult struct {
+	ReservationState          string
+	Reservations              []KeyReservationMetadata
 	ConfirmedScopes           int
 	LastConfirmedPlan         MigrationPlanID
 	Plan                      MigrationPlanID
@@ -307,6 +309,7 @@ type TransformReference struct {
 	Parameters, Source, Target string
 }
 type migrationPlanData struct {
+	Reencrypt   *reencryptSpec `json:",omitempty"`
 	Intent      string
 	Indexes     map[string]map[string]IndexID
 	UniqueKeys  int
@@ -513,17 +516,7 @@ func (d *Database) CheckMigrationApproval(ctx context.Context, p MigrationPlan, 
 		}
 		defer unlock()
 		return d.engine.Read(mc, func(c *sqlite3.Conn) error {
-			current, actual, e := sourceOn(c)
-			if e != nil {
-				return e
-			}
-			if !sourceMatches(p.data.Source, current) {
-				return rejection("EDB_MIGRATION_STALE")
-			}
-			if e = validateMigrationRuntime(actual, p, d.registry); e != nil {
-				return e
-			}
-			_, e = d.preflightMigrationOn(mc, c, p, actual)
+			_, _, e := d.checkMigrationOn(mc, c, p)
 			return e
 		})
 	})
