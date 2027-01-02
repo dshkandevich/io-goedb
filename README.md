@@ -3,7 +3,7 @@
 Embedded document database for Go applications in DVUE / IOFabric.
 
 **Status:** Sprint 01 implementation complete (CORE-001–004, 95 step AC submitted);
-**Sprint 01 PASS AFTER R1 / OWNER ACCEPTED / CLOSED; Sprint 02 IN PROGRESS / CORE-006 G0**. Experimental,
+**Sprint 01 PASS AFTER R1 / OWNER ACCEPTED / CLOSED; Sprint 02 IN PROGRESS / CORE-006 G4**. Experimental,
 no release, production readiness or complete P0 claim. Accepted FDN remains Owner Accepted.
 
 - Typed schema/manifest/catalog/codecs and explicit owned Create/Open/Inspect/Close.
@@ -32,9 +32,9 @@ bulk preparation budgets and NUL literal queries. Full regression and one indepe
 corrective review PASS. [Current report and matrices](docs/reports/EDB-SPRINT-001-R1.md)
 supplement the unchanged [historical S-G1 FAIL](docs/reports/EDB-SPRINT-001.md).
 Sprint01/R1 accepted 2027-01-02 on corrected source `80030c14d135359d5eac0d339f6ab3e445acf563` ([decision](docs/tasks/EDB-SPRINT-001.md#10-owner-acceptance)). Native arm64 remains NOT_RUN / mandatory QA-003.
-[Sprint02](docs/tasks/EDB-SPRINT-002.md) OWNER AUTHORIZED / NOT STARTED: CORE-005–008 and QA-001/002. Sprint03, releases/tags and P1 NOT AUTHORIZED.
+[Sprint02](docs/tasks/EDB-SPRINT-002.md) IN PROGRESS: CORE-005 PASS, CORE-006 G4; CORE-007/008 and QA-001/002 NOT STARTED. Sprint03, releases/tags and P1 NOT AUTHORIZED.
 
-Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 G0 capture in progress. [Evidence](docs/reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.
+Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 G4 logical transfer in progress. [Evidence](docs/reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.
 
 [Sprint03 — Qualification & Release](docs/tasks/EDB-SPRINT-003.md) specified only, NOT STARTED / NOT AUTHORIZED. Requires Sprint02 Owner Acceptance and separate launch; actual native amd64/arm64 runtime and separate release approval before tags remain mandatory.
 

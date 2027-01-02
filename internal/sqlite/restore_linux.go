@@ -111,6 +111,13 @@ func validRecoveryUUID(s string) bool {
 	return e == nil && id.String() == s
 }
 func recoveryOpenFence(ctx context.Context, path string, o *ownership) (*ownership, error) {
+	if f, e := privateFile(o.dir, "import.pending", syscall.O_RDONLY); e == nil {
+		f.Close()
+		return nil, fail("EDB_IMPORT_PENDING")
+	} else if !errors.Is(e, syscall.ENOENT) {
+		return nil, e
+	}
+
 	if _, present, e := readRecoveryMarker(o, "source.fenced"); e != nil || present {
 		if e != nil {
 			return nil, e
@@ -305,6 +312,17 @@ func (a *ArtifactDirectory) CompleteRestore() error {
 		return fail("EDB_RECOVERY_MARKER")
 	}
 	if e := syscall.Unlinkat(int(a.owner.dir.Fd()), "restore.pending"); e != nil {
+		return safeError(e)
+	}
+	return a.Sync()
+}
+
+// CompleteImport removes only the owned staging marker after caller full checks.
+func (a *ArtifactDirectory) CompleteImport(ctx context.Context) error {
+	if _, e := a.Metadata(ctx); e != nil {
+		return e
+	}
+	if e := syscall.Unlinkat(int(a.owner.dir.Fd()), "import.pending"); e != nil {
 		return safeError(e)
 	}
 	return a.Sync()

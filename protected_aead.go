@@ -88,7 +88,10 @@ func protectedTypeContract(f fieldDescriptor) any {
 	return []any{uint32(1), f.Kind, f.Bits, f.Codec, f.CodecVersion, f.Wire, f.Parameters, children}
 }
 func (d *Database) protectedAAD(b catalogCollection, id RecordID, f fieldDescriptor, key KeyID) []byte {
-	databaseID := d.Metadata().DatabaseID
+	return protectedAADFor(d.Metadata(), b, id, f, key)
+}
+func protectedAADFor(meta Metadata, b catalogCollection, id RecordID, f fieldDescriptor, key KeyID) []byte {
+	databaseID := meta.DatabaseID
 	fieldID := b.Fields[f.Path]
 	chunks := [][]byte{[]byte("ioEDB/protected/v1/AES-256-GCM"), databaseID[:], b.NamespaceID[:], b.ID[:], id[:], fieldID[:], key[:], []byte(hash(protectedTypeContract(f.Protection.Logical)))}
 	var out []byte
@@ -193,6 +196,9 @@ func Seal[V, T any](ctx context.Context, c *Collection[T], id RecordID, path str
 	return Protected[V]{base64.StdEncoding.EncodeToString(wire)}, nil
 }
 func (d *Database) openProtected(b catalogCollection, id RecordID, f fieldDescriptor, wire string, s KeySnapshot) ([]byte, error) {
+	return openProtectedFor(d.Metadata(), b, id, f, wire, s)
+}
+func openProtectedFor(meta Metadata, b catalogCollection, id RecordID, f fieldDescriptor, wire string, s KeySnapshot) ([]byte, error) {
 	data, e := protectedEnvelope(wire)
 	if e != nil {
 		return nil, e
@@ -209,7 +215,7 @@ func (d *Database) openProtected(b catalogCollection, id RecordID, f fieldDescri
 	if e != nil {
 		return nil, e
 	}
-	raw, e := aead.Open(nil, nil, data[17:], d.protectedAAD(b, id, f, key))
+	raw, e := aead.Open(nil, nil, data[17:], protectedAADFor(meta, b, id, f, key))
 	if e != nil {
 		return nil, rejection("EDB_PROTECTED_AUTH")
 	}

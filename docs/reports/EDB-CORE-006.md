@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery
 
-2027-01-02. **IN PROGRESS — G0–G3 native backup and controlled recovery**.
+2027-01-02. **IN PROGRESS — G0–G4 native recovery and portable logical transfer**.
 Owner Acceptance PENDING AT SPRINT LEVEL. No full recovery/P0/release claim.
 Prerequisite CORE005 TECHNICAL PASS,24 AC, published/readback
 `87a9cb725392809c3ba551405b6cc2d066f1cd30` (step starting SHA).
@@ -74,11 +74,11 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-18 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
 | C006-AC-19 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
 | C006-AC-20 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
-| C006-AC-21 | NOT_RUN | G4 pending |
-| C006-AC-22 | NOT_RUN | G4 pending |
-| C006-AC-23 | NOT_RUN | G4 pending |
-| C006-AC-24 | NOT_RUN | G4 pending |
-| C006-AC-25 | NOT_RUN | G4 pending |
+| C006-AC-21 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
+| C006-AC-22 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
+| C006-AC-23 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
+| C006-AC-24 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
+| C006-AC-25 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
 | C006-AC-26 | NOT_RUN | G5 pending |
 | C006-AC-27 | NOT_RUN | G5 pending |
 | C006-AC-28 | NOT_RUN | G5 pending |
@@ -206,3 +206,72 @@ Pinned CGO0 `go test . ./internal/sqlite -run 'TestReplacement|TestRestore|TestB
 CGO1 `go test -race . ./internal/sqlite -run 'TestReplacement|TestRestore|TestCloseDrain' -count=1 -timeout 60s`: exit0 PASS root3.697s/engine1.020s.
 No full suite/reviewer. These are injected boundary interruptions + real file/reopen
 checks; child-process SIGKILL matrix belongs QA002, physical power not qualified.
+
+## G4 — bounded streaming logical export and isolated import
+
+G3 published/readback `b1cc7a3b00b0a33e8815f92b1f9bda183ff2a282`.
+Version1 ioedb-logical bundle: manifest.json + bounded canonical records.ndjson,
+UUIDv7 ExportID, exact source identities/catalog/descriptors/field/index/codec/key
+references, selection namespace/collection, one trusted expiry reference, record/
+expired omission/redaction counts, complete vs recovery-complete policy, digest/bytes.
+Single managed read snapshot across selected collections; input/scan≤100000 records,
+stream byte budget default1GiB, record≤64KiB, bounded line/metadata parsing; bounded
+ID/mapping sets are O(record budget), payload stream not materialized. Same private
+staging/sync/readback/no-replace publication; explicit ordinary-cleartext ack. No
+plaintext protected export. Default live-only removes declared protected leaves,
+lists each redaction and omitted expired count, never recovery-complete. Explicit
+Recovery carries ciphertext incl retained expired and required historical key IDs.
+
+VerifyExport requires trusted exact ID/digest, full external selected manifest/
+registry, strict bounded duplicate/unknown/version/identity/descriptor/native-ID refs,
+canonical records/envelope/TTL, counts/key refs and protected authentication under
+qualified external policy. Ordinary redacted schema validation relaxes only explicitly
+redacted protected required leaves/whole-record validator; it does not fabricate a
+secret or claim recovery readiness. Cross-record uniqueness is enforced by actual
+native rebuilt indexes during isolated import; VerifyExport alone is wire/schema/
+authentication verification, not a fully staged database check.
+
+ImportClone requires explicit Preserve/Generate record mapping and new generated
+Database/Namespace/Collection/Schema/Field/Index identities. Protected recovery clone
+requires explicit AllowProtectedReseal; authenticate historical ciphertext and reseal
+new AAD before writer/SQLite bind, durable reservations remain external across failures.
+Redacted import requires trusted typed Reprovision callback and full target validation;
+scoped ImportPreparation/SealImport capability seals prospective target context only,
+expires on return, exposes no partially ready DB or SQL. Callback executes outside
+writer; caller-owned code must honor context, panic/error sanitization fail closed.
+No automatic defaults for secrets. Native constrained insert reuses canonical schema/
+validator, crypto, growth/space, envelope/TTL checks; preserved historical created/
+updated/absolute-expiry bypass ordinary new-record timestamp/default-TTL semantics.
+Private per-record transactions allowed for staging; import.pending blocks ordinary
+Open until entire actual database FullVerify succeeds, then sync/no-replace publish.
+Failure retains owned incomplete evidence and never partially visible target Ready.
+Record mapping explicitly returned; no existing-path overwrite or live merge.
+
+PrepareLogicalRecovery preserves source catalog IDs and ciphertext on isolated pending
+native reconstruction with fresh generation, validates actual rows and produces a full
+verified+copied-rehearsed immutable native artifact. It never activates same-identity
+writable recovery; caller must use normal PlanRestore/ApproveRestore/RestoreToNewPath
+fencing/reconciliation. No raw-copy live file. Root standard-library crypto helper
+factored to accept explicit immutable source context for AAD verification; same wire/
+algorithm/contracts and original Seal/Reveal remain unchanged.
+
+Persistent TestLogicalOrdinaryCloneAndRecoveryRoundtrip: exact values/presence-null/
+metadata, new clone identity+record map, logical->native->fenced recovery preserving IDs.
+TestLogicalProtectedRedactionResealAndExpiry: live/redacted default counts, required
+reprovision refusal/scoped typed seal and capability expiry, explicit clone reseal,
+new AAD oracle/source-ciphertext refusal, expired invisibility, unchanged source;
+actual protected logical recovery preserves original wire/authentication/expiry and
+external counter, missing historical provider rejects verification.
+TestLogicalRejectsMalformedAndUntrustedArtifacts: trust/tamper/version/duplicate/unknown/
+schema/expiry/required/generation negatives, no target. TestLogicalImportUniqueConstraintAndPendingIsolation:
+authenticated trusted wire fixture with cross-record unique conflict fails actual
+native index; incomplete stage refuses ordinary Open. TestLogicalSelectionBoundsAndCancellation:
+actual collection selection, record cap, cancelled export, failed target absent.
+
+First compiles exposed missing local split helper and a test variable declaration;
+corrected before behavioural evidence. Pinned CGO0 combined relevant scope:
+`go test . ./internal/sqlite -run 'TestLogical|TestProtected|TestRestore|TestReplacement|TestBackup|TestVerifyBackup|TestSnapshot|TestCloseDrain' -count=1 -timeout 60s`: exit0 PASS root0.544s/engine0.017s.
+CGO1 `go test -race . -run 'TestLogical|TestReplacementJournal|TestRestoreNewPath' -count=1 -timeout 60s`: PASS3.681s;
+after adding protected logical recovery `go test -race . -run 'TestLogicalProtectedRedactionResealAndExpiry|TestLogicalImportUniqueConstraint' -count=1 -timeout 60s`: PASS1.369s.
+No full suite/reviewer. Format remains experimental; no remote transport, retention,
+scheduler, plaintext dump, arbitrary merge, revocation or physical power claim.

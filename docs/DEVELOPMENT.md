@@ -362,3 +362,18 @@ fall back automatically. Completed ready state reopens normally. Prior recovery-
 replacement is explicitly unavailable; absent source cannot be reset via recovery.
 All retained storage consumes caller-managed disk; no automatic deletion/retention.
 Durability assumes supported local FS + truthful sync; no remote/power/RPO/RTO promise.
+
+CORE006 G4 logical format v1: private manifest.json + records.ndjson. `Export` defaults
+to live rows at one trusted Reference and explicit protected omissions; Recovery opt-in
+includes ciphertext/history/absolute TTL. Supply exact trusted ExportID/manifest digest
+and selected external Options to `VerifyExport`; digest alone is not authenticity.
+`ImportClone` requires explicit record identity mapping (Preserve/Generate), always
+new database/catalog identities and opt-in protected reseal with durable provider.
+For required redactions supply typed Reprovision(ctx, ImportPreparation, PortableRecord);
+use scoped `SealImport` and return exact declared model. Application callback owns
+context compliance. `PrepareLogicalRecovery` builds a verified/rehearsed native bundle;
+activate only through normal restore plan/approval/fencing. No live merge. Stream,
+record, metadata and record-count budgets apply; ID maps are bounded by record count.
+Wire verification does not prove cross-record uniqueness: actual staged native indexes
+and FullVerify must pass. Failed import.pending stages remain inaccessible via Open.
+All artifacts/temps/keys stay outside Git; explicit ordinary cleartext storage policy.

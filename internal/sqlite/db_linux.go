@@ -16,6 +16,8 @@ import (
 const operationTimeout = 5 * time.Second
 
 type Options struct {
+	StagingOperation string // internal logical-import pending fence, never public options
+
 	Resources         Resources
 	Mode              string // Only empty/ReadWrite is supported by ordinary Foundation Open.
 	Name, Description string
@@ -131,6 +133,30 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		d.recoveryFence, e = recoveryOpenFence(ctx, path, owner)
 		if e != nil {
 			return nil, e
+		}
+	}
+	if create && o.StagingOperation != "" {
+		if !validRecoveryUUID(o.StagingOperation) {
+			return nil, fail("EDB_INVALID_IDENTITY")
+		}
+		a := &ArtifactDirectory{owner: owner}
+		f, err := a.CreateFile("import.pending")
+		if err != nil {
+			return nil, err
+		}
+		_, err = f.WriteString(o.StagingOperation)
+		if err == nil {
+			err = f.Sync()
+		}
+		ce := f.Close()
+		if err == nil {
+			err = ce
+		}
+		if err != nil {
+			return nil, safeError(err)
+		}
+		if err = owner.dir.Sync(); err != nil {
+			return nil, safeError(err)
 		}
 	}
 	flags := syscall.O_RDWR
