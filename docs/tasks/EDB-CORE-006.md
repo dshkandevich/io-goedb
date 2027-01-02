@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery (Sprint 02 / step 02.2)
 
-Date: 2026-12-31. Status: **IN PROGRESS / G5 SOURCE CANDIDATE**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **TECHNICAL PASS / G0–G5 /29 AC; OWNER ACCEPTANCE PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-005 technical PASS with report. Implement complete native root local backup/recovery APIs independent of scheduler or external storage: consistent capture, immutable publication, trust/verification, isolated restore, controlled offline replacement, logical portable export/import and identified recovery.
@@ -83,3 +83,5 @@ Reuse FDN native snapshot and common maintenance/guard/verification, no raw-copy
 Native root Backup/Verify/Restore/Export/Import/Recovery, immutable local artifact format, verified restore plan/cutover/reconciliation, portable streaming transfer, persistent fault/negative tests and docs.
 
 Report: `docs/reports/EDB-CORE-006.md` (created by executor, not a pre-existing report). Step technical PASS requires applicable mandatory AC and confirmed publication; not release or independent Owner Acceptance. Preserve historical reports; later regressions recorded in QA/sprint report.
+
+2027-01-02 execution: [complete report](../reports/EDB-CORE-006.md), exact validated source `3a7802628b54ec79a5114d68b3659c46db328775`, published/readback. Next CORE007 under Sprint02; no intermediate owner gate.

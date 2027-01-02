@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery
 
-2027-01-02. **IN PROGRESS — G0–G5 /29 AC — source candidate prepared, publication closure pending**.
+2027-01-02. **TECHNICAL PASS — G0–G5 /29 AC**.
 Owner Acceptance PENDING AT SPRINT LEVEL. No full recovery/P0/release claim.
 Prerequisite CORE005 TECHNICAL PASS,24 AC, published/readback
 `87a9cb725392809c3ba551405b6cc2d066f1cd30` (step starting SHA).
@@ -82,7 +82,7 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-26 | PASS | G5 integrated positive/negative scope, standalone external API example and documented state machine |
 | C006-AC-27 | PASS | G5 integrated positive/negative scope, standalone external API example and documented state machine |
 | C006-AC-28 | PASS | G5 integrated positive/negative scope, standalone external API example and documented state machine |
-| C006-AC-29 | PARTIAL | build/pins/complete report ready; final source and report publication closure follows |
+| C006-AC-29 | PASS | source published/readback 3a7802628b54ec79a5114d68b3659c46db328775, root build/graph, full matrix/docs; this closure docs-only |
 
 ## G1 — artifact trust/full verification/isolated rehearsal
 
@@ -329,7 +329,7 @@ engine/VFS/ORM/ADR/pins/format change. No release/security certification or FDN 
 | G2 | 8488e8d4482e07d47d51e7a6acefa1913bf585ce |
 | G3 | b1cc7a3b00b0a33e8815f92b1f9bda183ff2a282 |
 | G4 | 734dfef2b691729e5e0790f15a27cd159b76cf24 |
-| G5 source | resolved after atomic source publication, then exact SHA in closure |
+| G5 source | 3a7802628b54ec79a5114d68b3659c46db328775 |
 
 Supported recovery protocol requires current cooperating local clients and retained
 accessible original fence directory. Application owns old/remote/noncooperating writer
@@ -345,3 +345,16 @@ engineering limits; trusted application callbacks must honor context. Original a
 reports unchanged. Next CORE007 only after final report publication technical PASS.
 
 Post-oracle CGO1 `go test -race . -run 'TestRestoreInterruptedPublicationReconciliation|TestLogicalImportUniqueConstraintAndPendingIsolation' -count=1 -timeout 60s`: exit0 PASS1.573s.
+
+## Final step closure
+
+**TECHNICAL PASS /6 checkpoints /29 of29 AC PASS. Owner Acceptance PENDING AT SPRINT LEVEL.**
+Exact validated source candidate `3a7802628b54ec79a5114d68b3659c46db328775` contains
+all G5 source/test changes and previous pinned evidence. Nonforce push, fetch, local/
+origin/live remote HEAD equality, byte readback of every changed path, clean worktree
+confirmed on that SHA. This closure commit changes only documentation; its published
+SHA is recorded in next-step provenance/handoff, no self-referential commit invented.
+Full matrix final: AC01–29 PASS; G0–G5 PASS. No separate reviewer/full suite at step exit.
+Git main/origin dshkandevich/io-goedb, step start87a9cb725392809c3ba551405b6cc2d066f1cd30;
+authorization1c5d6e4a37fb2d200ad584c29e23b3214a3871dd and Owner docs5e55e4cb preserved.
+Only CORE007 next under authorized ordered Sprint02 launch, no Sprint03/QA003/releases/P1.
