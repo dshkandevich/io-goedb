@@ -1,6 +1,6 @@
 # EDB-QA-001 — Complete P0 Functional Conformance (Sprint 02 / step 02.5)
 
-Date: 2026-12-31. Status: **OWNER AUTHORIZED WITHIN ORDERED SPRINT02 BATCH / NOT STARTED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **BLOCKED / NOT_STARTED — CORE-008 B-008-01**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-008 technical PASS with report plus accepted Sprint 01. QA-001 is the broad functional regression portion of the final Sprint 02 verification. Execute retained tests once across actual root and all nested modules, close coverage gaps with focused tests on the same candidate; do not relaunch architecture or comparative driver study.
@@ -70,3 +70,5 @@ Independent expected-result oracle/negative tests of actual API (test-only inter
 Full functional P0 acceptance/ADR coverage matrix and one cumulative root + nested-module regression/race/build result, focused added tests if necessary, candidate provenance and explicit exclusions.
 
 Report: `docs/reports/EDB-QA-001.md` (created by executor, not a pre-existing report). Step technical PASS requires applicable mandatory AC and confirmed publication; not release or independent Owner Acceptance. Preserve historical reports; later regressions recorded in QA/sprint report.
+
+Execution handoff 2027-01-02: prerequisite unmet; all five checkpoints and 21 AC NOT_RUN. [Blocked report](../reports/EDB-QA-001.md). No QA execution or reviewer. Owner Acceptance PENDING; resume requires resolution of CORE-008 B-008-01.

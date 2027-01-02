@@ -459,3 +459,17 @@ format/capability/ledger rejects. Pure callback implementation identity is app/v
 contract; metadata hash is not proof of arbitrary Go-code equivalence. Limits and
 complete compatibility/evidence matrix: docs/reports/EDB-CORE-007.md. Production/resource/
 native arm64/security/cold release qualification remains later gates, no release claim.
+
+
+CORE008 blocked delivery: [integration compatibility/ownership](development/integrations.md)
+records exact canonical SDK versions and real root source pseudo-version. Five separate
+modules exist; health/runtime/telemetry and typed ioconfig mapping have focused native
+checks. Resource/secrets remain isolation scaffolds; native testkit and full typed app
+composition are pending. Published go-ioresource v0.1.0 public ReplaceDefinition retains
+present Status while increasing Generation; supported RestoreResource rejects that
+lossless snapshot. Retained diagnostic and B-008-01 evidence are in the CORE008 report.
+Do not clear or rewrite status, serialize private fields generically, use unsafe reflection,
+change upstream/pins, or silently reduce required resource support. Separate upstream
+contract/release and Owner exact pin/resume decision required. QA001/002 and final
+cumulative reviewer NOT_RUN; [Sprint02 blocked report](reports/EDB-SPRINT-002.md).
+Owner Acceptance PENDING; no automatic continuation, Sprint03/release/P1 not authorized.

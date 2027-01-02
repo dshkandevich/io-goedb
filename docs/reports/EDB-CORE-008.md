@@ -100,3 +100,7 @@ Retained diagnostic: `integration/resource/compatibility_test.go::TestReleasedSt
 | C008-AC-26 | BLOCKED | Honest report published; mandatory step technical PASS unavailable, QA-001 not started. |
 
 **14/26 AC PASS; 12 non-PASS. G0/G1/G2 PASS; G3 BLOCKED; G4 NOT_STARTED / BLOCKED.** ADR-120–129 and Foundation §29 guide delivered isolation/health/runtime/telemetry/config; ADR-214 testkit and complete resource/secrets contracts remain undelivered. Root go.mod/go.sum and accepted ADR unchanged. No FDN/PoC rerun, tags, release, Sprint03 or P1. Native arm64/footprint QA-003, security/license/cold release QA-004/REL-001 remain mandatory future gates. One final cumulative reviewer is NOT_RUN because QA prerequisites fail, not replaced with a per-step reviewer. Owner Acceptance **PENDING**. STOP per Sprint02 §3/§7/§8 mandatory-blocker rule.
+
+## Published source provenance / blocked exit
+
+G3 diagnostic and blocker report published atomically at **`8659bf15109e172a01297d322159f045211a0469`**, remote HEAD and all changed-file bytes read back, worktree clean. Exact stopped source candidate is `8659bf15109e172a01297d322159f045211a0469`; no functional QA-verified or independent-reviewed candidate exists. Root/SDK inspected parents and exact immutable SDK source above are distinguished from this retained-diagnostic commit. Cumulative docs-only closure records final publication SHA in Git/final handoff. No source modification after this stopped candidate is authorized by this blocked handoff.
