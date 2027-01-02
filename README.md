@@ -35,3 +35,5 @@ Sprint01/R1 accepted 2027-01-02 on corrected source `80030c14d135359d5eac0d339f6
 [Sprint02](docs/tasks/EDB-SPRINT-002.md) OWNER AUTHORIZED / NOT STARTED: CORE-005–008 and QA-001/002. Sprint03, releases/tags and P1 NOT AUTHORIZED.
 
 Sprint02 execution 2027-01-02: CORE-005 G0 safe schema/security slice published; step not yet PASS. [Evidence](docs/reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.
+
+[Sprint03 — Qualification & Release](docs/tasks/EDB-SPRINT-003.md) specified only, NOT STARTED / NOT AUTHORIZED. Requires Sprint02 Owner Acceptance and separate launch; actual native amd64/arm64 runtime and separate release approval before tags remain mandatory.
