@@ -100,16 +100,16 @@ func DeleteOp[T any](c *Collection[T], id RecordID, guard Revision) Operation {
 	return Operation{db: c.db, request: mutationRequest{kind: deleteMutation, binding: c.binding, id: id, guard: guard}}
 }
 func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...Operation) ([]MutationResult, Outcome, error) {
-	if e := rejectReentry(ctx, d); e != nil {
+	if e := d.bulkPreflight(ctx, len(operations)); e != nil {
 		return nil, NotApplied, e
-	}
-	if len(operations) < 1 || len(operations) > d.resources.BatchRecords {
-		return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
 	}
 	frozen := append([]Operation(nil), operations...)
 	seen := map[string]bool{}
 	bytes := 0
 	for i, op := range frozen {
+		if e := ctx.Err(); e != nil {
+			return nil, NotApplied, e
+		}
 		if op.err != nil {
 			return nil, NotApplied, &BatchError{i, op.err}
 		}
@@ -124,10 +124,10 @@ func (d *Database) Batch(ctx context.Context, mc MutationContext, operations ...
 			return nil, NotApplied, &BatchError{i, rejection("EDB_BATCH_DUPLICATE")}
 		}
 		seen[key] = true
-		bytes += len(op.request.raw)
-		if bytes > d.resources.BatchBytes {
+		if len(op.request.raw) > d.resources.BatchBytes-bytes {
 			return nil, NotApplied, rejection("EDB_BATCH_LIMIT")
 		}
+		bytes += len(op.request.raw)
 	}
 	provisional := make([]MutationResult, len(frozen))
 	outcome, e := d.WriteTx(ctx, mc, func(scoped context.Context, tx *WriteTx) error {
@@ -164,44 +164,79 @@ type DeleteItem struct {
 	Revision Revision
 }
 
-func (c *Collection[T]) InsertMany(ctx context.Context, items []InsertItem[T], mc MutationContext) ([]Record[T], error) {
-	if e := rejectReentry(ctx, c.db); e != nil {
+// prepareBulk enforces library-owned preparation budgets before proportional
+// allocation and between documents. User codecs remain cooperative within one
+// Encode; cancellation is checked again before retaining its result.
+func (d *Database) prepareBulk(ctx context.Context, count int, prepare func(int) Operation) ([]Operation, error) {
+	if e := d.bulkPreflight(ctx, count); e != nil {
 		return nil, e
 	}
-	ops := make([]Operation, len(items))
-	for i, x := range items {
-		ops[i] = InsertOp(c, x.ID, x.Value, x.Expiry)
+	ops := make([]Operation, count)
+	bytes := 0
+	for i := range ops {
+		if e := ctx.Err(); e != nil {
+			return nil, e
+		}
+		op := prepare(i)
+		if op.err != nil {
+			return nil, &BatchError{i, op.err}
+		}
+		if e := ctx.Err(); e != nil {
+			return nil, e
+		}
+		// Subtraction is safe because bytes is maintained in [0, BatchBytes].
+		if len(op.request.raw) > d.resources.BatchBytes-bytes {
+			return nil, rejection("EDB_BATCH_LIMIT")
+		}
+		bytes += len(op.request.raw)
+		ops[i] = op
+	}
+	return ops, nil
+}
+func (d *Database) bulkPreflight(ctx context.Context, count int) error {
+	if e := rejectReentry(ctx, d); e != nil {
+		return e
+	}
+	if e := ctx.Err(); e != nil {
+		return e
+	}
+	if count < 1 || count > d.resources.BatchRecords {
+		return rejection("EDB_BATCH_LIMIT")
+	}
+	return nil
+}
+func (c *Collection[T]) InsertMany(ctx context.Context, items []InsertItem[T], mc MutationContext) ([]Record[T], error) {
+	ops, e := c.db.prepareBulk(ctx, len(items), func(i int) Operation { x := items[i]; return InsertOp(c, x.ID, x.Value, x.Expiry) })
+	if e != nil {
+		return nil, e
 	}
 	return c.many(ctx, ops, mc)
 }
 func (c *Collection[T]) ReplaceMany(ctx context.Context, items []ReplaceItem[T], mc MutationContext) ([]Record[T], error) {
-	if e := rejectReentry(ctx, c.db); e != nil {
+	ops, e := c.db.prepareBulk(ctx, len(items), func(i int) Operation { x := items[i]; return ReplaceOp(c, x.ID, x.Revision, x.Value) })
+	if e != nil {
 		return nil, e
-	}
-	ops := make([]Operation, len(items))
-	for i, x := range items {
-		ops[i] = ReplaceOp(c, x.ID, x.Revision, x.Value)
 	}
 	return c.many(ctx, ops, mc)
 }
 func (c *Collection[T]) DeleteMany(ctx context.Context, items []DeleteItem, mc MutationContext) error {
-	if e := rejectReentry(ctx, c.db); e != nil {
+	ops, e := c.db.prepareBulk(ctx, len(items), func(i int) Operation { x := items[i]; return DeleteOp(c, x.ID, x.Revision) })
+	if e != nil {
 		return e
 	}
-	ops := make([]Operation, len(items))
-	for i, x := range items {
-		ops[i] = DeleteOp(c, x.ID, x.Revision)
-	}
-	_, _, e := c.db.Batch(ctx, mc, ops...)
+	_, _, e = c.db.Batch(ctx, mc, ops...)
 	return e
 }
 func (c *Collection[T]) many(ctx context.Context, ops []Operation, mc MutationContext) ([]Record[T], error) {
-	if len(ops) < 1 || len(ops) > c.db.resources.BatchRecords {
-		return nil, rejection("EDB_BATCH_LIMIT")
+	if e := c.db.bulkPreflight(ctx, len(ops)); e != nil {
+		return nil, e
 	}
 	seen := map[RecordID]bool{}
 	bytes := 0
 	for i, o := range ops {
+		if e := ctx.Err(); e != nil {
+			return nil, e
+		}
 		if o.err != nil {
 			return nil, &BatchError{i, o.err}
 		}
@@ -209,10 +244,10 @@ func (c *Collection[T]) many(ctx context.Context, ops []Operation, mc MutationCo
 			return nil, rejection("EDB_BATCH_DUPLICATE")
 		}
 		seen[o.request.id] = true
-		bytes += len(o.request.raw)
-		if bytes > c.db.resources.BatchBytes {
+		if len(o.request.raw) > c.db.resources.BatchBytes-bytes {
 			return nil, rejection("EDB_BATCH_LIMIT")
 		}
+		bytes += len(o.request.raw)
 	}
 	provisional := make([]Record[T], len(ops))
 	outcome, e := c.db.WriteTx(ctx, mc, func(scoped context.Context, tx *WriteTx) error {

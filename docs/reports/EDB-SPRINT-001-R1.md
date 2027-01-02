@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Дата: 2027-01-02. **IN PROGRESS — G2 PASS**. Owner Acceptance **PENDING**.
+Дата: 2027-01-02. **IN PROGRESS — G3 PASS**. Owner Acceptance **PENDING**.
 SPRINT-002 / CORE-005 NOT STARTED / NOT AUTHORIZED. STOP после G5.
 Основное [ТЗ](../tasks/EDB-SPRINT-001-R1.md); исторический
 [FAIL](EDB-SPRINT-001.md) не переписывается. Scope только R-01–04, без изменения
@@ -48,9 +48,9 @@ intentionally failing commits не создаются. Fixtures synthetic/privat
 | R1-AC-06 | PASS | G2 TestR1VerifyMetadata/ValidReopenAndBudget + retained Verify |
 | R1-AC-07 | PASS | G2 TestR1VerifyMetadata/ValidReopenAndBudget + retained Verify |
 | R1-AC-08 | PASS | G2 TestR1VerifyMetadata/ValidReopenAndBudget + retained Verify |
-| R1-AC-09 | NOT_RUN | G3 |
-| R1-AC-10 | NOT_RUN | G3 |
-| R1-AC-11 | NOT_RUN | G3 |
+| R1-AC-09 | PASS | G3 TestR1BulkPreflight/CountCancellationAndReentry/IncrementalPreparation/BoundariesAndAtomicity |
+| R1-AC-10 | PASS | G3 TestR1BulkPreflight/CountCancellationAndReentry/IncrementalPreparation/BoundariesAndAtomicity |
+| R1-AC-11 | PASS | G3 TestR1BulkPreflight/CountCancellationAndReentry/IncrementalPreparation/BoundariesAndAtomicity |
 | R1-AC-12 | NOT_RUN | G4 |
 | R1-AC-13 | NOT_RUN | G4 |
 | R1-AC-14 | NOT_RUN | G4 |
@@ -126,3 +126,32 @@ G2 publication preflight обнаружил параллельный owner docs-
 До commit публикация остановлена, diff проверен; FF включил его с сохранением
 собственных staged changes, без stash/reset/rebase/force. Source candidate baseline
 не изменился; exact owner SHA ниже в provenance G5.
+
+## G3 — R-03 correction / PASS
+
+G2 published/readback `3cf2090caaf029fb7a800398fb6f9523f75541fe`, parent owner
+`f61468fb8cde43a404a59a4784c840c1efbe57b2`. После успешного push post-push fetch
+завис в SSH; прерван только его transport, fetch/readback повторены с bounded
+ConnectTimeout/ServerAlive. Live remote HEAD, local/origin и пять файлов совпали,
+worktree clean. Это transport failure, не test PASS или source defect.
+
+Many helpers используют private prepareBulk: reentry/context/count до proportional
+allocation; per-item context до/после cooperative Encode, codec error с safe ordinal,
+bytes через `len(raw) > limit - used` до сохранения item. used всегда в [0,limit],
+поэтому integer addition не переполняется. Тот же preflight/context/overflow-safe
+accounting у Batch/many. Count/byte значения, empty-input rejection, result order,
+CAS/all-or-nothing/common mutation и публичные сигнатуры не менялись.
+Не обещается interrupt одного произвольного codec или bound caller-owned input.
+
+Permanent tests: zero encodes при oversize/pre-cancelled/scoped context для
+InsertMany/ReplaceMany; DeleteMany early error; empty contract. При budget overflow
+второго item третий не кодируется; при cancellation/codec error первого не кодируется
+оставшийся вход; errors safe/ordinal, DB count0 и writer usable. Boundary2 items и
+ровно256 raw bytes PASS, result order Insert/Replace, failed second CAS Replace/Delete
+откатывает первый, успешный Delete освобождает все. Retained native constraint Batch
+rollback сохраняется. R-03 MEDIUM implementation/test closure, final G5 pending.
+Затронутые C002-AC-24 / C003-AC-01/04 дополнены actual early-preparation evidence.
+
+Pinned CGO0 `go test . -run 'TestR1Bulk|TestBulk|TestResourceOptions|TestR1OtherScoped' -count=1 -timeout 30s`: exit0 PASS0.035s.
+Первый test compile выявил различие ioerrors.Code/string в assertion; исправлен
+только cast в test, повторный запуск выше PASS. gofmt/diff PASS; no full suite/reviewer.

@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Date: 2027-01-02. Status: **IN PROGRESS / G2 PASS**. Owner accepts the findings as mandatory correction scope, not Sprint 01 as PASS. Follow-up to [EDB-SPRINT-001 S-G1 FAIL](../reports/EDB-SPRINT-001.md); no new functional stage, no ADR or architectural change. Owner Acceptance for Sprint 01 and R1 remains PENDING. Sprint 02 / CORE-005 NOT STARTED / LAUNCH NOT AUTHORIZED.
+Date: 2027-01-02. Status: **IN PROGRESS / G3 PASS**. Owner accepts the findings as mandatory correction scope, not Sprint 01 as PASS. Follow-up to [EDB-SPRINT-001 S-G1 FAIL](../reports/EDB-SPRINT-001.md); no new functional stage, no ADR or architectural change. Owner Acceptance for Sprint 01 and R1 remains PENDING. Sprint 02 / CORE-005 NOT STARTED / LAUNCH NOT AUTHORIZED.
 
 ## 1. Baseline, scope and invariants
 
