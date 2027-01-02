@@ -1,6 +1,6 @@
 # EDB-CORE-008 — IOFabric Adapters & Developer Testkit (Sprint 02 / step 02.4)
 
-Date: 2026-12-31. Status: **OWNER AUTHORIZED WITHIN ORDERED SPRINT02 BATCH / NOT STARTED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **TECHNICAL BLOCKED / G0–G2 PASS / G3 B-008-01 / G4 NOT_STARTED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-007 technical PASS with report. Provide independent, opt-in IOFabric integration modules over actual qualified go-ioedb root contracts, lightweight native testkit and application composition. No reimplementation of upstream libraries or mandatory application platform.
@@ -75,3 +75,5 @@ Mandatory for P0 delivery yet optional in dependency graph: integration/health, 
 Five first-class nested modules, config mapping example, native testkit, per-module and combined consumer tests, API/version/license/ownership compatibility documentation.
 
 Report: `docs/reports/EDB-CORE-008.md` (created by executor, not a pre-existing report). Step technical PASS requires applicable mandatory AC and confirmed publication; not release or independent Owner Acceptance. Preserve historical reports; later regressions recorded in QA/sprint report.
+
+Execution 2027-01-02: 14/26 AC PASS; released go-ioresource v0.1.0 mutation/restore incompatibility confirmed by retained diagnostic. [Report](../reports/EDB-CORE-008.md). Mandatory lossless G3 blocked; no upstream/pin/contract edits; QA-001 not started. Owner Acceptance PENDING; resume requires explicit resolution of B-008-01.
