@@ -258,3 +258,15 @@ Literal prefix/suffix/contains operate on full UTF-8 bytes, including embedded N
 with parameterized BLOB expressions. Missing/null/case/wildcard semantics are unchanged.
 No database format/index change or migration is required. R1 TECHNICAL PASS, frozen source `80030c14d135359d5eac0d339f6ab3e445acf563`. Final status and evidence
 are in [the corrective report](reports/EDB-SPRINT-001-R1.md); [Owner Accepted](tasks/EDB-SPRINT-001-R1.md#7-owner-acceptance).
+
+
+## Sprint02 CORE-005 (in progress)
+
+Protected[T] is opaque, including ordinary JSON/String/GoString, with an explicit
+uninitialized state. ProtectedPurpose declares a logical type/key purpose and a
+versioned protected representation; keys are injected and never stored in DB.
+Protected paths (including presence, descendants, indexes and sorting) are rejected.
+No protected write/reveal qualification or production claim from G0; follow the
+[CORE-005 evidence](reports/EDB-CORE-005.md). Existing experimental format4 and pins
+remain, no implicit upgrade. Same-UID/root/app compromise and DB rollback are outside
+the field-encryption guarantee. Whole step Owner Acceptance PENDING AT SPRINT LEVEL.

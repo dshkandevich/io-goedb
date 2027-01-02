@@ -100,6 +100,9 @@ func schemaPath(fields []fieldDescriptor, path string) (fieldDescriptor, error) 
 		if !ok {
 			return fieldDescriptor{}, rejection("EDB_QUERY_PATH")
 		}
+		if f.Kind == "protected" {
+			return fieldDescriptor{}, rejection("EDB_PROTECTED_QUERY")
+		}
 		if i == len(parts)-1 {
 			return f, nil
 		}

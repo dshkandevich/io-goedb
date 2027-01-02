@@ -36,6 +36,8 @@ var durationType = reflect.TypeFor[time.Duration]()
 // Length uses UTF-8 bytes, decoded bytes or container element count.
 // Default must be a static typed value; nil means no default.
 type FieldOptions struct {
+	// ProtectedPurpose requires Protected[T]; plaintext defaults are forbidden.
+	ProtectedPurpose              string
 	Wire                          string
 	Capabilities                  CodecCapabilities
 	Required, Nullable, Immutable bool
@@ -264,6 +266,34 @@ func copyFloat(p *float64) *float64 {
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 func compileType(t reflect.Type, path string, opts map[string]FieldOptions, used map[string]bool, stack map[reflect.Type]bool, depth int, o FieldOptions) (fieldDescriptor, error) {
 	f := fieldDescriptor{Path: path}
+	if t.Implements(protectedType) {
+		if !validKey(o.ProtectedPurpose) || strings.ContainsAny(path, "[]{}") || o.Default != nil || o.Codec != "" || o.Min != nil || o.Max != nil || o.MinFloat != nil || o.MaxFloat != nil || o.MinLength != 0 || o.MaxLength != 0 || len(o.Enum) != 0 {
+			return f, rejection("EDB_PROTECTED_SCHEMA")
+		}
+		logicalType := reflect.Zero(t).Interface().(protectedValue).protectedLogical()
+		logicalOptions := o
+		logicalOptions.ProtectedPurpose = ""
+		logical, e := compileType(logicalType, path, opts, used, stack, depth+1, logicalOptions)
+		if e != nil {
+			return f, e
+		}
+		var nested bool
+		_ = visitFields([]fieldDescriptor{logical}, func(x fieldDescriptor) error {
+			if x.Kind == "protected" {
+				nested = true
+			}
+			return nil
+		})
+		if nested {
+			return f, rejection("EDB_PROTECTED_SCHEMA")
+		}
+		f.Kind = "protected"
+		f.Protection = &protectedSpec{1, "AES-256-GCM", o.ProtectedPurpose, logical}
+		return f, nil
+	}
+	if o.ProtectedPurpose != "" {
+		return f, rejection("EDB_PROTECTED_SCHEMA")
+	}
 	if depth > maxDepth {
 		return f, rejection("EDB_SCHEMA_INVALID")
 	}
@@ -396,6 +426,18 @@ func encodeObject(v reflect.Value, fields []fieldDescriptor) (map[string]any, er
 	return out, nil
 }
 func encodeValue(v reflect.Value, f fieldDescriptor) (any, error) {
+	if f.Kind == "protected" {
+		p, ok := v.Interface().(protectedValue)
+		if !ok {
+			return nil, rejection("EDB_PROTECTED_INPUT")
+		}
+		wire := p.protectedWire()
+		if _, e := protectedEnvelope(wire); e != nil {
+			return nil, e
+		}
+		return wire, nil
+	}
+
 	switch f.Kind {
 	case "custom":
 		if f.runtime == nil {
@@ -602,6 +644,9 @@ func validateValue(v any, f fieldDescriptor, create bool) error {
 		return invalid
 	}
 	switch f.Kind {
+	case "protected":
+		_, e := protectedEnvelope(v)
+		return e
 	case "custom":
 		if f.runtime == nil {
 			return rejection("EDB_CODEC_UNAVAILABLE")
@@ -816,6 +861,15 @@ func decodeObject(m map[string]any, dst reflect.Value, fields []fieldDescriptor)
 	return nil
 }
 func decodeValue(v any, dst reflect.Value, f fieldDescriptor) error {
+	if f.Kind == "protected" {
+		setter, ok := dst.Addr().Interface().(interface{ setProtectedWire(string) })
+		if !ok {
+			return rejection("EDB_PROTECTED_INPUT")
+		}
+		setter.setProtectedWire(v.(string))
+		return nil
+	}
+
 	switch f.Kind {
 	case "custom":
 		if f.runtime == nil {

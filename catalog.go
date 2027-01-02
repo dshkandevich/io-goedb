@@ -47,6 +47,7 @@ type descriptor struct {
 	ValidatorVersion uint32
 }
 type fieldDescriptor struct {
+	Protection                    *protectedSpec `json:",omitempty"`
 	Wire                          string
 	Capabilities                  CodecCapabilities
 	runtime                       *codecBinding

@@ -89,3 +89,5 @@ Process provenance: ioKeryx AGENTS.md (blob `a960935f076ec97364b901c213d4a94c5b3
 
 
 Current Sprint01 execution: four step reports/95 AC submitted; historical S-G1 FAIL, 4 historical mandatory findings (2 HIGH, 2 MEDIUM), now CLOSED by R1, see [cumulative report](docs/reports/EDB-SPRINT-001.md). Original reviewed source 63bde7fc66ce3f2ca79e1db923a30023aabfc859. Owner authorized [R1 correction](docs/tasks/EDB-SPRINT-001-R1.md) only; TECHNICAL PASS / G0–G5 / 18 AC. R1 [report](docs/reports/EDB-SPRINT-001-R1.md): corrected source80030c14d135359d5eac0d339f6ab3e445acf563, full matrix and single corrective reviewer PASS; 9 reopened step AC /8 current S01 AC PASS. Owner Acceptance Sprint01/R1 granted 2027-01-02. Sprint02 explicitly OWNER AUTHORIZED / NOT STARTED; execute the six steps under its TZ. STOP before Sprint03/QA003; no automatic next correction or release.
+
+Sprint02 execution 2027-01-02: CORE-005 G0 safe schema/security slice published; step not yet PASS. [Evidence](docs/reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.

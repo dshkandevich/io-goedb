@@ -11,6 +11,7 @@ import (
 // Options configures an owned database. ReadWrite is the only supported mode.
 // Zero Readers selects two; an explicit value must be between one and eight.
 type Options struct {
+	KeyProvider       KeyProvider
 	Cleanup           CleanupOptions
 	Clock             Clock
 	MaxClockSkew      time.Duration
@@ -27,6 +28,7 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
+	keys            keyPolicyState
 	cleanup         cleanupState
 	cleanupOptions  CleanupOptions
 	clock           clockState
@@ -116,6 +118,14 @@ func startDatabase(ctx context.Context, path string, o Options, create bool) (*D
 	d.cleanupOptions = o.Cleanup
 	d.clock = clockState{source: source, explicit: o.Clock != nil, maxSkew: o.MaxClockSkew}
 	if e = bindCatalog(ctx, d, m, o.Comparison); e != nil {
+		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if ce := eng.Close(cleanup); ce != nil {
+			return nil, ce
+		}
+		return nil, e
+	}
+	if e = d.initKeys(ctx, o.KeyProvider); e != nil {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 		if ce := eng.Close(cleanup); ce != nil {

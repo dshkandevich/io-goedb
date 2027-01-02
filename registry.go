@@ -195,6 +195,17 @@ func bindFields(fields []fieldDescriptor, r Registry) ([]fieldDescriptor, error)
 	for i := range out {
 		f := &out[i]
 		switch f.Kind {
+		case "protected":
+			if !validProtectedSpec(f.Protection) {
+				return nil, rejection("EDB_PROTECTED_SCHEMA")
+			}
+			logical, e := bindFields([]fieldDescriptor{f.Protection.Logical}, r)
+			if e != nil {
+				return nil, e
+			}
+			spec := *f.Protection
+			spec.Logical = logical[0]
+			f.Protection = &spec
 		case "string", "bool", "bytes", "time", "uuid", "object", "array", "map":
 		case "int", "uint", "float", "duration":
 			if f.Bits != 8 && f.Bits != 16 && f.Bits != 32 && f.Bits != 64 {
@@ -278,6 +289,13 @@ func checkModelFields(t reflect.Type, fields []fieldDescriptor) error {
 	return nil
 }
 func checkModelType(t reflect.Type, f fieldDescriptor) error {
+	if f.Kind == "protected" {
+		if !t.Implements(protectedType) {
+			return rejection("EDB_PROTECTED_SCHEMA")
+		}
+		return checkModelType(reflect.Zero(t).Interface().(protectedValue).protectedLogical(), f.Protection.Logical)
+	}
+
 	switch f.Kind {
 	case "custom":
 		if f.runtime == nil || f.runtime.model != t {
