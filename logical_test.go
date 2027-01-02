@@ -352,7 +352,11 @@ func TestLogicalImportUniqueConstraintAndPendingIsolation(t *testing.T) {
 	if e = json.Unmarshal(rows[1], &second); e != nil {
 		t.Fatal(e)
 	}
-	second.Payload = []byte(`{"name":"valid","value":0}`)
+	var first PortableRecord
+	if e = json.Unmarshal(rows[0], &first); e != nil {
+		t.Fatal(e)
+	}
+	second.Payload = append(json.RawMessage(nil), first.Payload...)
 	rows[1], _ = json.Marshal(second)
 	bytes = bytespkg.Join(rows, []byte{'\n'})
 	manifest := proof.manifest

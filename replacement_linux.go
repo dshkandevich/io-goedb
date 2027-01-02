@@ -39,6 +39,13 @@ func ApproveReplacement(p ReplacementPlan, a RestoreAcknowledgement) (Replacemen
 // PlanReplacement requires stopped local ownership. Unverifiable originals require
 // explicit last-known identity and retention; missing data is never synthesized.
 func PlanReplacement(ctx context.Context, proof VerifiedBackup, path string, trust ArtifactTrust, policy ReplacementPolicy) (out ReplacementPlan, retErr error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var trustErr error
+	trust, trustErr = normalizeTrust(trust)
+	if trustErr != nil {
+		return out, trustErr
+	}
 	if !proof.restoreTested || proof.ID() != trust.ExpectedID || proof.digest != trust.ExpectedManifestSHA256 || !filepath.IsAbs(path) || filepath.Clean(path) != path || pathWithin(proof.path, path) {
 		return out, rejection("EDB_REPLACEMENT_PLAN")
 	}
@@ -62,6 +69,10 @@ func PlanReplacement(ctx context.Context, proof VerifiedBackup, path string, tru
 		if present {
 			return out, rejection("EDB_RECOVERY_UNAVAILABLE")
 		}
+	}
+	state, e := sourceState(ctx, a, trust.MaxBytes)
+	if e != nil {
+		return out, e
 	}
 	current, e := a.Metadata(ctx)
 	evidenceOnly := false
@@ -98,10 +109,6 @@ func PlanReplacement(ctx context.Context, proof VerifiedBackup, path string, tru
 		}
 	}
 	// Every original byte is retained, whether or not its payload is recoverable.
-	state, e := sourceState(ctx, a, trust.maxBytesOrDefault())
-	if e != nil {
-		return out, e
-	}
 	id, e := NewOperationID()
 	if e != nil {
 		return out, e
@@ -109,6 +116,9 @@ func PlanReplacement(ctx context.Context, proof VerifiedBackup, path string, tru
 	g, e := NewStorageGenerationID()
 	if e != nil {
 		return out, e
+	}
+	if g == current.GenerationID || g == proof.Source().GenerationID {
+		return out, rejection("EDB_RECOVERY_GENERATION")
 	}
 	r := RestorePlan{data: restorePlanData{ID: id, Original: path, Target: path, Current: current, SourceBytes: state, Backup: proof.ID(), ManifestSHA256: proof.digest, Generation: g, Contract: trust.Options.Manifest.Fingerprint()}, reference: proof}
 	r.fingerprint = hash(r.data)
@@ -388,6 +398,8 @@ type RecoveryInspection struct {
 // InspectRecovery observes only bounded local state under stable ownership. It
 // never repairs WAL, unlinks a pending journal or guesses an absent identity.
 func InspectRecovery(ctx context.Context, path string) (out RecoveryInspection, retErr error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	a, e := engine.OpenArtifactDirectory(path)
 	if e != nil {
 		return out, e
@@ -415,6 +427,9 @@ func InspectRecovery(ctx context.Context, path string) (out RecoveryInspection, 
 	if !out.HasMain {
 		out.State = "MissingUnavailable"
 		return out, nil
+	}
+	if _, e = sourceState(ctx, a, 1<<30); e != nil {
+		return out, e
 	}
 	if _, e = a.Metadata(ctx); e != nil {
 		out.State = "CorruptOrUnverifiable"

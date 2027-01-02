@@ -221,3 +221,15 @@ func (a *ArtifactDirectory) AvailableBytes() (uint64, error) {
 	}
 	return uint64(fs.Bavail) * uint64(fs.Bsize), nil
 }
+
+func SyncArtifactParent(path string) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return fail("EDB_UNSAFE_PATH")
+	}
+	parent, e := openPath(filepath.Dir(path), false)
+	if e != nil {
+		return e
+	}
+	defer parent.Close()
+	return safeError(parent.Sync())
+}

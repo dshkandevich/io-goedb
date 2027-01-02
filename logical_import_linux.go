@@ -107,6 +107,9 @@ func createImportDatabase(ctx context.Context, stage string, o Options, m Export
 		if e != nil {
 			return nil, e
 		}
+		if generation == m.Source.GenerationID {
+			return nil, rejection("EDB_RECOVERY_GENERATION")
+		}
 		eo.Name = m.Source.Name
 		eo.Description = m.Source.Description
 		eo.Bootstrap = func(c *sqlite3.Conn) error {

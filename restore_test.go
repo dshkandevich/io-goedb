@@ -2,6 +2,7 @@ package ioedb
 
 import (
 	"context"
+	"errors"
 	ioerrors "gitlab.p0w.ru/adm/go-libs/go-ioerrors"
 	"os"
 	"path/filepath"
@@ -230,5 +231,63 @@ func TestRestoreRejectsStalePlanBeforeStaging(t *testing.T) {
 	}
 	if _, e = os.Stat(target); !os.IsNotExist(e) {
 		t.Fatal("stale target published")
+	}
+}
+
+func TestRestoreInterruptedPublicationReconciliation(t *testing.T) {
+	for _, phase := range []string{"source-fenced-before-publication", "published-before-activation"} {
+		t.Run(phase, func(t *testing.T) {
+			ctx := context.Background()
+			d, c, path, options := basicDatabase(t)
+			r, e := c.Insert(ctx, basicModel{Name: "exact-source"}, InsertOptions{})
+			if e != nil {
+				t.Fatal(e)
+			}
+			proof, trust := rehearseFixture(t, d, options)
+			if e = d.Close(ctx); e != nil {
+				t.Fatal(e)
+			}
+			target := filepath.Join(t.TempDir(), "target")
+			plan, e := PlanRestore(ctx, proof, path, target, trust)
+			if e != nil {
+				t.Fatal(e)
+			}
+			approval := approveRecovery(t, plan)
+			ack := approval.ack
+			interrupted := errors.New("synthetic restore boundary interruption")
+			active, result, e := restoreToNewPath(ctx, plan, approval, trust, func(p string) error {
+				if p == phase {
+					return interrupted
+				}
+				return nil
+			})
+			if !errors.Is(e, interrupted) || active != nil || result.Activated || !result.SourceFenced {
+				t.Fatal("fault", result.State, e)
+			}
+			if _, e = Open(ctx, path, options); e == nil {
+				t.Fatal("original revived")
+			}
+			plan, e = LoadRestorePlan(ctx, path, proof, trust)
+			if e != nil {
+				t.Fatal("reload restore plan", e)
+			}
+			approval, e = ApproveRestore(plan, ack)
+			if e != nil {
+				t.Fatal(e)
+			}
+			active, result, e = ReconcileRestore(ctx, plan, approval, trust)
+			if e != nil || !result.Activated {
+				t.Fatal("restore reconciliation", result.State, e)
+			}
+			defer active.Close(ctx)
+			rc, e := BindCollection(active, "one", "items", basicSchema(t))
+			if e != nil {
+				t.Fatal(e)
+			}
+			got, e := rc.Get(ctx, r.ID)
+			if e != nil || got.Value.Name != "exact-source" || active.Metadata().GenerationID != plan.Generation() {
+				t.Fatal("wrong generation/source", e)
+			}
+		})
 	}
 }

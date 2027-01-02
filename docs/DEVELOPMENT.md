@@ -377,3 +377,12 @@ record, metadata and record-count budgets apply; ID maps are bounded by record c
 Wire verification does not prove cross-record uniqueness: actual staged native indexes
 and FullVerify must pass. Failed import.pending stages remain inaccessible via Open.
 All artifacts/temps/keys stay outside Git; explicit ordinary cleartext storage policy.
+
+CORE006 G5 interrupted new-path restore: retain source.fenced and restore-<plan UUID>.json,
+source directory/owner.lock and exact trusted native bundle. `LoadRestorePlan` plus
+`ApproveRestore` using the persisted reconciliation acknowledgement, then explicit
+`ReconcileRestore` verifies stage/target/current source before completing publication
+and adopting fence. No blind retry or source revival. Plans/inspection have10s context
+bound and source-file byte cap before native integrity traversal. Actual filesystem
+sync/cleanup is not a hard physical latency guarantee. Root external-package backup
+example is executable and standalone. Full root/nested/race/fault matrix remains QA.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
 	"io"
 	"os"
@@ -98,6 +99,13 @@ func sourceState(ctx context.Context, a *engine.ArtifactDirectory, limit int64) 
 // PlanRestore is read-only. It never stops an active owner, guesses a missing
 // source identity or writes into an existing destination.
 func PlanRestore(ctx context.Context, reference VerifiedBackup, original, target string, policy ArtifactTrust) (out RestorePlan, retErr error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var policyErr error
+	policy, policyErr = normalizeTrust(policy)
+	if policyErr != nil {
+		return out, policyErr
+	}
 	if !reference.ID().Valid() || !reference.restoreTested || reference.digest != policy.ExpectedManifestSHA256 || reference.ID() != policy.ExpectedID {
 		return out, rejection("EDB_RESTORE_REHEARSAL")
 	}
@@ -130,16 +138,16 @@ func PlanRestore(ctx context.Context, reference VerifiedBackup, original, target
 			return out, rejection("EDB_RECOVERY_SOURCE")
 		}
 	}
+	state, e := sourceState(ctx, source, policy.MaxBytes)
+	if e != nil {
+		return out, e
+	}
 	metadata, e := source.Metadata(ctx)
 	if e != nil {
 		return out, e
 	}
 	if metadata.DatabaseID != reference.Source().DatabaseID {
 		return out, rejection("EDB_RECOVERY_IDENTITY")
-	}
-	state, e := sourceState(ctx, source, policy.maxBytesOrDefault())
-	if e != nil {
-		return out, e
 	}
 	id, e := NewOperationID()
 	if e != nil {
@@ -156,12 +164,6 @@ func PlanRestore(ctx context.Context, reference VerifiedBackup, original, target
 	out.reference = reference
 	out.fingerprint = hash(out.data)
 	return out, nil
-}
-func (p ArtifactTrust) maxBytesOrDefault() int64 {
-	if p.MaxBytes == 0 {
-		return 1 << 30
-	}
-	return p.MaxBytes
 }
 
 // ApproveRestore records explicit application reconciliation and exclusion of all
@@ -214,7 +216,10 @@ func copyArtifactMain(ctx context.Context, source string, target *engine.Artifac
 
 // RestoreToNewPath never activates an unfenced copy. Recovery acknowledgement is
 // explicit; absolute deadlines/IDs remain, generation changes before writable Ready.
-func RestoreToNewPath(ctx context.Context, plan RestorePlan, approval RestoreApproval, policy ArtifactTrust) (database *Database, result RestoreResult, retErr error) {
+func RestoreToNewPath(ctx context.Context, plan RestorePlan, approval RestoreApproval, policy ArtifactTrust) (*Database, RestoreResult, error) {
+	return restoreToNewPath(ctx, plan, approval, policy, nil)
+}
+func restoreToNewPath(ctx context.Context, plan RestorePlan, approval RestoreApproval, policy ArtifactTrust, fault func(string) error) (database *Database, result RestoreResult, retErr error) {
 	result = RestoreResult{Plan: plan.ID(), Generation: plan.Generation(), State: "NotApplied"}
 	if !plan.ID().Valid() || plan.fingerprint != hash(plan.data) || approval.plan != plan.fingerprint || !approval.ack.ReconciliationID.Valid() || policy.ExpectedID != plan.data.Backup || policy.ExpectedManifestSHA256 != plan.data.ManifestSHA256 || policy.Options.Manifest.Fingerprint() != plan.data.Contract {
 		return nil, result, rejection("EDB_RESTORE_APPROVAL")
@@ -247,11 +252,11 @@ func RestoreToNewPath(ctx context.Context, plan RestorePlan, approval RestoreApp
 			return nil, result, rejection("EDB_RECOVERY_SOURCE")
 		}
 	}
-	current, e := source.Metadata(ctx)
+	state, e := sourceState(ctx, source, policy.MaxBytes)
 	if e != nil {
 		return nil, result, e
 	}
-	state, e := sourceState(ctx, source, policy.MaxBytes)
+	current, e := source.Metadata(ctx)
 	if e != nil {
 		return nil, result, e
 	}
@@ -327,11 +332,23 @@ func RestoreToNewPath(ctx context.Context, plan RestorePlan, approval RestoreApp
 	if e = target.WriteRecoveryMarker("recovery.ready", marker); e != nil {
 		return nil, result, e
 	}
+	raw, err := json.Marshal(plan.data)
+	if err != nil || len(raw) > 16384 {
+		return nil, result, rejection("EDB_RECOVERY_PLAN")
+	}
+	if e = writeArtifactFile(source, "restore-"+plan.ID().String()+".json", raw); e != nil {
+		return nil, result, e
+	}
 	if e = source.WriteRecoveryMarker("source.fenced", marker); e != nil {
 		return nil, result, e
 	}
 	result.SourceFenced = true
 	result.State = "StagedSourceFenced"
+	if fault != nil {
+		if e = fault("source-fenced-before-publication"); e != nil {
+			return nil, result, e
+		}
+	}
 	if e = target.CompleteRestore(); e != nil {
 		return nil, result, e
 	}
@@ -348,11 +365,166 @@ func RestoreToNewPath(ctx context.Context, plan RestorePlan, approval RestoreApp
 		return nil, result, e
 	}
 	result.State = "PublishedActivationPending"
+	if fault != nil {
+		if e = fault("published-before-activation"); e != nil {
+			return nil, result, e
+		}
+	}
 	database, e = Open(engine.RecoveryContext(ctx, source), plan.data.Target, policy.Options)
 	if e != nil {
 		return nil, result, e
 	}
 	adopted = true
+	result.State = "Ready"
+	result.Activated = true
+	return database, result, nil
+}
+
+// LoadRestorePlan reconstructs the exact source-fenced plan after restart. The
+// application must resupply the trusted rehearsed artifact and persisted approval.
+func LoadRestorePlan(ctx context.Context, sourcePath string, proof VerifiedBackup, t ArtifactTrust) (out RestorePlan, retErr error) {
+	if !proof.restoreTested || proof.ID() != t.ExpectedID || proof.digest != t.ExpectedManifestSHA256 {
+		return out, rejection("EDB_RESTORE_REHEARSAL")
+	}
+	if _, _, e := VerifyBackup(ctx, proof.path, t); e != nil {
+		return out, e
+	}
+	a, e := engine.OpenArtifactDirectory(sourcePath)
+	if e != nil {
+		return out, e
+	}
+	defer func() {
+		if e := a.Close(); retErr == nil {
+			retErr = e
+		}
+	}()
+	marker, present, e := a.RecoveryMarker("source.fenced")
+	if e != nil {
+		return out, e
+	}
+	if !present || marker.Kind != "new-path" || marker.SourcePath != sourcePath || marker.Artifact != t.ExpectedID.String() {
+		return out, rejection("EDB_RECOVERY_PLAN")
+	}
+	raw, e := a.ReadFile("restore-"+marker.Plan+".json", 16384)
+	if e != nil {
+		return out, e
+	}
+	if e = decodePortable(raw, &out.data); e != nil {
+		return out, e
+	}
+	p := out.data
+	if p.ID.String() != marker.Plan || p.Original != sourcePath || p.Target != marker.TargetPath || p.Current.DatabaseID != marker.DatabaseID || p.Current.GenerationID != marker.SourceGeneration || p.Generation != marker.TargetGeneration || p.Backup != t.ExpectedID || p.ManifestSHA256 != t.ExpectedManifestSHA256 || p.Contract != t.Options.Manifest.Fingerprint() || len(p.SourceBytes) != 64 {
+		return RestorePlan{}, rejection("EDB_RECOVERY_PLAN")
+	}
+	out.reference = proof
+	out.fingerprint = hash(p)
+	return out, nil
+}
+
+// ReconcileRestore is explicit completion of an already source-fenced exact plan,
+// including publication with unknown acknowledgement. No source revival or replay.
+func ReconcileRestore(ctx context.Context, plan RestorePlan, approval RestoreApproval, t ArtifactTrust) (database *Database, result RestoreResult, retErr error) {
+	result = RestoreResult{Plan: plan.ID(), Generation: plan.Generation(), State: "ReconciliationPending"}
+	if !plan.ID().Valid() || plan.fingerprint != hash(plan.data) || approval.plan != plan.fingerprint || !approval.ack.ReconciliationID.Valid() || t.ExpectedID != plan.data.Backup || t.ExpectedManifestSHA256 != plan.data.ManifestSHA256 || t.Options.Manifest.Fingerprint() != plan.data.Contract {
+		return nil, result, rejection("EDB_RESTORE_APPROVAL")
+	}
+	t, e := normalizeTrust(t)
+	if e != nil {
+		return nil, result, e
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	source, e := engine.OpenArtifactDirectory(plan.data.Original)
+	if e != nil {
+		return nil, result, e
+	}
+	defer func() {
+		if e := source.Close(); retErr == nil {
+			retErr = e
+		}
+	}()
+	marker, exists, e := source.RecoveryMarker("source.fenced")
+	if e != nil {
+		return nil, result, e
+	}
+	expected := engine.RecoveryMarker{Version: 1, Kind: "new-path", SourcePath: plan.data.Original, TargetPath: plan.data.Target, Plan: plan.ID().String(), Artifact: plan.data.Backup.String(), Approval: approval.ack.ReconciliationID.String(), DatabaseID: plan.data.Current.DatabaseID, SourceGeneration: plan.data.Current.GenerationID, TargetGeneration: plan.Generation()}
+	if !exists || marker != expected {
+		return nil, result, rejection("EDB_RECOVERY_RECONCILIATION")
+	}
+	result.SourceFenced = true
+	state, e := sourceState(ctx, source, t.MaxBytes)
+	if e != nil {
+		return nil, result, e
+	}
+	if state != plan.data.SourceBytes {
+		return nil, result, rejection("EDB_RESTORE_PLAN_STALE")
+	}
+	if _, _, e = VerifyBackup(ctx, plan.reference.path, t); e != nil {
+		return nil, result, e
+	}
+	stage := filepath.Join(filepath.Dir(plan.data.Target), ".edb-restore-"+plan.ID().String()+".incomplete")
+	path := stage
+	if _, e = os.Lstat(plan.data.Target); e == nil {
+		path = plan.data.Target
+		result.Published = true
+	} else if !os.IsNotExist(e) {
+		return nil, result, engine.SafeError(e)
+	}
+	target, e := engine.OpenArtifactDirectory(path)
+	if e != nil {
+		return nil, result, e
+	}
+	defer target.Close()
+	ready, present, e := target.RecoveryMarker("recovery.ready")
+	if e != nil {
+		return nil, result, e
+	}
+	if !present || ready != marker {
+		return nil, result, rejection("EDB_RECOVERY_MARKER")
+	}
+	candidate, e := openCapturedOwned(ctx, "", t.Options, target)
+	if e != nil {
+		return nil, result, e
+	}
+	meta := candidate.Metadata()
+	report, ve := candidate.Verify(ctx, FullVerify, t.MaxRecords)
+	ce := candidate.Close(ctx)
+	if ve != nil {
+		return nil, result, ve
+	}
+	if ce != nil {
+		return nil, result, ce
+	}
+	if !report.Passed || meta.DatabaseID != marker.DatabaseID || meta.GenerationID != marker.TargetGeneration {
+		return nil, result, rejection("EDB_RECOVERY_GENERATION")
+	}
+	pending, present, e := target.RecoveryMarker("restore.pending")
+	if e != nil {
+		return nil, result, e
+	}
+	if present {
+		if pending != marker {
+			return nil, result, rejection("EDB_RECOVERY_MARKER")
+		}
+		if e = target.CompleteRestore(); e != nil {
+			return nil, result, e
+		}
+	}
+	if e = target.Close(); e != nil {
+		return nil, result, e
+	}
+	if !result.Published {
+		result.Published, e = engine.PublishArtifact(stage, plan.data.Target)
+		if e != nil {
+			return nil, result, e
+		}
+	} else if e = engine.SyncArtifactParent(plan.data.Target); e != nil {
+		return nil, result, e
+	}
+	database, e = Open(engine.RecoveryContext(ctx, source), plan.data.Target, t.Options)
+	if e != nil {
+		return nil, result, e
+	}
 	result.State = "Ready"
 	result.Activated = true
 	return database, result, nil

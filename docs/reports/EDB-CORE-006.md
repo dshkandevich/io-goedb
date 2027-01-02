@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery
 
-2027-01-02. **IN PROGRESS — G0–G4 native recovery and portable logical transfer**.
+2027-01-02. **IN PROGRESS — G0–G5 /29 AC — source candidate prepared, publication closure pending**.
 Owner Acceptance PENDING AT SPRINT LEVEL. No full recovery/P0/release claim.
 Prerequisite CORE005 TECHNICAL PASS,24 AC, published/readback
 `87a9cb725392809c3ba551405b6cc2d066f1cd30` (step starting SHA).
@@ -54,7 +54,7 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 
 | ID | Status | Evidence |
 | --- | --- | --- |
-| C006-AC-01 | PARTIAL | distinct Backup API/state/admission; remaining restore/logical/recovery APIs G1–G5 |
+| C006-AC-01 | PASS | distinct capture/trust/rehearsal/restore/reconcile/inspection/logical APIs; typed budgets/approval/outcomes |
 | C006-AC-02 | PASS | native pinned capture + active multi-collection writer + quiesced mode |
 | C006-AC-03 | PASS | immutable typed manifest/UUIDv7/actual contract and key refs/hash |
 | C006-AC-04 | PASS | owned private staging/sync/no-replace publication; target/artifact safeguards |
@@ -79,10 +79,10 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-23 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
 | C006-AC-24 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
 | C006-AC-25 | PASS | G4 streaming export, actual ordinary/protected clone/recovery, malformed/constraint/pending negatives |
-| C006-AC-26 | NOT_RUN | G5 pending |
-| C006-AC-27 | NOT_RUN | G5 pending |
-| C006-AC-28 | NOT_RUN | G5 pending |
-| C006-AC-29 | NOT_RUN | G5 pending |
+| C006-AC-26 | PASS | G5 integrated positive/negative scope, standalone external API example and documented state machine |
+| C006-AC-27 | PASS | G5 integrated positive/negative scope, standalone external API example and documented state machine |
+| C006-AC-28 | PASS | G5 integrated positive/negative scope, standalone external API example and documented state machine |
+| C006-AC-29 | PARTIAL | build/pins/complete report ready; final source and report publication closure follows |
 
 ## G1 — artifact trust/full verification/isolated rehearsal
 
@@ -275,3 +275,73 @@ CGO1 `go test -race . -run 'TestLogical|TestReplacementJournal|TestRestoreNewPat
 after adding protected logical recovery `go test -race . -run 'TestLogicalProtectedRedactionResealAndExpiry|TestLogicalImportUniqueConstraint' -count=1 -timeout 60s`: PASS1.369s.
 No full suite/reviewer. Format remains experimental; no remote transport, retention,
 scheduler, plaintext dump, arbitrary merge, revocation or physical power claim.
+
+## G5 — integrated step gate and source candidate
+
+G4 published/readback `734dfef2b691729e5e0790f15a27cd159b76cf24`.
+Added LoadRestorePlan/ReconcileRestore for source-fenced interrupted new-path recovery:
+exact bounded durable plan, caller trusted+rehearsed artifact and identical persisted
+reconciliation approval; original source bytes rechecked, actual full target/stage
+verification and generation, no-replace publication/parent sync reconciliation, adopted
+stable source fence into Ready. No source revival/backup replay. Permanent
+TestRestoreInterruptedPublicationReconciliation injects before publication and after
+publication/before activation, discards RAM plan, reconstructs exact journal and
+explicitly activates desired source/generation. Completes G2/G3 reconciliation seam.
+
+Moved source byte-size preflight before native source integrity traversal and bound
+plan/inspection operations to10s; source cap applies to each main/WAL file (default
+1GiB). Sync/native cleanup cannot be promised a physical wall-clock SLA. Missing/
+unsupported/unverifiable source never silently recreated. Root standalone external
+package ExampleDatabase_Backup performs actual local Create/Insert/native Backup/
+Verify/copied Rehearse through public API with no optional SDK or scheduler.
+
+G5 found a nondeterministic G4 test oracle: UUIDv7s generated within one millisecond
+have no guaranteed insertion order, so replacing presumed second value with literal0
+could be a no-op. Corrected fixture copies the actual first sorted row's unique
+payload to second row, preserving distinct IDs. Native enforcement unchanged.
+`go test . -run '^TestLogicalImportUniqueConstraintAndPendingIsolation$' -count=20 -timeout 45s`:
+exit0 PASS0.122s. Prior single-run PASS was real but did not prove deterministic
+collision. This correction/evidence is retained here; G4 chronology not rewritten.
+
+Pinned GOTOOLCHAIN=go1.27.5 GOWORK=off CGO0:
+`go test . ./internal/sqlite -run 'ExampleDatabase_Backup|TestRestore|TestReplacement|TestLogical|TestBackup|TestVerifyBackup|TestVerifyProtectedBackup|TestSnapshot|TestRuntimeAndRoleConfiguration|TestCloseDrain' -count=1 -timeout 60s`:
+exit0 PASS root0.541s/engine0.019s. `go build ./...`: exit0 PASS.
+CGO1 `go test -race . ./internal/sqlite -run 'TestRestoreInterruptedPublicationReconciliation|TestBackupConcurrent|TestReplacementJournal|TestCloseDrain' -count=1 -timeout 60s`:
+exit0 PASS root3.335s/engine1.021s. Post-oracle targeted race recorded below.
+Native amd64 only; arm64 runtime NOT_RUN, QA003 still mandatory. No full root regression,
+vet/mod/cross matrix or independent reviewer repeated here; QA001/002/S-G1 own those.
+
+Runtime diagnostic `go test ./internal/sqlite -run '^TestRuntimeAndRoleConfiguration$' -count=1 -timeout 30s -v`:
+exit0 PASS0.004s. Actual SQLite3.55.0 / source
+`2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985`,
+managed role checks WAL/FULL/FK and JSON available. Pinned root Go directive1.26.0,
+toolchain1.27.5, ncruces0.39.1/wasm6.9.35500/julianday1.0.0/x-sys0.51.0/
+go-ioerrors0.1.1 unchanged. `go list -m all` and actual nonstandard package graph
+confirm root IOFabric dependency only go-ioerrors; standard Go AES/GCM, no new SDK,
+engine/VFS/ORM/ADR/pins/format change. No release/security certification or FDN rerun.
+
+## Checkpoints/provenance and limitations
+
+| Checkpoint | Published/readback SHA |
+| --- | --- |
+| G0 | d5d848b2d8fe457dabe6a5434b0d595a0167660a |
+| G1 | 1cf18fb5604095cdc750eb10db178d399662fae1 |
+| G2 | 8488e8d4482e07d47d51e7a6acefa1913bf585ce |
+| G3 | b1cc7a3b00b0a33e8815f92b1f9bda183ff2a282 |
+| G4 | 734dfef2b691729e5e0790f15a27cd159b76cf24 |
+| G5 source | resolved after atomic source publication, then exact SHA in closure |
+
+Supported recovery protocol requires current cooperating local clients and retained
+accessible original fence directory. Application owns old/remote/noncooperating writer
+exclusion/reconciliation and external revocation. Prior recovery-chain offline
+replacement explicitly unavailable; no arbitrary filesystem/legacy format adoption,
+missing-state reset, salvage, live merge, remote scheduler/retention. Local truthful
+fsync assumptions only, injected boundary interruption != process crash != power loss.
+Raw keys/ordinary plaintext are never implicitly encrypted; ordinary-data private-local
+cleartext policy explicit, wrapping/remote transport application-owned. Old protected
+keys/provider external durable usage remain necessary for every retained dependency;
+no automatic retirement/replay/reset. Bounded records/artifacts may fail closed above
+engineering limits; trusted application callbacks must honor context. Original accepted
+reports unchanged. Next CORE007 only after final report publication technical PASS.
+
+Post-oracle CGO1 `go test -race . -run 'TestRestoreInterruptedPublicationReconciliation|TestLogicalImportUniqueConstraintAndPendingIsolation' -count=1 -timeout 60s`: exit0 PASS1.573s.
