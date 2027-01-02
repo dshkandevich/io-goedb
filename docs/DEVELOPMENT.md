@@ -328,3 +328,13 @@ by overwrite. Default1GiB/100000 records/10s, max1TiB/100000/60s. Bundle is not 
 writable DB; missing/failed/ambiguous stages remain evidence, never automatic restore.
 Public external trust verification/restore/logical/recovery follow later CORE006 gates;
 no full workflow claim yet. See [current report](reports/EDB-CORE-006.md).
+
+
+CORE-006 G1: VerifyBackup(ctx,path,ArtifactTrust) requires trusted ExpectedID and
+ExpectedManifestSHA256, explicit ordinary-data handling and actual Options (manifest,
+codecs, historical-key provider). Self-contained hashes are not authenticity. A bounded
+read-only full verification yields an opaque VerifiedBackup; missing keys/partial
+scope never recovery-ready. RehearseBackup copies into a fresh private artifact-only
+workspace and validates actual copied rows; it does not activate a writable database.
+Do not overwrite/replay published-unknown: reconcile exact ID/digest with VerifyBackup.
+Rehearsal workspaces are retained owned evidence, not automatically deleted targets.

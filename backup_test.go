@@ -238,6 +238,10 @@ func TestBackupConcurrentAtomicImageAndUnknownPublication(t *testing.T) {
 	if json.Unmarshal(raw, &manifest) != nil || manifest.ID != unknown.ID {
 		t.Fatal("reconcile exact BackupID")
 	}
+	proof, verification, e := VerifyBackup(ctx, unknownPath, ArtifactTrust{ExpectedID: unknown.ID, ExpectedManifestSHA256: unknown.ManifestSHA256, AllowOrdinaryCleartext: true, Options: d.artifactOptions()})
+	if e != nil || !verification.Passed || proof.ID() != unknown.ID {
+		t.Fatal("public exact publication reconciliation", e)
+	}
 	if _, e = d.Backup(ctx, unknownPath, BackupOptions{AllowOrdinaryCleartext: true}); e == nil {
 		t.Fatal("blind replay overwrote published-unknown")
 	}

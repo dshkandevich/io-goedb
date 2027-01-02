@@ -1,6 +1,7 @@
 package ioedb
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -126,7 +127,7 @@ func openCaptured(ctx context.Context, path string, o Options) (*Database, error
 	}
 	return d, nil
 }
-func digestFile(a *engine.ArtifactDirectory, name string, limit int64) (string, int64, error) {
+func digestFile(ctx context.Context, a *engine.ArtifactDirectory, name string, limit int64) (string, int64, error) {
 	f, e := a.OpenReadFile(name)
 	if e != nil {
 		return "", 0, e
@@ -137,7 +138,7 @@ func digestFile(a *engine.ArtifactDirectory, name string, limit int64) (string, 
 		return "", 0, rejection("EDB_ARTIFACT_LIMIT")
 	}
 	h := sha256.New()
-	n, e := io.Copy(h, io.LimitReader(f, limit+1))
+	n, e := io.Copy(h, io.LimitReader(artifactContextReader{ctx, f}, limit+1))
 	if e != nil {
 		return "", 0, engine.SafeError(e)
 	}
@@ -220,32 +221,7 @@ func (d *Database) Backup(ctx context.Context, target string, o BackupOptions) (
 		return out, rejection("EDB_ARTIFACT_VERIFY")
 	}
 	manifest.CatalogFingerprint = hash(captured.catalog)
-	for _, b := range captured.catalog {
-		contract := ArtifactContract{Namespace: b.NamespaceID, Collection: b.ID, Schema: b.SchemaID, Version: b.Def.Schema.Version, Fingerprint: b.Fingerprint}
-		for _, x := range b.Indexes {
-			contract.Indexes = append(contract.Indexes, x.ID)
-		}
-		sort.Slice(contract.Indexes, func(i, j int) bool { return contract.Indexes[i].String() < contract.Indexes[j].String() })
-		var collect func([]fieldDescriptor)
-		collect = func(fields []fieldDescriptor) {
-			for _, f := range fields {
-				if f.Kind == "custom" {
-					contract.Codecs = append(contract.Codecs, runtimeKey(f.Codec, f.CodecVersion))
-				}
-				if f.Kind == "protected" {
-					contract.ProtectionFormats = append(contract.ProtectionFormats, f.Protection.Version)
-					collect([]fieldDescriptor{f.Protection.Logical})
-				}
-				collect(f.Children)
-			}
-		}
-		collect(b.Def.Schema.Fields)
-		sort.Strings(contract.Codecs)
-		manifest.Contracts = append(manifest.Contracts, contract)
-	}
-	sort.Slice(manifest.Contracts, func(i, j int) bool {
-		return manifest.Contracts[i].Collection.String() < manifest.Contracts[j].Collection.String()
-	})
+	manifest.Contracts = artifactContracts(captured.catalog)
 	uses, e := captured.KeyUsage(ctx, o.MaxRecords)
 	if e == nil {
 		for _, u := range uses.Keys {
@@ -262,7 +238,7 @@ func (d *Database) Backup(ctx context.Context, target string, o BackupOptions) (
 	if e != nil {
 		return out, e
 	}
-	manifest.DataSHA256, manifest.Bytes, e = digestFile(data, "database.edb", o.MaxBytes)
+	manifest.DataSHA256, manifest.Bytes, e = digestFile(ctx, data, "database.edb", o.MaxBytes)
 	if ce := data.Close(); e == nil {
 		e = ce
 	}
@@ -277,6 +253,14 @@ func (d *Database) Backup(ctx context.Context, target string, o BackupOptions) (
 	if e != nil {
 		return out, rejection("EDB_ARTIFACT_MANIFEST")
 	}
+	if len(raw) > 1<<20 {
+		return out, rejection("EDB_ARTIFACT_LIMIT")
+	}
+	shape := json.NewDecoder(bytes.NewReader(raw))
+	shape.UseNumber()
+	if _, e := parseJSON(shape, 0); e != nil {
+		return out, rejection("EDB_ARTIFACT_LIMIT")
+	}
 	f, e := bundle.CreateFile("manifest.json")
 	if e != nil {
 		return out, e
@@ -290,6 +274,10 @@ func (d *Database) Backup(ctx context.Context, target string, o BackupOptions) (
 	}
 	if e != nil {
 		return out, engine.SafeError(e)
+	}
+	readback, e := bundle.ReadFile("manifest.json", 1<<20)
+	if e != nil || string(readback) != string(raw) {
+		return out, rejection("EDB_ARTIFACT_MANIFEST")
 	}
 	if e = bundle.Sync(); e != nil {
 		return out, e
@@ -316,4 +304,35 @@ func (d *Database) Backup(ctx context.Context, target string, o BackupOptions) (
 		return out, e
 	}
 	return out, nil
+}
+
+func artifactContracts(catalog map[string]catalogCollection) []ArtifactContract {
+	var contracts []ArtifactContract
+	for _, b := range catalog {
+		contract := ArtifactContract{Namespace: b.NamespaceID, Collection: b.ID, Schema: b.SchemaID, Version: b.Def.Schema.Version, Fingerprint: b.Fingerprint}
+		for _, x := range b.Indexes {
+			contract.Indexes = append(contract.Indexes, x.ID)
+		}
+		sort.Slice(contract.Indexes, func(i, j int) bool { return contract.Indexes[i].String() < contract.Indexes[j].String() })
+		var collect func([]fieldDescriptor)
+		collect = func(fields []fieldDescriptor) {
+			for _, f := range fields {
+				if f.Kind == "custom" {
+					contract.Codecs = append(contract.Codecs, runtimeKey(f.Codec, f.CodecVersion))
+				}
+				if f.Kind == "protected" {
+					contract.ProtectionFormats = append(contract.ProtectionFormats, f.Protection.Version)
+					collect([]fieldDescriptor{f.Protection.Logical})
+				}
+				collect(f.Children)
+			}
+		}
+		collect(b.Def.Schema.Fields)
+		sort.Strings(contract.Codecs)
+		contracts = append(contracts, contract)
+	}
+	sort.Slice(contracts, func(i, j int) bool {
+		return contracts[i].Collection.String() < contracts[j].Collection.String()
+	})
+	return contracts
 }

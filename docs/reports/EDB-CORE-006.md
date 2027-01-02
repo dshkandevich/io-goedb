@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery
 
-2027-01-02. **IN PROGRESS — G0 native capture/publication**.
+2027-01-02. **IN PROGRESS — G0/G1 capture, trust and rehearsal**.
 Owner Acceptance PENDING AT SPRINT LEVEL. No full recovery/P0/release claim.
 Prerequisite CORE005 TECHNICAL PASS,24 AC, published/readback
 `87a9cb725392809c3ba551405b6cc2d066f1cd30` (step starting SHA).
@@ -58,12 +58,12 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-02 | PASS | native pinned capture + active multi-collection writer + quiesced mode |
 | C006-AC-03 | PASS | immutable typed manifest/UUIDv7/actual contract and key refs/hash |
 | C006-AC-04 | PASS | owned private staging/sync/no-replace publication; target/artifact safeguards |
-| C006-AC-05 | PARTIAL | cancellation/existing/unknown rename boundary tested; public exact reconciliation G1 |
-| C006-AC-06 | NOT_RUN | G1 pending |
-| C006-AC-07 | NOT_RUN | G1 pending |
-| C006-AC-08 | NOT_RUN | G1 pending |
-| C006-AC-09 | NOT_RUN | G1 pending |
-| C006-AC-10 | NOT_RUN | G1 pending |
+| C006-AC-05 | PASS | G0 fault boundary + G1 VerifyBackup trusted exact ID/digest reconciliation, no overwrite |
+| C006-AC-06 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
+| C006-AC-07 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
+| C006-AC-08 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
+| C006-AC-09 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
+| C006-AC-10 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
 | C006-AC-11 | NOT_RUN | G2 pending |
 | C006-AC-12 | NOT_RUN | G2 pending |
 | C006-AC-13 | NOT_RUN | G2 pending |
@@ -83,3 +83,37 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-27 | NOT_RUN | G5 pending |
 | C006-AC-28 | NOT_RUN | G5 pending |
 | C006-AC-29 | NOT_RUN | G5 pending |
+
+## G1 — artifact trust/full verification/isolated rehearsal
+
+G0 published/readback `d5d848b2d8fe457dabe6a5434b0d595a0167660a`.
+VerifyBackup requires caller-trusted BackupID and expected manifest SHA256 + explicit
+ordinary-data policy and actual external Options/manifest/registry/key policy. No
+self-contained hash authenticity claim. Bounded≤1MiB canonical-shape parser rejects
+duplicate/unknown fields, unsupported kind/version/incomplete/identity/time/size;
+≤1024 contract refs, fixed paths only. Actual data hash/size before native open,
+read-only full metadata/catalog/FK/index/codec/envelope/payload/TTL/key authentication,
+including expired ciphertext; external app contract match. Captured != Verified !=
+RestoreTested; unavailable key/partial check never full verified. Proof opaque and
+later use must revalidate current bytes/trust, not a stale path or boolean.
+
+RehearseBackup copies genuinely immutable data into a fresh private workspace, copies
+manifest exactly, syncs and full-verifies its actual rows. Remains artifact-marked
+read-only, not writable recovery activation; returned proof is restore-tested only
+after success and carries operation identity. Workspace retained as owned evidence,
+no arbitrary cleanup. Source artifact data bytes/hash unchanged; no live main copy.
+Read/digest/copy loops honor context, operation bound10s; FS sync isn't physical SLA.
+Public VerifyBackup with expected ID/digest reconciles injected published-unknown.
+Manifest bytes now explicitly read back before publication, not just hashed in memory.
+
+Permanent TestVerifyBackupTrustAndCopiedRehearsal: real copied rows, original bytes
+unchanged, no writable activation, absent/wrong trust/ID/confidentiality/contract fail.
+TestVerifyBackupCorruptionAndManifestBounds: data digest, version, incomplete, unknown/
+duplicate metadata, mismatched source metadata, missing file and symlink fail closed.
+TestVerifyProtectedBackupRequiresHistoricalKey: real protected backup verifies only
+with matching authorized history, wrong provider not full PASS. No plaintext/key output.
+
+Pinned CGO0 `go test . -run 'TestBackup|TestVerifyBackup|TestVerifyProtectedBackup' -count=1 -timeout 30s`: exit0 PASS0.097s.
+gofmt/diff PASS; no full suite/reviewer. No actual FS/power failure claim; injected
+publication acknowledgement seam and private filesystem state explicitly distinguished.
+Restore activation/replacement/logical APIs remain G2–G5, step not yet PASS.
