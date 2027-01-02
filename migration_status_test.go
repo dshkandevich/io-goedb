@@ -2,6 +2,7 @@ package ioedb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/ncruces/go-sqlite3"
 	"os"
@@ -344,5 +345,68 @@ func TestMigrationDescriptionOnlyPreservesPhysicalIndexesAndNoop(t *testing.T) {
 	got, e := collection.Get(ctx, r.ID)
 	if e != nil || got.Revision != r.Revision || !got.UpdatedAt.Equal(r.UpdatedAt) || !got.CreatedAt.Equal(r.CreatedAt) || got.Value != r.Value {
 		t.Fatal("description edit rewrote record", e)
+	}
+}
+
+func TestMigrationLedgerLegacyV1AndUnknownVersion(t *testing.T) {
+	for _, kind := range []string{"legacy", "unknown"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := context.Background()
+			d, c, path, o := basicDatabase(t)
+			if _, e := c.Insert(ctx, basicModel{Name: "compat", Value: 1}, InsertOptions{}); e != nil {
+				t.Fatal(e)
+			}
+			plan, approval, options, target := migrationFixture(t, d)
+			if _, e := d.ApplyMigration(ctx, plan, approval, options); e != nil {
+				t.Fatal(e)
+			}
+			o.Manifest = target
+			current, e := Open(ctx, path, o)
+			if e != nil {
+				t.Fatal(e)
+			}
+			history, e := current.MigrationHistory(ctx, 10)
+			if e != nil || len(history) != 1 {
+				t.Fatal(e)
+			}
+			entry := history[0]
+			entry.Kind = ""
+			entry.KeyReservations = nil
+			entry.Reencrypt = nil
+			if kind == "unknown" {
+				entry.Version = 999
+			}
+			raw, e := json.Marshal(entry)
+			if e != nil {
+				t.Fatal(e)
+			}
+			// Earlier v1 wire form / unsupported version in this disposable owned fixture.
+			if _, e = current.engine.Write(ctx, func(c *sqlite3.Conn) error {
+				return execBound(c, "UPDATE _ioedb_migrations SET record=? WHERE plan_id=?", string(raw), entry.Plan[:])
+			}); e != nil {
+				t.Fatal(e)
+			}
+			report, e := current.Verify(ctx, FullVerify, 100)
+			if kind == "legacy" {
+				if e != nil || !report.Passed {
+					t.Fatal("qualified earlier v1 rejected", e)
+				}
+			} else if e == nil && report.Passed {
+				t.Fatal("unknown ledger version verified")
+			}
+			if e = current.Close(ctx); e != nil {
+				t.Fatal(e)
+			}
+			reopened, e := Open(ctx, path, o)
+			if kind == "legacy" {
+				if e != nil {
+					t.Fatal(e)
+				}
+				reopened.Close(ctx)
+			} else if e == nil {
+				reopened.Close(ctx)
+				t.Fatal("unknown ledger auto adopted")
+			}
+		})
 	}
 }

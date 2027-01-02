@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility
 
-2027-01-02. **IN PROGRESS /G0–G4 bounded offline re-encryption**.
+2027-01-02. **IN PROGRESS /G0–G5 source candidate / publication closure pending**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Prerequisite CORE006 TECHNICAL PASS,6 gates/
 29 AC, source3a7802628b54ec79a5114d68b3659c46db328775, complete report/readback commit
 `ecf5149728179d88ff71f89bc3677506db997ded` (step starting SHA).
@@ -59,9 +59,9 @@ duplicate registry and panic sanitation. No full suite/reviewer. gofmt/diff PASS
 | C007-AC-20 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
 | C007-AC-21 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
 | C007-AC-22 | PASS | G4 actual mixed/expired rekey, independent durable reservations, rollback/unknown/failure and retained dependencies |
-| C007-AC-23 | NOT_RUN | G1–G5 pending |
-| C007-AC-24 | NOT_RUN | G1–G5 pending |
-| C007-AC-25 | NOT_RUN | G1–G5 pending |
+| C007-AC-23 | PASS | G5 external public API example, actual compatibility matrix and integrated evidence |
+| C007-AC-24 | PASS | G5 external public API example, actual compatibility matrix and integrated evidence |
+| C007-AC-25 | PARTIAL | build/pins/complete report ready; final source/report publication closure follows |
 
 ## G1 — additive apply, immutable plans and generation-bound approval
 
@@ -329,3 +329,72 @@ exit0 PASS root0.983s/engine0.002s. Focused race result ниже. No full suite/
 no crypto certification/power/KMS/remote-retirement claim, accepted pins/ADR unchanged.
 
 Final CGO1 `go test -race . -run 'TestReencrypt|TestProtectedExternal|TestProtectedInvalidReservations' -count=1 -timeout 60s`: exit0 PASS2.427s.
+
+## G5 — integrated compatibility и step exit candidate
+
+G4 опубликован/readback `9bf74fdc88d3125053bb7577d862e9803d40d250`.
+Внешний package ioedb_test ExampleDatabase_PlanMigration компилирует и выполняет
+полный public workflow: source Create/Insert, read-only plan, explicit approval,
+exact-source backup/rehearsal, atomic apply, явный target Open/Bind/Get, durable
+reconciliation. Output `true Applied 2`; optional SDK не нужен. Самостоятельность
+root подтверждается actual package/module graph, не permanent replace/workspace.
+
+TestMigrationLedgerLegacyV1AndUnknownVersion квалифицирует предыдущую v1 wire form
+без новых optional key fields и fail-closed unknown version на FullVerify/Open.
+Disposable owned native fixture только для compatibility/corruption; production
+append-only API не даёт обновлять applied records. TestCoreRejectFoundationAndAtomicBootstrap
+подтверждает отказ от неявной FDN adoption/upgrade на действительном source format1.
+
+### Точная текущая матрица поддержки
+
+| Axis/path | Поддержка и evidence |
+| --- | --- |
+| Library/API | unpublished experimental candidate, не SemVer/release promise; public external examples PASS |
+| Engine | единственный pinned ncruces0.39.1 / SQLite3.55.0 / wasm6.9.35500; source ID сохранён из native diagnostic CORE006 |
+| System format | текущий4, base core/indexes/ttl capabilities; explicit migrations.v1 после первого apply, обычный Open без upgrade |
+| Historical formats1–3 | safe recognized metadata Inspect only; qualified migration/adoption path отсутствует, Root Open rejects |
+| Future/foreign/unknown capability/ledger | fail closed, без downgrade/repair/guess |
+| Catalog revision | positive, exact source bound, increment явным catalog commit; old fixed1 client не считается supported current writer |
+| Schema | Strict/Required actual contract; description informational; forward explicit stamping/typed transform, no same-version drift/downgrade |
+| Index | current typed descriptor v1, explicit native atomic rebuild/change, NOCASE/NUL/numeric preflight parity; description-only no physical rebuild |
+| Codec/validator | exact named/versioned executable registry + wire/parameters/capabilities; actual string->int codec transition PASS, no script download |
+| Migration | ≤16 distinct composed scopes /one atomic logical step, approved bounds default10000 rows/64MiB/5s plus resource limits; no hidden chunking/resumable/online mixed schema |
+| Sequence/outcome | app-controlled explicit plans, exact LastConfirmedPlan; rollback/commit/unknown + durable reconciliation, never auto replay |
+| Ledger | version1, strict native/metadata integrity,1024 entries/8MiB/64KiB entry, immutable history; previous v1 optional-field form accepted, unknown rejected |
+| Native/logical artifact | v1, exact-source full verify/copied rehearsal; complete whole-DB recovery only, explicit trusted fingerprint/digest/keys |
+| Protected | wire1 AES-256-GCM, preserved logical AAD/type/IDs; explicit bounded key-only re-encryption, external durable reservation, no automatic retirement |
+| Incompatible physical upgrade, rename/drop, new protected logical type/AAD | not inferred; unavailable modes reject, require separately qualified explicit contract/path; no public raw SQL |
+| Native target coverage | development Linux amd64; arm64 runtime NOT_RUN, QA003 still mandatory; full root/nested cross/race matrix QA001 |
+
+Pinned CGO0 combined relevant scope:
+`go test . ./internal/sqlite -run 'ExampleDatabase_(PlanMigration|Backup)|TestMigration|TestProvision|TestReencrypt|TestProtected|TestLogical|TestRestore|TestR1Verify|TestCoreRejectFoundation' -count=1 -timeout 60s`:
+exit0 PASS root1.208s/engine0.002s. `go build ./...`: exit0 PASS.
+`go list -m all`: root go.mod/go.sum/pins unchanged; only go-ioerrors mandatory IOFabric.
+Go directive1.26.0/toolchain1.27.5, ncruces0.39.1, wasm6.9.35500, julianday1.0.0,
+x-sys0.51.0, go-ioerrors0.1.1. Focused new compatibility/example race below.
+Не повторялись full suite, vet/mod/cross matrix или independent reviewer; QA001/002 и
+единственный S-G1 reviewer остаются обязательными. No FDN/PoC rerun, tags, releases,
+P1, infrastructure или upstream modification. Следующий разрешённый step CORE008
+только после final step report publication/readback.
+
+## Checkpoints/provenance
+
+| Gate | Published/readback SHA |
+| --- | --- |
+| G0 | 8ad71cef349f800ede46330d220b18930eacee4b |
+| G1 | 47baf27c3289309a976a92643ea288aee9df55f4 |
+| G2 | 3c7c783417c94613ccc09c8080bcb6834d111a2c |
+| Owner docs FF | 914d2136675c35075f0aa6bd0b8a0e3c89b14861 |
+| G3 | 6f63ff9466bf6a903d8d8465b627be60c42c5f31 |
+| G4 | 9bf74fdc88d3125053bb7577d862e9803d40d250 |
+| G5 source | exact SHA after atomic source publication, then docs-only closure |
+
+Root remains standalone. Trusted app pure callbacks/code equivalence and legacy/remote
+writer exclusion are application contracts, not sandbox/global IAM guarantees. Native
+sync assumptions local only; injected boundary fault != process crash != power loss.
+No physical storage/performance/release readiness claimed. Retained key dependencies
+outside supplied local objects remain unknown; Owner decides retirement/retention.
+Historical FDN/Sprint01/R1/CORE005/006 reports preserved; CORE006 scope-completeness
+correction explicitly recorded in G2 and final QA. Owner Acceptance PENDING AT SPRINT LEVEL.
+
+CGO1 `go test -race . -run 'TestMigrationLedgerLegacyV1AndUnknownVersion|ExampleDatabase_PlanMigration' -count=1 -timeout 60s`: exit0 PASS1.641s.

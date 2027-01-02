@@ -450,3 +450,12 @@ plan IDs mandatory for stages, unknown/off-host copies remain unknown; historica
 backup mentions are not proof a copy still exists. Always OwnerActionRequired and no
 automatic permission to delete keys. KeyProvider remains application-owned, context-
 bounded, immutable-versioned and independently durable across processes/clones/restore.
+
+CORE007 G5 external ExampleDatabase_PlanMigration is executable public API composition.
+Current support: format4/base or migrations.v1, positive catalog revision, explicit
+forward schema/index/codec steps, v1 native/logical artifacts and ledger, key-only
+wire1 rotation. Historical experimental1–3 have no qualified migration path. Unknown
+format/capability/ledger rejects. Pure callback implementation identity is app/version
+contract; metadata hash is not proof of arbitrary Go-code equivalence. Limits and
+complete compatibility/evidence matrix: docs/reports/EDB-CORE-007.md. Production/resource/
+native arm64/security/cold release qualification remains later gates, no release claim.
