@@ -1,6 +1,6 @@
 # EDB-SPRINT-002 — Production Capabilities & Functional QA
 
-Date: 2026-12-31. Status: **SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED**. Planned delivery batch of existing CORE-005–008 and QA-001–002; no new functional stage/ADR. This document does not grant execution authority. Prerequisite [EDB-SPRINT-001](EDB-SPRINT-001.md) completed technical PASS and Owner Accepted, actual accepted candidate and its documentation synchronized. Owner must explicitly launch Sprint 02 after that acceptance. FDN accepted; no FDN/PoC rerun. [Roadmap](../ROADMAP.md), [AGENTS.md](../../AGENTS.md), [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md).
+Date: 2026-12-31. Status: **SPECIFIED / NOT STARTED / LAUNCH NOT AUTHORIZED**. Planned delivery batch of existing CORE-005–008 and QA-001–002; no new functional stage/ADR. This document does not grant execution authority. Prerequisite [EDB-SPRINT-001](EDB-SPRINT-001.md) completed technical PASS (historical S-G1 FAIL corrected through [EDB-SPRINT-001-R1](EDB-SPRINT-001-R1.md)) and Owner Accepted, actual accepted candidate and its documentation synchronized. R1 authorization is not Sprint02 authorization. Owner must explicitly launch Sprint 02 after that acceptance. FDN accepted; no FDN/PoC rerun. [Roadmap](../ROADMAP.md), [AGENTS.md](../../AGENTS.md), [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md).
 
 ## 1. Goal
 

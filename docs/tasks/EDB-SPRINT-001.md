@@ -1,6 +1,6 @@
 # EDB-SPRINT-001 — Database Core & Storage
 
-Date: 2026-12-31. Status: **S-G1 FAIL / STOP / OWNER ACCEPTANCE PENDING**. Parent batch for existing CORE-001–004; no new functional stage or ADR. Scope approved by owner as the delivery organization; execution begins only on separate owner launch of this entire TZ. FDN-001 PASS / OWNER ACCEPTED; accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`, acceptance commit `401b8fa7b94de97a4cfdd3c5378bf8f1aedc503c`. Read current main, not a stale baseline. [FDN acceptance](EDB-FDN-001.md#5-owner-acceptance); [roadmap](../ROADMAP.md); [AGENTS.md](../../AGENTS.md); [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md); [ADR register](../architecture/ADR-REGISTER.md).
+Date: 2026-12-31. Status: **HISTORICAL S-G1 FAIL / R1 OWNER AUTHORIZED / NOT STARTED / OWNER ACCEPTANCE PENDING**. Parent batch for existing CORE-001–004; no new functional stage or ADR. Scope approved by owner as the delivery organization; execution begins only on separate owner launch of this entire TZ. FDN-001 PASS / OWNER ACCEPTED; accepted implementation commit `a354e734644b6d49ef373bad8285d31761acbe30`, acceptance commit `401b8fa7b94de97a4cfdd3c5378bf8f1aedc503c`. Read current main, not a stale baseline. [FDN acceptance](EDB-FDN-001.md#5-owner-acceptance); [roadmap](../ROADMAP.md); [AGENTS.md](../../AGENTS.md); [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md); [ADR register](../architecture/ADR-REGISTER.md).
 
 ## 1. Goal
 
@@ -55,3 +55,7 @@ Once separately authorized, Codex executes the entire Sprint 01 in order on curr
 Execution update 2026-12-31: Owner launched all of Sprint01; all 20 checkpoints and four separate reports published. One final regression matrix PASS; one independent cumulative review FAIL (2 HIGH / 2 MEDIUM mandatory OPEN). No source corrections after review. Earlier launch/progress text is historical. Owner Acceptance PENDING; STOP for separate Owner decision.
 
 Final matrix: 5 PASS / 3 FAIL subject to confirmed publication/readback; [review findings and evidence](../reports/EDB-SPRINT-001.md). No acceptance or next batch launch implied.
+
+## 8. Owner decision 2027-01-02 — R1
+
+Owner authorizes [EDB-SPRINT-001-R1](EDB-SPRINT-001-R1.md) only: G0–G5 / 18 AC, targeted correction R-01–04, one final full regression and one independent corrective-diff review. Original S-G1 FAIL, original five reports and original AC remain unchanged. R1 report reconciles nine reopened step AC and eight S01 AC on corrected candidate. Technical PASS and separate Owner Acceptance required before any next sprint authorization. Sprint02 / CORE-005 NOT STARTED / NOT AUTHORIZED. No automatic R2, FDN/PoC rerun, ADR/pin change or release.
