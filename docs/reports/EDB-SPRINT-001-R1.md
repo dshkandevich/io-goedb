@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Дата: 2027-01-02. **IN PROGRESS — G1 PASS**. Owner Acceptance **PENDING**.
+Дата: 2027-01-02. **IN PROGRESS — G2 PASS**. Owner Acceptance **PENDING**.
 SPRINT-002 / CORE-005 NOT STARTED / NOT AUTHORIZED. STOP после G5.
 Основное [ТЗ](../tasks/EDB-SPRINT-001-R1.md); исторический
 [FAIL](EDB-SPRINT-001.md) не переписывается. Scope только R-01–04, без изменения
@@ -45,9 +45,9 @@ intentionally failing commits не создаются. Fixtures synthetic/privat
 | R1-AC-03 | PASS | G1 TestR1Reentry/OtherScopedEntrypoints + retained Tx/bulk/focused race |
 | R1-AC-04 | PASS | G1 TestR1Reentry/OtherScopedEntrypoints + retained Tx/bulk/focused race |
 | R1-AC-05 | PASS | G1 TestR1Reentry/OtherScopedEntrypoints + retained Tx/bulk/focused race |
-| R1-AC-06 | NOT_RUN | G2 |
-| R1-AC-07 | NOT_RUN | G2 |
-| R1-AC-08 | NOT_RUN | G2 |
+| R1-AC-06 | PASS | G2 TestR1VerifyMetadata/ValidReopenAndBudget + retained Verify |
+| R1-AC-07 | PASS | G2 TestR1VerifyMetadata/ValidReopenAndBudget + retained Verify |
+| R1-AC-08 | PASS | G2 TestR1VerifyMetadata/ValidReopenAndBudget + retained Verify |
 | R1-AC-09 | NOT_RUN | G3 |
 | R1-AC-10 | NOT_RUN | G3 |
 | R1-AC-11 | NOT_RUN | G3 |
@@ -95,3 +95,34 @@ C002-AC-16 дополнен этими tests, retained poison/rollback/outcome/s
 - CGO0 `go test . -run 'TestR1Reentry|TestR1OtherScopedEntrypoints|TestTransactions|TestTransactionCrossDB|TestCASNoop|TestBulkSnapshot' -count=1 -timeout 30s`: exit0 PASS0.032s.
 - CGO1 `go test -race . -run 'TestR1Reentry|TestR1OtherScopedEntrypoints' -count=1 -timeout 60s`: exit0 PASS1.126s.
 - gofmt changed source/tests и diff check PASS. Полная suite/reviewer не запускались.
+
+## G2 — R-02 correction / PASS
+
+G1 published/readback `b9e2cb4f60e13cbaa30d4524d494713b7222fea8`.
+Внутренний engine.ValidateMetadata вызывает тот же readMetadata, что Open, на
+переданном snapshot connection Verify. Проверяет app/user/format, exact metadata DDL,
+singleton, UUIDv7, capabilities/creator/revision/description; actual identity/generation/
+format/capabilities сравниваются с bound handle. Никакого reopen/new connection/cache-only
+validation/repair. Root public API и storage format не менялись.
+DatabaseMetadata отдельный PASS/FAIL с символическими safe details. При провале
+ранней metadata/catalog validation TTL теперь NOT_CHECKED, не ложный PASS.
+
+TestR1VerifyMetadata: 15 isolated cases × обе modes (30), missing singleton,
+malformed database/generation UUID, different valid database/generation UUID,
+app/user/format mismatch/unsupported, coherent previous format, missing/invalid/unknown
+capabilities, exact DDL drift; main+WAL bytes до/после неизменны. Valid fresh/reopened
+Quick/Full PASS и explicit record-budget non-PASS сохранены; retained actual payload
+negative/no-repair fixture PASS. Контракты C003-AC-13/14/15 подтверждены дополнительно.
+R-02 HIGH implementation/test closure, окончательно после G5 reviewer.
+
+Pinned CGO0:
+- `go test . ./internal/sqlite -run 'TestR1Verify|TestVerifyActualRecords|TestCoreCatalogDrift|TestInspect|TestCreateOpenLifecycle' -count=1 -timeout 30s`: exit0 PASS root0.121s/engine0.014s.
+- После усиления no-write check main+WAL и coherent-format cases: `go test . -run 'TestR1Verify|TestVerifyActualRecords' -count=1 -timeout 30s`: exit0 PASS0.100s.
+- gofmt/diff PASS; no full suite/reviewer. Snapshot scope проверен call graph:
+единственный engine.Read callback содержит metadata/native/catalog/record checks.
+
+G2 publication preflight обнаружил параллельный owner docs-only commit
+`f61468f` (developer guide R1 authorization sync), не пересекающий staged G2.
+До commit публикация остановлена, diff проверен; FF включил его с сохранением
+собственных staged changes, без stash/reset/rebase/force. Source candidate baseline
+не изменился; exact owner SHA ниже в provenance G5.

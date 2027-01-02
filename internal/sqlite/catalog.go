@@ -103,3 +103,17 @@ func readMetadata(c *sqlite3.Conn) (m Metadata, err error) {
 
 	return m, nil
 }
+
+// ValidateMetadata checks current metadata with Open's validator on the caller's
+// managed verification snapshot, then fences it against this handle's identity.
+// It never reopens, repairs or substitutes cached metadata for the actual read.
+func (d *DB) ValidateMetadata(c *sqlite3.Conn) error {
+	actual, err := readMetadata(c)
+	if err != nil {
+		return err
+	}
+	if actual.DatabaseID != d.meta.DatabaseID || actual.GenerationID != d.meta.GenerationID || actual.FormatVersion != d.meta.FormatVersion || actual.RequiredCapabilities != d.meta.RequiredCapabilities {
+		return fail("EDB_METADATA_MISMATCH")
+	}
+	return nil
+}

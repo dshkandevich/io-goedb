@@ -34,7 +34,13 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 	if e := rejectReentry(ctx, d); e != nil {
 		return out, e
 	}
+	catalogOK := false
 	e := d.engine.Read(ctx, func(c *sqlite3.Conn) error {
+		if e := d.engine.ValidateMetadata(c); e != nil {
+			out.Checks = append(out.Checks, CheckResult{"DatabaseMetadata", "FAIL", "format/capabilities/identity validation"})
+			return nil
+		}
+		out.Checks = append(out.Checks, CheckResult{"DatabaseMetadata", "PASS", "actual metadata and bound identity in snapshot"})
 		pragma := "quick_check"
 		if mode == FullVerify {
 			pragma = "integrity_check"
@@ -69,6 +75,7 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 			out.Checks = append(out.Checks, CheckResult{"Catalog", "FAIL", "physical/catalog disagreement"})
 			return nil
 		}
+		catalogOK = true
 		out.Checks = append(out.Checks, CheckResult{"Catalog", "PASS", "descriptors/identity/table/index definitions"})
 		for key, b := range actual {
 			desc, e := bindDescriptor(b.Def.Schema, d.registry, nil)
@@ -127,7 +134,11 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 	if e != nil {
 		return out, e
 	}
-	out.Checks = append(out.Checks, CheckResult{"TTL", "PASS", "policy/system index; Full also validates record envelope"}, CheckResult{"ProtectedKeys", "NOT_CHECKED", "CORE-005 deferred"})
+	ttl := CheckResult{"TTL", "NOT_CHECKED", "metadata/catalog validation incomplete"}
+	if catalogOK {
+		ttl = CheckResult{"TTL", "PASS", "policy/system index; Full also validates record envelope"}
+	}
+	out.Checks = append(out.Checks, ttl, CheckResult{"ProtectedKeys", "NOT_CHECKED", "CORE-005 deferred"})
 	out.Passed = true
 	for _, c := range out.Checks {
 		if c.Status == "FAIL" || mode == FullVerify && c.Name == "Records" && c.Status != "PASS" {
