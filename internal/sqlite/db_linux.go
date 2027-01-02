@@ -34,6 +34,7 @@ const (
 
 type DB struct {
 	recoveryFence                 *ownership
+	borrowedOwnership             bool
 	maintenance, readOnly         bool
 	resources                     Resources
 	coreResources                 bool
@@ -521,7 +522,9 @@ func (d *DB) Close(ctx context.Context) error {
 		e = d.recoveryFence.release()
 		d.recoveryFence = nil
 	}
-	if ce := d.owner.release(); e == nil {
+	if d.borrowedOwnership {
+		d.owner.retained = nil
+	} else if ce := d.owner.release(); e == nil {
 		e = ce
 	}
 	d.mu.Lock()

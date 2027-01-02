@@ -348,3 +348,17 @@ subsequent reopen of the restored database. Never remove source.fenced, pending/
 markers or original lock to force Open; incomplete/ambiguous state requires explicit
 reconciliation. Current recovery protocol clients only; no legacy-binary or remote
 exclusion guarantee. Ordinary immutable backup Open is always rejected.
+
+CORE006 G3 local layout: stable `owner.lock`, active `database.edb`/WAL/SHM;
+`replace-<plan UUID>.json` + `replace.pending` durable journal;
+`.edb-retained-<plan UUID>/` artifact-marked intact old files;
+`.edb-replace-<plan UUID>.incomplete` verified same-parent candidate;
+`recovery.ready` completed generation identity. `PlanReplacement`/`ApproveReplacement`/
+`ReplaceOffline` require stopped owner, exact trusted rehearsed snapshot and explicit
+loss acknowledgement. On interruption: `InspectRecovery`, `LoadReplacementPlan` using
+the trusted artifact, same application reconciliation acknowledgement, then explicit
+`ReconcileReplacement`; never remove markers, change lock inode, mix retained WAL or
+fall back automatically. Completed ready state reopens normally. Prior recovery-chain
+replacement is explicitly unavailable; absent source cannot be reset via recovery.
+All retained storage consumes caller-managed disk; no automatic deletion/retention.
+Durability assumes supported local FS + truthful sync; no remote/power/RPO/RTO promise.

@@ -91,6 +91,9 @@ func (d *Database) artifactOptions() Options {
 }
 
 func openCaptured(ctx context.Context, path string, o Options) (*Database, error) {
+	return openCapturedOwned(ctx, path, o, nil)
+}
+func openCapturedOwned(ctx context.Context, path string, o Options, owned *engine.ArtifactDirectory) (*Database, error) {
 	o, e := normalizeOptions(o)
 	if e != nil {
 		return nil, e
@@ -101,7 +104,12 @@ func openCaptured(ctx context.Context, path string, o Options) (*Database, error
 		return nil, e
 	}
 	o.Manifest = m
-	eng, e := engine.OpenSnapshot(ctx, path, o.engineOptions())
+	var eng *engine.DB
+	if owned == nil {
+		eng, e = engine.OpenSnapshot(ctx, path, o.engineOptions())
+	} else {
+		eng, e = engine.OpenOwnedSnapshot(ctx, owned, o.engineOptions())
+	}
 	if e != nil {
 		return nil, e
 	}

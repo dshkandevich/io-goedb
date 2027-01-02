@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery
 
-2027-01-02. **IN PROGRESS — G0–G2 capture, trust, rehearsal and fenced new-path restore**.
+2027-01-02. **IN PROGRESS — G0–G3 native backup and controlled recovery**.
 Owner Acceptance PENDING AT SPRINT LEVEL. No full recovery/P0/release claim.
 Prerequisite CORE005 TECHNICAL PASS,24 AC, published/readback
 `87a9cb725392809c3ba551405b6cc2d066f1cd30` (step starting SHA).
@@ -69,11 +69,11 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-13 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
 | C006-AC-14 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
 | C006-AC-15 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
-| C006-AC-16 | NOT_RUN | G3 pending |
-| C006-AC-17 | NOT_RUN | G3 pending |
-| C006-AC-18 | NOT_RUN | G3 pending |
-| C006-AC-19 | NOT_RUN | G3 pending |
-| C006-AC-20 | NOT_RUN | G3 pending |
+| C006-AC-16 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
+| C006-AC-17 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
+| C006-AC-18 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
+| C006-AC-19 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
+| C006-AC-20 | PASS | G3 journal boundaries/reload/reconcile, intact retained evidence and stable lock |
 | C006-AC-21 | NOT_RUN | G4 pending |
 | C006-AC-22 | NOT_RUN | G4 pending |
 | C006-AC-23 | NOT_RUN | G4 pending |
@@ -158,3 +158,51 @@ rejects changed source before destination publication. No process/power crash cl
 
 Pinned CGO0 `go test . ./internal/sqlite -run 'TestRestore|TestBackup|TestVerifyBackup|TestVerifyProtectedBackup|TestSnapshot|TestCloseDrain' -count=1 -timeout 45s`: exit0 PASS root0.178s/engine0.018s.
 CGO1 `go test -race . ./internal/sqlite -run 'TestRestore|TestBackupConcurrent|TestCloseDrain' -count=1 -timeout 60s`: exit0 PASS root1.726s/engine1.023s. No full suite/reviewer.
+
+## G3 — journaled offline replacement and explicit recovery inspection
+
+G2 published/readback `8488e8d4482e07d47d51e7a6acefa1913bf585ce`.
+PlanReplacement/ApproveReplacement bind exact stopped original byte state, trusted
+rehearsed BackupID/digest, current or explicitly caller-trusted last-known identity,
+fresh generation and application loss/reconciliation acknowledgement. Healthy source
+full-verified under borrowed read-only lifecycle; unverified/corrupt source requires
+explicit RetainUnverifiedEvidence/LastKnown and every original data byte retained.
+No inferred identity from corruption. Missing state is InspectRecovery MissingUnavailable,
+not recreated/adopted; unsupported source/recovery chain fails typed unavailable.
+
+Private same-FS staging is fully verified with fresh generation before destructive
+movement. Retained archive is artifact-marked, never normal writable Open. Stable
+original root and owner.lock inode survive. Durable bounded replace-UUID.json and
+replace.pending written/synced before any old WAL/SHM/main move. Each no-replace move
+syncs both directories. Old data files move to intact retained archive before new
+main is installed. No old sidecar/new generation mixing; original pending denies
+normal Open throughout cutover. Full candidate verification borrows original held
+ownership; it drains native resources without releasing kernel lock. Native cleanup
+uncertainty retains original fence. Then durable recovery.ready, pending removal,
+sync, and ordinary managed activation; no auto fallback/rebuild/reset/salvage.
+
+ReconcileReplacement resumes only identical plan/artifact/approval/generation; no
+second generation mutation or arbitrary snapshot selection. LoadReplacementPlan
+reconstructs exact bounded durable plan after discarding all in-memory plan state,
+requires newly supplied trusted/rehearsed artifact/external contract and explicit
+approval matching persisted reconciliation ID. InspectRecovery distinguishes pending,
+fenced, ready, missing and corrupt/unverifiable states, never repairs them. Ordinary
+SQLite WAL recovery code remains unchanged. Prior recovery-chain replacement is
+currently rejected explicitly; no distributed/legacy writer exclusion guarantee.
+
+Permanent TestReplacementJournalBoundariesAndReconcile injects interruptions after
+pending, each retained WAL/SHM/main phase, installation, verification-before-ready.
+Actual files/reopen: normal Open denied pending, inspect reports exact marker,
+in-memory plan discarded/reloaded, explicit reconcile returns expected snapshot,
+retained original bytes exact, retained archive Open denied, normal target reopen
+works with fresh generation, same original owner.lock inode. Active original and
+unapproved replacement denied before mutation. TestReplacementCorruptRetentionAndMissingUnavailable
+retains deliberately damaged main/WAL, refuses absent last-known approval and missing
+state reset. Initial test fixture tried to change immutable Name and damaged main
+while valid WAL still recovered effective state; corrected fixture changes mutable
+Value and damages both owned synthetic main/WAL. No implementation guard relaxed.
+
+Pinned CGO0 `go test . ./internal/sqlite -run 'TestReplacement|TestRestore|TestBackup|TestVerifyBackup|TestSnapshot|TestCloseDrain' -count=1 -timeout 45s`: exit0 PASS root0.370s/engine0.017s.
+CGO1 `go test -race . ./internal/sqlite -run 'TestReplacement|TestRestore|TestCloseDrain' -count=1 -timeout 60s`: exit0 PASS root3.697s/engine1.020s.
+No full suite/reviewer. These are injected boundary interruptions + real file/reopen
+checks; child-process SIGKILL matrix belongs QA002, physical power not qualified.

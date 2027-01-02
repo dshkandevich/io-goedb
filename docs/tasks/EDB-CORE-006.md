@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery (Sprint 02 / step 02.2)
 
-Date: 2026-12-31. Status: **IN PROGRESS / G2 FENCED NEW-PATH RESTORE**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **IN PROGRESS / G3 OFFLINE REPLACEMENT**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-005 technical PASS with report. Implement complete native root local backup/recovery APIs independent of scheduler or external storage: consistent capture, immutable publication, trust/verification, isolated restore, controlled offline replacement, logical portable export/import and identified recovery.

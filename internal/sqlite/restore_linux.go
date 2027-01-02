@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"syscall"
 
@@ -92,6 +93,12 @@ func readRecoveryMarker(o *ownership, name string) (RecoveryMarker, bool, error)
 			return m, true, fail("EDB_RECOVERY_MARKER")
 		}
 	}
+	if tok, e := shape.Token(); e != nil || tok != json.Delim('}') {
+		return m, true, fail("EDB_RECOVERY_MARKER")
+	}
+	if _, e := shape.Token(); e != io.EOF {
+		return m, true, fail("EDB_RECOVERY_MARKER")
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&m) != nil || m.Version != 1 || !m.DatabaseID.Valid() || !m.TargetGeneration.Valid() || !m.SourceGeneration.Valid() || m.TargetGeneration == m.SourceGeneration || !validRecoveryUUID(m.Plan) || !validRecoveryUUID(m.Approval) || !validRecoveryUUID(m.Artifact) || !filepath.IsAbs(m.SourcePath) || filepath.Clean(m.SourcePath) != m.SourcePath || !filepath.IsAbs(m.TargetPath) || filepath.Clean(m.TargetPath) != m.TargetPath {
@@ -110,6 +117,12 @@ func recoveryOpenFence(ctx context.Context, path string, o *ownership) (*ownersh
 		}
 		return nil, fail("EDB_RECOVERY_FENCED")
 	}
+	if _, present, e := readRecoveryMarker(o, "replace.pending"); e != nil || present {
+		if e != nil {
+			return nil, e
+		}
+		return nil, fail("EDB_RECOVERY_PENDING")
+	}
 	if _, present, e := readRecoveryMarker(o, "restore.pending"); e != nil || present {
 		if e != nil {
 			return nil, e
@@ -119,6 +132,12 @@ func recoveryOpenFence(ctx context.Context, path string, o *ownership) (*ownersh
 	m, present, e := readRecoveryMarker(o, "recovery.ready")
 	if e != nil || !present {
 		return nil, e
+	}
+	if m.Kind == "offline-replacement" {
+		if m.SourcePath != path || m.TargetPath != path {
+			return nil, fail("EDB_RECOVERY_MARKER")
+		}
+		return nil, nil
 	}
 	if m.Kind != "new-path" || m.TargetPath != path || m.SourcePath == path || !filepath.IsAbs(m.SourcePath) || filepath.Clean(m.SourcePath) != m.SourcePath {
 		return nil, fail("EDB_RECOVERY_MARKER")

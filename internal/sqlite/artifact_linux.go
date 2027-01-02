@@ -103,7 +103,19 @@ func PublishArtifactBoundary(stage, target string, afterRename func() error) (bo
 
 // OpenSnapshot is an internal read-only managed handle for a standalone immutable
 // captured file. It cannot admit writes, including accidental internal write calls.
-func OpenSnapshot(ctx context.Context, path string, o Options) (_ *DB, retErr error) {
+func OpenSnapshot(ctx context.Context, path string, o Options) (*DB, error) {
+	return openSnapshot(ctx, path, o, nil)
+}
+
+// OpenOwnedSnapshot borrows a held recovery fence; Close drains native resources
+// without releasing or replacing the caller's original lock.
+func OpenOwnedSnapshot(ctx context.Context, a *ArtifactDirectory, o Options) (*DB, error) {
+	if a == nil || a.owner == nil || a.owner.dir == nil || a.owner.retained != nil {
+		return nil, fail("EDB_OWNED")
+	}
+	return openSnapshot(ctx, "", o, a.owner)
+}
+func openSnapshot(ctx context.Context, path string, o Options, borrowed *ownership) (_ *DB, retErr error) {
 	resources, e := NormalizeResources(o.Resources)
 	o.Resources = resources
 	if e != nil {
@@ -112,14 +124,19 @@ func OpenSnapshot(ctx context.Context, path string, o Options) (_ *DB, retErr er
 	if o.Format < 1 || o.Format > 4 || o.Format >= 2 && o.Validate == nil {
 		return nil, fail("EDB_INVALID_OPTIONS")
 	}
-	owner, e := own(path, false)
-	if e != nil {
-		return nil, e
+	owner := borrowed
+	if owner == nil {
+		owner, e = own(path, false)
+		if e != nil {
+			return nil, e
+		}
 	}
-	d := &DB{owner: owner, readOnly: true, resources: o.Resources, coreResources: true, pending: make(chan struct{}, o.Resources.Pending), readerStarted: make(map[*sqlite3.Conn]time.Time), writer: make(chan *sqlite3.Conn, 1), readers: make(chan *sqlite3.Conn, 1), stopping: make(chan struct{}), drained: make(chan struct{}), closing: make(chan struct{}, 1)}
+	d := &DB{owner: owner, borrowedOwnership: borrowed != nil, readOnly: true, resources: o.Resources, coreResources: true, pending: make(chan struct{}, o.Resources.Pending), readerStarted: make(map[*sqlite3.Conn]time.Time), writer: make(chan *sqlite3.Conn, 1), readers: make(chan *sqlite3.Conn, 1), stopping: make(chan struct{}), drained: make(chan struct{}), closing: make(chan struct{}, 1)}
 	probe, e := privateFile(owner.dir, "database.edb", syscall.O_RDONLY)
 	if e != nil {
-		owner.release()
+		if borrowed == nil {
+			owner.release()
+		}
 		return nil, e
 	}
 	probe.Close()
@@ -132,7 +149,11 @@ func OpenSnapshot(ctx context.Context, path string, o Options) (_ *DB, retErr er
 					return
 				}
 			}
-			_ = owner.release()
+			if borrowed == nil {
+				_ = owner.release()
+			} else {
+				owner.retained = nil
+			}
 		}
 	}()
 	c, e := sqlite3.OpenFlags(fmt.Sprintf("/proc/self/fd/%d/database.edb", owner.dir.Fd()), sqlite3.OPEN_READONLY)
