@@ -386,3 +386,11 @@ and adopting fence. No blind retry or source revival. Plans/inspection have10s c
 bound and source-file byte cap before native integrity traversal. Actual filesystem
 sync/cleanup is not a hard physical latency guarantee. Root external-package backup
 example is executable and standalone. Full root/nested/race/fault matrix remains QA.
+
+CORE007 G0: `DiffManifest` reads authoritative catalog and classifies explicit additive,
+version/schema/index/codec/destructive/description changes with current IDs/paths.
+It never becomes an executable plan or infers rename/drop. Strict/Required match Open
+semantics. `RegisterTransform[S,T]` + `NewMigrationRegistry` binds declared pure callback
+to source/target schema/name/version/canonical parameters; caller must ensure bounded
+pure deterministic code, no external IO. Candidate supports current format4; historical
+experimental1–3 have no qualified migration path, no silent upgrade/downgrade.

@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility (Sprint 02 / step 02.3)
 
-Date: 2026-12-31. Status: **OWNER AUTHORIZED WITHIN ORDERED SPRINT02 BATCH / NOT STARTED**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **IN PROGRESS /G0 COMPATIBILITY AND TRANSFORMS**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite CORE-006 technical PASS with report. Implement explicit bounded reconciliation of desired manifest vs authoritative actual catalog, controlled additive provisioning, planned atomic migrations and bounded offline protected re-encryption using verified recovery artifact.
