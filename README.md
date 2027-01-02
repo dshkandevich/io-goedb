@@ -31,3 +31,6 @@ Four unresolved mandatory findings (2 HIGH, 2 MEDIUM): Tx reentry, Verify metada
 bulk preparation budgets and NUL prefix/suffix semantics. See the
 [final cumulative report](docs/reports/EDB-SPRINT-001.md). Next: [EDB-SPRINT-001-R1 targeted correction](docs/tasks/EDB-SPRINT-001-R1.md) (G0–G5 / 18 AC), authorized 2027-01-02; findings remain OPEN until verified. **Sprint02 / CORE-005,
 releases/tags and P1 not authorized.**
+
+R1 execution: G0 baseline/reproduction PASS, R-01–04 still OPEN; see
+[current corrective evidence](docs/reports/EDB-SPRINT-001-R1.md). Owner Acceptance PENDING.
