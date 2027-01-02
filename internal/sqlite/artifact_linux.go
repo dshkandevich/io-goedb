@@ -30,8 +30,20 @@ func OpenArtifactDirectory(path string) (*ArtifactDirectory, error) {
 	}
 	return &ArtifactDirectory{o}, nil
 }
-func (a *ArtifactDirectory) Close() error { return a.owner.release() }
-func (a *ArtifactDirectory) Sync() error  { return safeError(a.owner.dir.Sync()) }
+func (a *ArtifactDirectory) Close() error {
+	if a.owner == nil || a.owner.dir == nil {
+		return nil
+	}
+	if a.owner.retained != nil {
+		return fail("EDB_CLEANUP_UNCERTAIN")
+	}
+	err := a.owner.protectSidecars()
+	if ce := a.owner.release(); err == nil {
+		err = ce
+	}
+	return err
+}
+func (a *ArtifactDirectory) Sync() error { return safeError(a.owner.dir.Sync()) }
 func (a *ArtifactDirectory) CreateFile(name string) (*os.File, error) {
 	if filepath.Base(name) != name {
 		return nil, fail("EDB_UNSAFE_PATH")
@@ -144,6 +156,9 @@ func OpenSnapshot(ctx context.Context, path string, o Options) (_ *DB, retErr er
 	if e = d.roleConfigure(c, true); e != nil {
 		return nil, safeError(e)
 	}
+	if e = owner.protectSidecars(); e != nil {
+		return nil, e
+	}
 	c.SetInterrupt(context.Background())
 	d.readers <- c
 	return d, nil
@@ -176,4 +191,12 @@ func MarkSnapshot(path, artifactID string) error {
 		return safeError(ce)
 	}
 	return safeError(o.dir.Sync())
+}
+
+func (a *ArtifactDirectory) AvailableBytes() (uint64, error) {
+	var fs syscall.Statfs_t
+	if e := syscall.Fstatfs(int(a.owner.dir.Fd()), &fs); e != nil {
+		return 0, safeError(e)
+	}
+	return uint64(fs.Bavail) * uint64(fs.Bsize), nil
 }

@@ -338,3 +338,13 @@ scope never recovery-ready. RehearseBackup copies into a fresh private artifact-
 workspace and validates actual copied rows; it does not activate a writable database.
 Do not overwrite/replay published-unknown: reconcile exact ID/digest with VerifyBackup.
 Rehearsal workspaces are retained owned evidence, not automatically deleted targets.
+
+CORE006 G2: `PlanRestore` requires a stopped locally owned original and trusted
+`RehearseBackup` proof. `ApproveRestore` explicitly records application reconciliation,
+other/legacy/remote writer exclusion and accepted snapshot loss. `RestoreToNewPath`
+returns a Ready handle only after fresh generation/full verification/durable fencing.
+The original directory and owner.lock must remain accessible for the lifetime and
+subsequent reopen of the restored database. Never remove source.fenced, pending/ready
+markers or original lock to force Open; incomplete/ambiguous state requires explicit
+reconciliation. Current recovery protocol clients only; no legacy-binary or remote
+exclusion guarantee. Ordinary immutable backup Open is always rejected.

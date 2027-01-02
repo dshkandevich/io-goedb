@@ -1,6 +1,6 @@
 # EDB-CORE-006 — Native Backup, Restore, Logical Transfer & Recovery
 
-2027-01-02. **IN PROGRESS — G0/G1 capture, trust and rehearsal**.
+2027-01-02. **IN PROGRESS — G0–G2 capture, trust, rehearsal and fenced new-path restore**.
 Owner Acceptance PENDING AT SPRINT LEVEL. No full recovery/P0/release claim.
 Prerequisite CORE005 TECHNICAL PASS,24 AC, published/readback
 `87a9cb725392809c3ba551405b6cc2d066f1cd30` (step starting SHA).
@@ -64,11 +64,11 @@ stubs. G0 captures safe coherent slice; AC01/05 final reconciliation follow G1+.
 | C006-AC-08 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
 | C006-AC-09 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
 | C006-AC-10 | PASS | G1 trusted digest/identity, actual full records/keys and copied read-only rehearsal negative tests |
-| C006-AC-11 | NOT_RUN | G2 pending |
-| C006-AC-12 | NOT_RUN | G2 pending |
-| C006-AC-13 | NOT_RUN | G2 pending |
-| C006-AC-14 | NOT_RUN | G2 pending |
-| C006-AC-15 | NOT_RUN | G2 pending |
+| C006-AC-11 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
+| C006-AC-12 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
+| C006-AC-13 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
+| C006-AC-14 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
+| C006-AC-15 | PASS | G2 actual restore/reopen, stable source lock, generation/TTL/external budget negatives |
 | C006-AC-16 | NOT_RUN | G3 pending |
 | C006-AC-17 | NOT_RUN | G3 pending |
 | C006-AC-18 | NOT_RUN | G3 pending |
@@ -117,3 +117,44 @@ Pinned CGO0 `go test . -run 'TestBackup|TestVerifyBackup|TestVerifyProtectedBack
 gofmt/diff PASS; no full suite/reviewer. No actual FS/power failure claim; injected
 publication acknowledgement seam and private filesystem state explicitly distinguished.
 Restore activation/replacement/logical APIs remain G2–G5, step not yet PASS.
+
+## G2 — isolated restore, explicit approval and source fencing
+
+G1 published/readback `1cf18fb5604095cdc750eb10db178d399662fae1`.
+PlanRestore binds exact stopped source metadata/main+WAL digest, trusted rehearsed
+BackupID/manifest, external manifest, destination, unique plan and fresh generation.
+ApproveRestore requires application reconciliation ID, acknowledgement of snapshot
+loss and exclusion of other/legacy/remote writers. This is explicit application
+responsibility, not distributed fencing or IAM. Locally cooperating current clients
+use stable original owner.lock (never replaced/unlinked), durable source.fenced and
+retained kernel ownership across target activation/Close. Target normal reopen must
+reacquire original fence and validate matching durable identities/generation. Original
+normal Open remains denied even after target Close; no simultaneous local writers.
+
+Fresh private same-parent stage: restore.pending, immutable copied main, SQLite
+transaction to persist fresh generation, checkpoint/sync, actual full read-only
+contract/records/keys verification; durable recovery.ready and original fence before
+pending removal, no-replace publication then managed writable Open. Failed stages
+retained, never writable Ready; no automatic original revival or generation replay.
+Ready generation checked read-only before writable connection. Owner transfer explicit:
+failed startup with uncertain native cleanup keeps both ownership roots retained.
+Original/backup data bytes unchanged, source marker changes are fencing metadata.
+Source unavailable/corrupt or existing/alias destination fails closed (G3 adds explicit
+inspection/replacement). Identity/timestamps/absolute expiry preserved, stale CAS/cursor/
+handle rejected even on unchanged record; no protected plaintext conversion or external
+reservation reset. Historical expired ciphertext authenticated before activation.
+
+First targeted run failed EDB_UNSAFE_PATH after staging verification: upstream read-only
+open created WAL/SHM with process umask permissions. Tightened only owned runtime
+sidecars at snapshot open/close, retaining existing strict path guard. Re-run PASS.
+Marker parser rejects duplicate/unknown fields and invalid UUID/path/generation.
+
+Persistent TestRestoreNewPathFencingGenerationAndReadback proves actual data, IDs,
+timestamps, old CAS/cursor/handle denial, original refusal while active/after Close,
+normal target reopen, byte-preserved source and same owner.lock inode.
+TestRestorePlanStaleDataAndExpiredProtected proves absolute TTL invisibility and
+external durable seal budget continuity across recovery; TestRestoreRejectsStalePlanBeforeStaging
+rejects changed source before destination publication. No process/power crash claim.
+
+Pinned CGO0 `go test . ./internal/sqlite -run 'TestRestore|TestBackup|TestVerifyBackup|TestVerifyProtectedBackup|TestSnapshot|TestCloseDrain' -count=1 -timeout 45s`: exit0 PASS root0.178s/engine0.018s.
+CGO1 `go test -race . ./internal/sqlite -run 'TestRestore|TestBackupConcurrent|TestCloseDrain' -count=1 -timeout 60s`: exit0 PASS root1.726s/engine1.023s. No full suite/reviewer.

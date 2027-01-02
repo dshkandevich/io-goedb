@@ -33,6 +33,7 @@ const (
 )
 
 type DB struct {
+	recoveryFence                 *ownership
 	maintenance, readOnly         bool
 	resources                     Resources
 	coreResources                 bool
@@ -109,6 +110,9 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 			if e := owner.protectSidecars(); e != nil {
 				retErr = e
 			}
+			if d.recoveryFence != nil {
+				d.recoveryFence.release()
+			}
 			owner.release()
 		}
 	}()
@@ -120,6 +124,12 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		}
 		if !errors.Is(err, syscall.ENOENT) {
 			return nil, err
+		}
+	}
+	if !create {
+		d.recoveryFence, e = recoveryOpenFence(ctx, path, owner)
+		if e != nil {
+			return nil, e
 		}
 	}
 	flags := syscall.O_RDWR
@@ -147,6 +157,9 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 		m, err := readMetadata(c)
 		if err != nil {
 			return nil, safeError(err)
+		}
+		if e = validateRecoveryMetadata(owner, m, path); e != nil {
+			return nil, e
 		}
 		if m.FormatVersion != o.Format {
 			return nil, fail("EDB_UNSUPPORTED_FORMAT")
@@ -500,7 +513,17 @@ func (d *DB) Close(ctx context.Context) error {
 			d.conns[i] = nil
 		}
 	}
-	e := d.owner.release()
+	if e := d.owner.protectSidecars(); e != nil {
+		return e
+	}
+	var e error
+	if d.recoveryFence != nil {
+		e = d.recoveryFence.release()
+		d.recoveryFence = nil
+	}
+	if ce := d.owner.release(); e == nil {
+		e = ce
+	}
 	d.mu.Lock()
 	d.closed = true
 	d.mu.Unlock()
