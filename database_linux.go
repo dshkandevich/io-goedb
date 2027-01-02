@@ -28,6 +28,7 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
+	backupFault     func(string) error // bounded test-only phase fault seam; never a public callback
 	keys            keyPolicyState
 	cleanup         cleanupState
 	cleanupOptions  CleanupOptions

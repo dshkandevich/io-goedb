@@ -1,6 +1,6 @@
 # EDB-SPRINT-002 — Production Capabilities & Functional QA
 
-Date: 2026-12-31. Status: **IN PROGRESS / CORE-005 PASS**. Approved delivery batch of existing CORE-005–008 and QA-001–002; no new functional stage/ADR. Owner explicitly granted execution authority on 2027-01-02 (section 8). Prerequisite [EDB-SPRINT-001](EDB-SPRINT-001.md) completed technical PASS (historical S-G1 FAIL corrected through [EDB-SPRINT-001-R1](EDB-SPRINT-001-R1.md)) and Owner Accepted, actual accepted candidate and its documentation synchronized. Sprint01/R1 accepted on corrected source `80030c14d135359d5eac0d339f6ab3e445acf563` (evidence commit `702ef692c919faf66d229fa0f237040a906997c2`); separate owner launch granted below. FDN accepted; no FDN/PoC rerun. [Roadmap](../ROADMAP.md), [AGENTS.md](../../AGENTS.md), [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md).
+Date: 2026-12-31. Status: **IN PROGRESS / CORE-006 G0**. Approved delivery batch of existing CORE-005–008 and QA-001–002; no new functional stage/ADR. Owner explicitly granted execution authority on 2027-01-02 (section 8). Prerequisite [EDB-SPRINT-001](EDB-SPRINT-001.md) completed technical PASS (historical S-G1 FAIL corrected through [EDB-SPRINT-001-R1](EDB-SPRINT-001-R1.md)) and Owner Accepted, actual accepted candidate and its documentation synchronized. Sprint01/R1 accepted on corrected source `80030c14d135359d5eac0d339f6ab3e445acf563` (evidence commit `702ef692c919faf66d229fa0f237040a906997c2`); separate owner launch granted below. FDN accepted; no FDN/PoC rerun. [Roadmap](../ROADMAP.md), [AGENTS.md](../../AGENTS.md), [Foundation](../architecture/EDB-FOUNDATION-DESIGN.md), [ADR Register](../architecture/ADR-REGISTER.md).
 
 ## 1. Goal
 
@@ -59,4 +59,4 @@ Once Sprint 01 is accepted AND owner separately launches Sprint 02, execute all 
 
 Start on synchronized main containing [Sprint01 acceptance](EDB-SPRINT-001.md#10-owner-acceptance); accepted source and evidence commit above. No new implementation in the authorization commit. Preserve original Sprint01 and R1 reports.
 
-Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC TECHNICAL PASS; next CORE-006 after confirmed publication. [Evidence](../reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.
+Sprint02 execution 2027-01-02: CORE-005 G0–G4 /24 AC published PASS; CORE-006 G0 capture in progress. [Evidence](../reports/EDB-CORE-005.md). Owner Acceptance PENDING AT SPRINT LEVEL.

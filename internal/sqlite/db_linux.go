@@ -33,6 +33,7 @@ const (
 )
 
 type DB struct {
+	maintenance, readOnly         bool
 	resources                     Resources
 	coreResources                 bool
 	pending                       chan struct{}
@@ -111,6 +112,16 @@ func start(ctx context.Context, path string, o Options, create bool) (_ *DB, ret
 			owner.release()
 		}
 	}()
+	if !create {
+		marker, err := privateFile(owner.dir, "artifact.marker", syscall.O_RDONLY)
+		if err == nil {
+			marker.Close()
+			return nil, fail("EDB_ARTIFACT_NOT_DATABASE")
+		}
+		if !errors.Is(err, syscall.ENOENT) {
+			return nil, err
+		}
+	}
 	flags := syscall.O_RDWR
 	if create {
 		flags |= syscall.O_CREAT | syscall.O_EXCL
@@ -292,6 +303,14 @@ func (d *DB) acquire(ctx context.Context, write bool) (*sqlite3.Conn, func(), er
 		return nil, nil, safeError(e)
 	}
 	d.mu.Lock()
+	if write && d.readOnly {
+		d.mu.Unlock()
+		return nil, nil, fail("EDB_READ_ONLY")
+	}
+	if d.maintenance && ctx.Value(exclusiveContext{}) != d {
+		d.mu.Unlock()
+		return nil, nil, fail("EDB_MAINTENANCE_BUSY")
+	}
 	if d.draining || d.closed || d.unavailable {
 		d.mu.Unlock()
 		return nil, nil, fail("EDB_CLOSED_OR_UNAVAILABLE")
@@ -492,5 +511,5 @@ func (d *DB) Close(ctx context.Context) error {
 func (d *DB) Ready() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return !d.draining && !d.closed && !d.unavailable
+	return !d.draining && !d.closed && !d.unavailable && !d.maintenance
 }

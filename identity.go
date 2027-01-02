@@ -92,3 +92,10 @@ type IndexID = identity.ID[identity.IndexKind]
 
 func NewIndexID() (IndexID, error)           { return identity.New[identity.IndexKind]() }
 func ParseIndexID(s string) (IndexID, error) { return identity.Parse[identity.IndexKind](s) }
+
+type backupKind struct{}
+
+// BackupID identifies an immutable artifact and publication reconciliation.
+type BackupID = identity.ID[backupKind]
+
+func NewBackupID() (BackupID, error) { return identity.New[backupKind]() }

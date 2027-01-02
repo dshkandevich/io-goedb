@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"syscall"
 
 	"github.com/ncruces/go-sqlite3"
@@ -14,7 +15,14 @@ import (
 // or restore API. It exclusively creates owned isolated staging and returns
 // captured metadata only after successful native finish and verification.
 // A failed destination is retained as incomplete evidence, never activated.
-func (d *DB) Snapshot(ctx context.Context, target string) (metadata Metadata, retErr error) {
+func (d *DB) Snapshot(ctx context.Context, target string) (Metadata, error) {
+	return d.SnapshotBudget(ctx, target, 1<<40)
+}
+func (d *DB) SnapshotBudget(ctx context.Context, target string, maxBytes int64) (metadata Metadata, retErr error) {
+	if maxBytes < 4096 || maxBytes > 1<<40 {
+		return Metadata{}, fail("EDB_ARTIFACT_LIMIT")
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
 	c, release, e := d.acquire(ctx, false)
@@ -65,6 +73,29 @@ func (d *DB) Snapshot(ctx context.Context, target string) (metadata Metadata, re
 	captured, e := readMetadata(c)
 	if e != nil {
 		return Metadata{}, e
+	}
+	pagesText, e := scalar(c, "PRAGMA page_count")
+	if e != nil {
+		return Metadata{}, e
+	}
+	sizeText, e := scalar(c, "PRAGMA page_size")
+	if e != nil {
+		return Metadata{}, e
+	}
+	pages, e := strconv.ParseInt(pagesText, 10, 64)
+	if e != nil {
+		return Metadata{}, fail("EDB_ARTIFACT_LIMIT")
+	}
+	size, e := strconv.ParseInt(sizeText, 10, 64)
+	if e != nil || pages < 1 || size < 512 || size > 65536 || pages > maxBytes/size {
+		return Metadata{}, fail("EDB_ARTIFACT_LIMIT")
+	}
+	var fs syscall.Statfs_t
+	if e = syscall.Fstatfs(int(o.dir.Fd()), &fs); e != nil {
+		return Metadata{}, safeError(e)
+	}
+	if uint64(fs.Bavail)*uint64(fs.Bsize) < uint64(pages*size)+(16<<20) {
+		return Metadata{}, fail("EDB_DISK_PRESSURE")
 	}
 	b, e := c.BackupInit("main", u.String())
 	if e != nil {

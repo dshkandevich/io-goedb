@@ -317,3 +317,14 @@ field descriptions remain nonstructural. Keys are not automatically retired afte
 zero live references. Full re-encryption belongs CORE007 with verified backup.
 See [complete 24 AC evidence](reports/EDB-CORE-005.md); Owner Acceptance pending at
 Sprint02 level. No stable API/security certification or complete P0 claim.
+
+
+CORE-006 G0 in progress: Backup(ctx, absoluteNewPath, BackupOptions) requires explicit
+AllowOrdinaryCleartext private-local policy. Protected values remain ciphertext,
+ordinary data is not encrypted. Native online or Quiesced snapshot, bounded copy,
+read-only full verification, private incomplete bundle, manifest/data digest and
+no-replace durable publication. BackupID reconciles unknown publication; never retry
+by overwrite. Default1GiB/100000 records/10s, max1TiB/100000/60s. Bundle is not an ordinary
+writable DB; missing/failed/ambiguous stages remain evidence, never automatic restore.
+Public external trust verification/restore/logical/recovery follow later CORE006 gates;
+no full workflow claim yet. See [current report](reports/EDB-CORE-006.md).
