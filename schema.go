@@ -217,7 +217,11 @@ func compileObject(t reflect.Type, prefix string, options map[string]FieldOption
 		if f.Min != nil && f.Max != nil && *f.Min > *f.Max || f.MinFloat != nil && (!finite(*f.MinFloat) || f.MaxFloat != nil && *f.MinFloat > *f.MaxFloat) || f.MaxFloat != nil && !finite(*f.MaxFloat) {
 			return nil, rejection("EDB_SCHEMA_INVALID")
 		}
-		if (f.Min != nil || f.Max != nil) && f.Kind != "int" && f.Kind != "uint" && f.Kind != "duration" || (f.MinFloat != nil || f.MaxFloat != nil) && f.Kind != "float" || len(f.Enum) > 0 && f.Kind != "string" {
+		policyKind := f.Kind
+		if f.Kind == "protected" {
+			policyKind = f.Protection.Logical.Kind
+		}
+		if (f.Min != nil || f.Max != nil) && policyKind != "int" && policyKind != "uint" && policyKind != "duration" || (f.MinFloat != nil || f.MaxFloat != nil) && policyKind != "float" || len(f.Enum) > 0 && policyKind != "string" {
 			return nil, rejection("EDB_SCHEMA_INVALID")
 		}
 		for j, x := range f.Enum {
@@ -240,6 +244,19 @@ func compileObject(t reflect.Type, prefix string, options map[string]FieldOption
 			if e != nil {
 				return nil, rejection("EDB_SCHEMA_INVALID")
 			}
+		}
+		if f.Kind == "protected" {
+			logical := f.Protection.Logical
+			logical.Min = f.Min
+			logical.Max = f.Max
+			logical.MinFloat = f.MinFloat
+			logical.MaxFloat = f.MaxFloat
+			logical.MinLength = f.MinLength
+			logical.MaxLength = f.MaxLength
+			logical.Enum = append([]string(nil), f.Enum...)
+			spec := *f.Protection
+			spec.Logical = logical
+			f.Protection = &spec
 		}
 		fields = append(fields, f)
 	}
@@ -267,7 +284,7 @@ func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 func compileType(t reflect.Type, path string, opts map[string]FieldOptions, used map[string]bool, stack map[reflect.Type]bool, depth int, o FieldOptions) (fieldDescriptor, error) {
 	f := fieldDescriptor{Path: path}
 	if t.Implements(protectedType) {
-		if !validKey(o.ProtectedPurpose) || strings.ContainsAny(path, "[]{}") || o.Default != nil || o.Codec != "" || o.Min != nil || o.Max != nil || o.MinFloat != nil || o.MaxFloat != nil || o.MinLength != 0 || o.MaxLength != 0 || len(o.Enum) != 0 {
+		if !validKey(o.ProtectedPurpose) || strings.ContainsAny(path, "[]{}") || o.Default != nil {
 			return f, rejection("EDB_PROTECTED_SCHEMA")
 		}
 		logicalType := reflect.Zero(t).Interface().(protectedValue).protectedLogical()

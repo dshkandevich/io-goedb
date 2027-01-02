@@ -150,8 +150,31 @@ func (d *Database) Close(ctx context.Context) error {
 	if e := rejectReentry(ctx, d); e != nil {
 		return e
 	}
+	if len(d.keys.required) > 0 {
+		d.keys.blocked.Store(true)
+		bounded, cancel := context.WithTimeout(ctx, d.transactionTimeout())
+		defer cancel()
+		for !d.keys.mu.TryLock() {
+			select {
+			case <-bounded.Done():
+				return bounded.Err()
+			case <-time.After(time.Millisecond):
+			}
+		}
+		defer d.keys.mu.Unlock()
+	}
 	if e := d.stopCleanup(ctx); e != nil {
 		return e
 	}
-	return d.engine.Close(ctx)
+	if e := d.engine.Close(ctx); e != nil {
+		return e
+	}
+	for i := range d.keys.snapshot.Keys {
+		for j := range d.keys.snapshot.Keys[i].Bytes {
+			d.keys.snapshot.Keys[i].Bytes[j] = 0
+		}
+	}
+	d.keys.snapshot = KeySnapshot{}
+	d.keys.seen = nil
+	return nil
 }

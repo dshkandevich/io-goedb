@@ -1,6 +1,6 @@
 # EDB-CORE-005 — Security, Protected Fields & Key Policy (Sprint 02 / step 02.1)
 
-Date: 2026-12-31. Status: **IN PROGRESS / G3 ROTATION AND VERIFICATION**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
+Date: 2026-12-31. Status: **TECHNICAL PASS / G0–G4 / 24 AC / PENDING AT SPRINT LEVEL**. Parent batch: [EDB-SPRINT-002](EDB-SPRINT-002.md). This is an execution specification; accepted ADR remain authoritative. Exact API signatures may be selected within their contracts; document design choices and avoid public stability or production readiness claims.
 
 ## Goal and prerequisite
 Prerequisite EDB-SPRINT-001 technical PASS / OWNER ACCEPTED. Use its actual public API, schema, codec, mutation and maintenance boundary. Implement standard authenticated protected-field storage and explicit access, key lifecycle primitives and security hardening without creating IAM, Vault or second storage engine.
@@ -73,3 +73,5 @@ Scope: schema-declared scalar or explicitly whole subtree protected value, typed
 Protected schema/codec and explicit reveal API, injected key policy/usage primitive, atomic encrypted writes, restrictive query checks and key-aware integrity; persistent synthetic negative tests and developer docs.
 
 Report: `docs/reports/EDB-CORE-005.md` (created by executor, not a pre-existing report). Step technical PASS requires applicable mandatory AC and confirmed publication; not release or independent Owner Acceptance. Preserve historical reports; later regressions recorded in QA/sprint report.
+
+[Complete implementation report](../reports/EDB-CORE-005.md). Publication verified before CORE-006. Owner Acceptance PENDING AT SPRINT LEVEL.

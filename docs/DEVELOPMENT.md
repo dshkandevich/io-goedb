@@ -301,3 +301,19 @@ all actual records. Missing history/corruption/budget does not become a full PAS
 RefreshKeys is explicit active-version transition, no lazy rewrite or key deletion.
 Authorized old decrypt-only ciphertext remains usable; new seals use the active key.
 Database/Collection/Options diagnostics and ordinary Options JSON are redacted.
+
+
+CORE-005 G4 TECHNICAL PASS: protected logical constraints, custom scalar codecs and
+whole subtree validation available. Plaintext defaults within protected declarations
+are rejected; whole subtree opaque, inner paths remain unavailable. Typical flow:
+Create/Open with manifest and qualified KeyProvider; NewRecordID; Seal outside Tx;
+Insert with explicit ID; ordinary Get opaque; deliberate Reveal for authorized caller.
+Tx/Batch accept presealed values bound to each exact RecordID/FieldID, no provider IO
+under writer. Logical equal replacement retains existing wire/revision (budget spent).
+Key policy/Close admission bounded; Health reports blocked policy unavailable.
+Current handle retains at most256 key identity facts (unexported memory-only hashes);
+provider owns durable identity immutability, no key bytes in catalog/artifact. Logical
+field descriptions remain nonstructural. Keys are not automatically retired after
+zero live references. Full re-encryption belongs CORE007 with verified backup.
+See [complete 24 AC evidence](reports/EDB-CORE-005.md); Owner Acceptance pending at
+Sprint02 level. No stable API/security certification or complete P0 claim.

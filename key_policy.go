@@ -1,8 +1,8 @@
 package ioedb
 
 import (
-	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"github.com/dshkandevich/io-goedb/internal/identity"
 	"github.com/ncruces/go-sqlite3"
@@ -64,7 +64,12 @@ type UsageReservation struct {
 const MaxKeySealAttempts uint64 = 1 << 24
 const MaxKeySealBytes uint64 = 1 << 34
 
+type keyIdentityFact struct {
+	purpose     string
+	fingerprint [32]byte
+}
 type keyPolicyState struct {
+	seen     map[KeyID]keyIdentityFact
 	blocked  atomic.Bool
 	mu       sync.RWMutex
 	provider KeyProvider
@@ -144,6 +149,9 @@ func (d *Database) initKeys(ctx context.Context, p KeyProvider) error {
 		return e
 	}
 	d.keys.provider = p
+	if e = d.rememberKeyIdentities(s); e != nil {
+		return e
+	}
 	d.keys.snapshot = s
 	return d.checkProtectedKeys(ctx)
 }
@@ -183,13 +191,10 @@ func (d *Database) RefreshKeys(ctx context.Context) error {
 	if e := bounded.Err(); e != nil {
 		return e
 	}
-	for _, next := range s.Keys {
-		for _, old := range d.keys.snapshot.Keys {
-			if next.ID == old.ID && (next.Purpose != old.Purpose || !bytes.Equal(next.Bytes, old.Bytes)) {
-				return rejection("EDB_KEY_ID_REUSED")
-			}
-		}
+	if e = d.rememberKeyIdentities(s); e != nil {
+		return e
 	}
+
 	prior := d.keys.snapshot
 	d.keys.snapshot = s
 	if e = d.checkProtectedKeys(bounded); e != nil {
@@ -214,7 +219,7 @@ func (d *Database) checkProtectedKeysOn(ctx context.Context, conn *sqlite3.Conn,
 		if len(protectedPurposes(map[string]catalogCollection{"scope": b})) == 0 {
 			continue
 		}
-		s, _, e := conn.Prepare("SELECT id,payload FROM " + b.Physical)
+		s, _, e := conn.Prepare("SELECT id,CASE WHEN length(CAST(payload AS BLOB))<=65536 THEN payload ELSE NULL END FROM " + b.Physical)
 		if e != nil {
 			return e
 		}
@@ -233,6 +238,10 @@ func (d *Database) checkProtectedKeysOn(ctx context.Context, conn *sqlite3.Conn,
 				s.Close()
 				return rejection("EDB_INVALID_RECORD")
 			}
+			if s.ColumnType(1) != sqlite3.TEXT {
+				s.Close()
+				return rejection("EDB_RECORD_LIMIT")
+			}
 			raw := []byte(s.ColumnText(1))
 			if e = d.authenticateProtected(b, id, raw, raw); e != nil {
 				s.Close()
@@ -244,6 +253,36 @@ func (d *Database) checkProtectedKeysOn(ctx context.Context, conn *sqlite3.Conn,
 		if e != nil {
 			return e
 		}
+	}
+	return nil
+}
+
+func (d *Database) keysReady() bool {
+	if len(d.keys.required) == 0 {
+		return true
+	}
+	if d.keys.blocked.Load() || !d.keys.mu.TryRLock() {
+		return false
+	}
+	defer d.keys.mu.RUnlock()
+	return d.keys.snapshot.ExpiresAt.After(time.Now())
+}
+
+func (d *Database) rememberKeyIdentities(s KeySnapshot) error {
+	if d.keys.seen == nil {
+		d.keys.seen = map[KeyID]keyIdentityFact{}
+	}
+	for _, k := range s.Keys {
+		fact := keyIdentityFact{k.Purpose, sha256.Sum256(k.Bytes)}
+		if old, ok := d.keys.seen[k.ID]; ok && old != fact {
+			return rejection("EDB_KEY_ID_REUSED")
+		}
+	}
+	for _, k := range s.Keys {
+		if _, ok := d.keys.seen[k.ID]; !ok && len(d.keys.seen) >= 256 {
+			return rejection("EDB_KEY_POLICY")
+		}
+		d.keys.seen[k.ID] = keyIdentityFact{k.Purpose, sha256.Sum256(k.Bytes)}
 	}
 	return nil
 }

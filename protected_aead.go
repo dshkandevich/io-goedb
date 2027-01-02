@@ -152,8 +152,14 @@ func Seal[V, T any](ctx context.Context, c *Collection[T], id RecordID, path str
 		return zero, rejection("EDB_PROTECTED_LIMIT")
 	}
 	d := c.db
-	d.keys.mu.RLock()
-	defer d.keys.mu.RUnlock()
+	unlock, e := d.writerKeyPolicy(ctx)
+	if e != nil {
+		return zero, e
+	}
+	defer unlock()
+	if !d.engine.Ready() {
+		return zero, rejection("EDB_CLOSED_OR_UNAVAILABLE")
+	}
 	if d.keys.blocked.Load() {
 		return zero, rejection("EDB_KEY_POLICY")
 	}
@@ -241,8 +247,14 @@ func Reveal[V, T any](ctx context.Context, c *Collection[T], id RecordID, path s
 	if protectedModelType(c.schema.model, path) != reflect.TypeFor[V]() {
 		return zero, rejection("EDB_PROTECTED_TYPE")
 	}
-	c.db.keys.mu.RLock()
-	defer c.db.keys.mu.RUnlock()
+	unlock, e := c.db.writerKeyPolicy(ctx)
+	if e != nil {
+		return zero, e
+	}
+	defer unlock()
+	if !c.db.engine.Ready() {
+		return zero, rejection("EDB_CLOSED_OR_UNAVAILABLE")
+	}
 	if c.db.keys.blocked.Load() {
 		return zero, rejection("EDB_KEY_POLICY")
 	}

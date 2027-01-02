@@ -130,6 +130,14 @@ func semantic(d descriptor) descriptor {
 		for i := range out {
 			out[i].Description = ""
 			out[i].Children = clean(out[i].Children)
+			if out[i].Protection != nil {
+				spec := *out[i].Protection
+				logical := spec.Logical
+				logical.Description = ""
+				logical.Children = clean(logical.Children)
+				spec.Logical = logical
+				out[i].Protection = &spec
+			}
 		}
 		return out
 	}

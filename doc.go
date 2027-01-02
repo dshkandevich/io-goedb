@@ -1,4 +1,7 @@
-// Package ioedb contains the experimental identity primitives for the ioEDB
-// foundation. The SQLite engine remains internal until the Core API is designed.
-// No public document storage API or release stability is promised by Foundation.
+// Package ioedb is an experimental embedded document database for Go, using owned
+// SQLite storage, explicit typed schemas, bounded queries and guarded mutations.
+// Protected fields use opaque values and explicit Seal/Reveal with an injected,
+// independently accountable key policy. The application owns authorization and
+// production key provisioning. No release stability or security certification is
+// implied; see the current task reports for verified scope and limitations.
 package ioedb

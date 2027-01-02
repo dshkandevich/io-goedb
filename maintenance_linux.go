@@ -117,7 +117,7 @@ func (d *Database) Health(ctx context.Context) (Health, error) {
 			clockReady = false
 		}
 	}
-	return Health{ClockReady: clockReady, Ready: d.engine.Ready() && !d.storageFull.Load() && clockReady && s.Pressure != "Critical", Pressure: s.Pressure, ObserverDropped: s.ObserverDropped}, nil
+	return Health{ClockReady: clockReady, Ready: d.engine.Ready() && d.keysReady() && !d.storageFull.Load() && clockReady && s.Pressure != "Critical", Pressure: s.Pressure, ObserverDropped: s.ObserverDropped}, nil
 }
 
 func (d *Database) growthPreflight(c *sqlite3.Conn, bytes int) error {

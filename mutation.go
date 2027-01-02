@@ -180,7 +180,7 @@ type storedRecord struct {
 
 func readStored(c *sqlite3.Conn, b catalogCollection, id RecordID, g StorageGenerationID) (storedRecord, error) {
 	var r storedRecord
-	s, _, e := c.Prepare("SELECT id,revision,created_at,updated_at,schema_version,expires_at,payload FROM " + b.Physical + " WHERE id=?")
+	s, _, e := c.Prepare("SELECT id,revision,created_at,updated_at,schema_version,expires_at,CASE WHEN length(CAST(payload AS BLOB))<=65536 THEN payload ELSE NULL END FROM " + b.Physical + " WHERE id=?")
 	if e != nil {
 		return r, e
 	}
@@ -207,6 +207,9 @@ func readStored(c *sqlite3.Conn, b catalogCollection, id RecordID, g StorageGene
 	if s.ColumnType(5) != sqlite3.NULL {
 		v := s.ColumnInt64(5)
 		r.expiry = &v
+	}
+	if s.ColumnType(6) != sqlite3.TEXT {
+		return r, rejection("EDB_INVALID_RECORD")
 	}
 	r.raw = []byte(s.ColumnText(6))
 	canonical, err := canonicalCandidate(r.raw, b.Def.Schema, false)

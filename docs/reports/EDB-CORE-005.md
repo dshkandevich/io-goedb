@@ -1,6 +1,6 @@
 # EDB-CORE-005 — Security, Protected Fields & Key Policy
 
-2027-01-02. **IN PROGRESS — G0–G3 implemented**.
+2027-01-02. **TECHNICAL PASS — G0–G4 / 24 AC**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Никакого security certification/release.
 
 ## Baseline / contracts
@@ -72,10 +72,10 @@ or NOT_RUN and whole step NOT PASS. No full suite/reviewer at this checkpoint.
 | C005-AC-18 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
 | C005-AC-19 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
 | C005-AC-20 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
-| C005-AC-21 | NOT_RUN | G4 pending |
-| C005-AC-22 | NOT_RUN | G4 pending |
-| C005-AC-23 | NOT_RUN | G4 pending |
-| C005-AC-24 | NOT_RUN | G4 pending |
+| C005-AC-21 | PASS | G4 integration/lifecycle/constraints/build/graph/docs and published step exit |
+| C005-AC-22 | PASS | G4 integration/lifecycle/constraints/build/graph/docs and published step exit |
+| C005-AC-23 | PASS | G4 integration/lifecycle/constraints/build/graph/docs and published step exit |
+| C005-AC-24 | PASS | G4 integration/lifecycle/constraints/build/graph/docs and published step exit |
 
 ## G1 — standard AEAD / canonical binding / mutation
 
@@ -172,3 +172,46 @@ plus G1 marker path prove tested public projections. No process/power crash clai
 Pinned CGO0 `go test . -run 'TestProtectedRotation|TestProtectedSafe|TestVerifyActualRecords|TestR1Verify' -count=1 -timeout 30s`: exit0 PASS0.118s.
 CGO1 `go test -race . -run 'TestProtectedRotation' -count=1 -timeout 60s`: exit0 PASS1.061s.
 gofmt/diff PASS; no full suite/independent reviewer.
+
+## G4 — integration, lifecycle and step exit / TECHNICAL PASS
+
+G3 published/readback `27af2dc828b3236bddc72163cb51f6519a8c1c2c`.
+Root default/unprotected fingerprints preserved; protected logical constraints now
+validated before/after crypto, standard/explicit custom codec and whole subtree
+support tested. Protected defaults (including inside subtree)/nested protected values/
+dynamic positions still reject. Description-only logical edits remain nonstructural.
+ReadStored/Open key scan use SQL size guard before copying payload into Go. Ciphertext
+size/format/base64 bounds preserved. Close fences/drains crypto leases with bounded
+context before owner release, owned material best-effort cleared; post-Close crypto
+fails. Health no stale Ready when policy blocked/expired. Seen key-version facts
+bounded256 per handle, memory-only hashes, detect reuse even after snapshot removal;
+not persisted/logged, provider responsible across restart/processes. Reopen required
+if handle history ceiling reached; no silent identity reuse/unbounded growth.
+
+TestProtectedLogicalConstraintsAndSubtree: real protected subtree/custom codec/length
+validation, storage/reopen/explicit reveal, denied inner path. Description compatibility
+actual Open with edited logical comment; no fingerprint drift. Cancellation before
+reserve and while policy lease unavailable, unknown/expired policy, safe Health/Close,
+no crypto after Close. TestProtectedNoKeyIdentityReuseAfterRemoval covers dropped-key
+local history. Retained normal/protected CRUD/CAS/Batch/TTL/query/rollback pass.
+
+Pinned CGO0 scoped closure (not full suite):
+`go test . ./internal/sqlite -run 'TestProtected|TestPublic|TestSchema|TestRegistry|TestManifest|TestTransactions|TestCASNoop|TestBulk|TestR1|TestTTL|TestVerifyActualRecords|TestResource|TestCloseDrainTimeoutRetainsOwnership' -count=1 -timeout 60s`: exit0 PASS root0.333s/engine0.006s.
+`go build .`: exit0 PASS. Changed description checks: `go test . -run 'TestProtectedLogical|TestManifest|TestCoreCatalog' -count=1 -timeout 30s`: PASS0.041s.
+Final identity-history delta: `go test . -run 'TestProtectedLogical|TestProtectedNoKeyIdentity|TestProtectedPolicy' -count=1 -timeout 30s`: PASS0.025s.
+Focused CGO1 `go test -race . -run 'TestProtectedRotation|TestProtectedCancellationClose|TestProtectedExternal' -count=1 -timeout 60s`: PASS1.151s.
+Actual root `go list -deps` unchanged: ncruces sole engine, sole IOFabric SDK go-ioerrors,
+stdlib crypto only. go.mod/go.sum unchanged, gofmt/diff PASS, no tracked keys/DB/output.
+Full normal/race/build matrices and independent cumulative reviewer deferred to prescribed
+QA001/002/S-G1, not step qualification/production certification.
+
+Local G4 inspection found description-only logical metadata initially structural;
+fixed semantic cleanup and actual Open regression before step publication. No reviewer
+cycle. Original/FDN/Sprint01 reports and accepted ADR unchanged. Numeric sizes/limits
+engineering policies, no memory secure-erasure/physical power/provider production claim.
+No BackupManager/P1/Blind Index/advanced KMS; full re-encryption/retirement workflow
+006/007 still deferred. Source verified parent27af2dc plus G4 delta; containing commit
+reported after push in next step report/handoff, no invented own hash.
+
+Step **TECHNICAL PASS**, all24 AC. Owner Acceptance **PENDING AT SPRINT LEVEL**.
+After G4 commit/push/remote readback proceed only CORE-006 G0 under authorized batch.
