@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility
 
-2027-01-02. **IN PROGRESS /G0–G2 atomic bounded apply and exact-source recovery**.
+2027-01-02. **IN PROGRESS /G0–G3 ledger/outcomes/reconciliation**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Prerequisite CORE006 TECHNICAL PASS,6 gates/
 29 AC, source3a7802628b54ec79a5114d68b3659c46db328775, complete report/readback commit
 `ecf5149728179d88ff71f89bc3677506db997ded` (step starting SHA).
@@ -51,10 +51,10 @@ duplicate registry and panic sanitation. No full suite/reviewer. gofmt/diff PASS
 | C007-AC-12 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
 | C007-AC-13 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
 | C007-AC-14 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
-| C007-AC-15 | NOT_RUN | G1–G5 pending |
-| C007-AC-16 | NOT_RUN | G1–G5 pending |
-| C007-AC-17 | NOT_RUN | G1–G5 pending |
-| C007-AC-18 | NOT_RUN | G1–G5 pending |
+| C007-AC-15 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
+| C007-AC-16 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
+| C007-AC-17 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
+| C007-AC-18 | PASS | G3 durable unknown-ack reconciliation, conflict/no replay, prior confirmed sequence stage and forward-only snapshot tests |
 | C007-AC-19 | NOT_RUN | G1–G5 pending |
 | C007-AC-20 | NOT_RUN | G1–G5 pending |
 | C007-AC-21 | NOT_RUN | G1–G5 pending |
@@ -212,3 +212,64 @@ exit0 PASS2.529s. Дополнительный targeted race ledger/recovery/cod
 power-loss claim. Bounded fault seams приватны тестам, не public SQL/callback API.
 
 CGO1 `go test -race . -run 'TestMigrationLedgerSurvivesNativeAndLogicalRecovery|TestMigrationActualCodecWireTransition' -count=1 -timeout 60s`: exit0 PASS1.869s.
+
+## G3 — durable outcomes, identity и reconciliation
+
+G2 опубликован/readback `3c7c783417c94613ccc09c8080bcb6834d111a2c`.
+Добавлены MigrationHistory, MigrationStatus, ReconcileMigration и declarative plan
+Snapshot/RestoreMigrationPlan. Snapshot содержит только bounded metadata; отдельно
+доверенный fingerprint обязателен, executable registry/target manifest предоставляет
+приложение. Source generation/identity/scope/budgets/resolved IDs/transform refs остаются
+immutable. Runtime заново проверяет constructor invariants: доверенный metadata hash
+не разрешает downgrade, drift, замену stable ID, незаявленный scope или снятие
+обязательного destructive acknowledgement. Native source guard остаётся до backup.
+
+Optional stable MaintenanceOptions.PlanID позволяет приложению коррелировать переход.
+Повтор applied ID не исполняется и не создаёт новый backup; несовпадающий fingerprint —
+IdentityConflict. Известный rollback, confirmed commit и unknown ack разделены;
+ConfirmedScopes и LastConfirmedPlan не выдают provisional scope за подтверждённый.
+Группа scopes одного plan — один atomic step. Для явной последовательности отдельных
+планов сохраняется точный предыдущий ledger stage при следующем failure; скрытого
+оркестратора/retry/partial mixed-schema режима нет, quiesce последовательности — app.
+
+Reconciliation использует один snapshot: actual metadata/catalog/native integrity,
+все bounded retained records/codecs/crypto и durable ledger. Matching applied record
+подтверждает execution, отсутствие record без source plan — только NotRecorded.
+Exact source + отсутствие record => NotApplied; divergent state => BlockedDivergent.
+После restore старый applied record остаётся HistoricalAppliedAfterRecovery и не
+авторизует старое approval в новом generation. Source или target не восстанавливаются
+автоматически, corrections только новым явным forward plan либо CORE006 recovery.
+
+Description-only path дополнительно квалифицирован по ADR152: обновляет metadata в
+одном Tx без копирования records или пересоздания native tables/indexes; schema/
+codec versions, record Revision/CreatedAt/UpdatedAt и index root pages сохранены.
+Пустой metadata/no-op plan отказывает вместо искусственного CatalogRevision bump.
+Apply resource bounds должны точно совпадать с утверждёнными plan bounds; иной scope
+лимитов требует нового plan, caller context может ограничить время дополнительно.
+
+TestMigrationUnknownAcknowledgementDurableReconciliation: реальный native commit,
+инъекция lost ack, явное reopen, восстановленный metadata-only plan и matching ledger
+подтверждают outcome; duplicate apply делает ноль нового artifact work.
+TestMigrationConflictingIdentityAndPartialSequenceProgress: первый plan commit, второй
+known rollback, точный LastConfirmedPlan/единственная immutable history; reuse ID с
+другой definition отказывает. TestMigrationPlanSnapshotTrustAndHistoricalRecoveryStatus:
+неверный trusted fingerprint/missing executable fail, actual восстановленная БД нового
+generation сохраняет исторический receipt, старое approval отклонено до backup.
+TestMigrationReloadedSnapshotCannotBypassForwardOnly: специально сформированный trusted
+metadata fixture не обходит runtime запрет downgrade. TestMigrationDescriptionOnlyPreservesPhysicalIndexesAndNoop:
+реальные root pages native tables/indexes и record envelope неизменны, пустой plan запрещён.
+
+CGO0 `go test . ./internal/sqlite -run 'TestMigration|TestProvision|TestLogical|TestRestore' -count=1 -timeout 60s`:
+exit0 PASS root0.797s/engine0.002s. CGO1 focused unknown/conflict/snapshot race PASS2.277s;
+окончательный metadata-path/runtime-guard race ниже. No full suite/reviewer; это
+scoped boundary injection + actual native commit/reopen/ledger evidence, не SIGKILL
+или physical power matrix (QA002 отдельно).
+
+Final CGO1 `go test -race . -run 'TestMigrationUnknownAcknowledgement|TestMigrationConflictingIdentity|TestMigrationReloadedSnapshot|TestMigrationDescriptionOnly' -count=1 -timeout 60s`: exit0 PASS2.005s.
+
+G3 Git guard остановил публикацию до commit: origin/main сдвинулся на Owner docs-only
+`914d2136675c35075f0aa6bd0b8a0e3c89b14861` (план Sprint04–07). Проверен полный diff
+AGENTS/README/Roadmap, paths не пересекаются с staged G3; safe fast-forward сохранил
+индекс без reset/stash/rebase/force. Актуальный AGENTS прочитан. Source не менялся,
+применимость targeted evidence сохранена. Новые P1 задачи только specified/planned,
+launch NOT AUTHORIZED, scope Sprint02 не расширен.

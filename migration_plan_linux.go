@@ -53,6 +53,7 @@ func (MaintenanceApproval) String() string {
 func (a MaintenanceApproval) GoString() string { return a.String() }
 
 type MaintenanceOptions struct {
+	PlanID                    MigrationPlanID // optional stable application-supplied migration identity
 	BackupPath, RehearsalPath string
 	AllowOrdinaryCleartext    bool
 	MaxRows                   int
@@ -70,6 +71,9 @@ func normalizeMaintenance(o MaintenanceOptions) (MaintenanceOptions, error) {
 	if o.Timeout == 0 {
 		o.Timeout = 5 * time.Second
 	}
+	if o.PlanID != (MigrationPlanID{}) && !o.PlanID.Valid() {
+		return o, rejection("EDB_INVALID_IDENTITY")
+	}
 	if o.MaxRows < 1 || o.MaxRows > 100000 || o.MaxBytes < 4096 || o.MaxBytes > 1<<30 || o.Timeout < time.Millisecond || o.Timeout > time.Minute || !o.AllowOrdinaryCleartext || o.BackupPath == "" || o.RehearsalPath == "" || o.BackupPath == o.RehearsalPath {
 		return o, rejection("EDB_MIGRATION_OPTIONS")
 	}
@@ -77,6 +81,8 @@ func normalizeMaintenance(o MaintenanceOptions) (MaintenanceOptions, error) {
 }
 
 type MaintenanceResult struct {
+	ConfirmedScopes           int
+	LastConfirmedPlan         MigrationPlanID
 	Plan                      MigrationPlanID
 	Execution                 OperationID
 	State                     string
@@ -182,6 +188,9 @@ func (d *Database) ApplyProvision(ctx context.Context, p ProvisionPlan, a Mainte
 	o, e := normalizeMaintenance(o)
 	if e != nil {
 		return result, e
+	}
+	if o.PlanID.Valid() {
+		return result, rejection("EDB_PROVISION_OPTIONS")
 	}
 	ctx, cancel := context.WithTimeout(ctx, o.Timeout)
 	defer cancel()
@@ -298,6 +307,7 @@ type TransformReference struct {
 	Parameters, Source, Target string
 }
 type migrationPlanData struct {
+	Intent      string
 	Indexes     map[string]map[string]IndexID
 	UniqueKeys  int
 	Workspace   int64
@@ -332,7 +342,10 @@ func migrationFingerprint(p MigrationPlan) string { return hash([]any{uint32(1),
 
 // PlanMigration is read-only. Execution always repeats current-data preflight after
 // quiesce; ordinary data drift alone is not a generation/source-contract conflict.
-func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []MigrationStep, registry MigrationRegistry, o MaintenanceOptions, description string) (out MigrationPlan, retErr error) {
+func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []MigrationStep, registry MigrationRegistry, o MaintenanceOptions, description string) (MigrationPlan, error) {
+	return d.planMigration(ctx, target, steps, registry, o, description, false)
+}
+func (d *Database) planMigration(ctx context.Context, target Manifest, steps []MigrationStep, registry MigrationRegistry, o MaintenanceOptions, description string, allowIdentity bool) (out MigrationPlan, retErr error) {
 	if e := rejectReentry(ctx, d); e != nil {
 		return out, e
 	}
@@ -367,6 +380,10 @@ func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []M
 	}
 	if json.Unmarshal(raw, &out.data.Steps) != nil {
 		return out, rejection("EDB_MIGRATION_STEPS")
+	}
+	out.data.Intent = "Schema"
+	if allowIdentity {
+		out.data.Intent = "Reencrypt"
 	}
 	out.target = target
 	out.registry = registry
@@ -431,6 +448,14 @@ func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []M
 				return rejection("EDB_TRANSFORM_REQUIRED")
 			}
 		}
+		changes := diffCatalog(actual, target, Strict)
+		hasTransform := false
+		for _, step := range out.data.Steps {
+			hasTransform = hasTransform || step.Transform != ""
+		}
+		if len(changes) == 0 && !hasTransform && !allowIdentity {
+			return rejection("EDB_MIGRATION_EMPTY")
+		}
 		for _, change := range diffCatalog(actual, target, Strict) {
 			if !change.Informational && !declared[change.Scope] {
 				return rejection("EDB_MIGRATION_SCOPE")
@@ -454,9 +479,13 @@ func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []M
 	if e != nil {
 		return MigrationPlan{}, e
 	}
-	out.data.ID, e = NewMigrationPlanID()
-	if e != nil {
-		return MigrationPlan{}, e
+	if o.PlanID.Valid() {
+		out.data.ID = o.PlanID
+	} else {
+		out.data.ID, e = NewMigrationPlanID()
+		if e != nil {
+			return MigrationPlan{}, e
+		}
 	}
 	out.fingerprint = migrationFingerprint(out)
 	return out, nil
@@ -490,6 +519,9 @@ func (d *Database) CheckMigrationApproval(ctx context.Context, p MigrationPlan, 
 			}
 			if !sourceMatches(p.data.Source, current) {
 				return rejection("EDB_MIGRATION_STALE")
+			}
+			if e = validateMigrationRuntime(actual, p, d.registry); e != nil {
+				return e
 			}
 			_, e = d.preflightMigrationOn(mc, c, p, actual)
 			return e

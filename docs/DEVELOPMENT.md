@@ -425,3 +425,15 @@ Whole-DB logical RecoveryComplete requires unselected complete scope. Selected c
 exports carry explicit omissions and cannot be activated as full same-identity recovery.
 All payloads remain stream/budget bounded, only key-ref/structural metadata in ledger;
 unknown external backup/key dependencies still require application/Owner decisions.
+
+CORE007 G3: retain `MigrationPlan.Snapshot()` with trusted `Fingerprint()` separately;
+`RestoreMigrationPlan` requires the actual compiled registry and target manifest, not
+scripts. Runtime constructor invariants rechecked. Optional PlanID is stable app identity;
+reuse with another definition conflicts, duplicate applied operation requires explicit
+`MigrationStatus`/`ReconcileMigration` and never replays. NotRecorded is not rollback
+proof; exact source + absent applied entry is NotApplied, divergent state blocks.
+HistoricalAppliedAfterRecovery never authorizes an old-generation approval. Explicit
+plan groups are atomic, app-managed multi-plan sequences expose exact LastConfirmedPlan.
+Description-only edits preserve physical indexes/record metadata; empty no-op plan rejects.
+Resources at apply must equal approved plan budgets. No automatic reverse migration,
+repair, downgrade, old snapshot fallback or SDK-owned workflow.

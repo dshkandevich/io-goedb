@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	ioerrors "gitlab.p0w.ru/adm/go-libs/go-ioerrors"
 	"time"
 
 	engine "github.com/dshkandevich/io-goedb/internal/sqlite"
@@ -16,7 +17,7 @@ func (d *Database) checkMigrationOn(ctx context.Context, c *sqlite3.Conn, p Migr
 	if e != nil {
 		return nil, MigrationPreflight{}, e
 	}
-	if !sourceMatches(p.data.Source, current) {
+	if current.Metadata.DatabaseID != p.data.Source.Metadata.DatabaseID || current.Metadata.GenerationID != p.data.Source.Metadata.GenerationID {
 		return nil, MigrationPreflight{}, rejection("EDB_MIGRATION_STALE")
 	}
 	entries, _, e := loadMigrationLedger(c)
@@ -30,6 +31,12 @@ func (d *Database) checkMigrationOn(ctx context.Context, c *sqlite3.Conn, p Migr
 			}
 			return nil, MigrationPreflight{}, rejection("EDB_MIGRATION_ALREADY_APPLIED")
 		}
+	}
+	if !sourceMatches(p.data.Source, current) {
+		return nil, MigrationPreflight{}, rejection("EDB_MIGRATION_STALE")
+	}
+	if e = validateMigrationRuntime(actual, p, d.registry); e != nil {
+		return nil, MigrationPreflight{}, e
 	}
 	report, e := d.preflightMigrationOn(ctx, c, p, actual)
 	if e != nil {
@@ -61,7 +68,10 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 	if e != nil {
 		return result, e
 	}
-	if o.MaxRows > p.data.MaxRows || o.MaxBytes > p.data.MaxBytes || o.Timeout > p.data.Timeout {
+	if o.PlanID.Valid() && o.PlanID != p.ID() {
+		return result, rejection("EDB_MIGRATION_IDENTITY")
+	}
+	if o.MaxRows != p.data.MaxRows || o.MaxBytes != p.data.MaxBytes || o.Timeout != p.data.Timeout {
 		return result, rejection("EDB_MIGRATION_APPROVED_LIMIT")
 	}
 	ctx, cancel := context.WithTimeout(ctx, o.Timeout)
@@ -76,6 +86,13 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 		var preflight MigrationPreflight
 		if err = d.engine.Read(mc, func(c *sqlite3.Conn) error {
 			var e error
+			entries, _, e := loadMigrationLedger(c)
+			if e != nil {
+				return e
+			}
+			if len(entries) > 0 {
+				result.LastConfirmedPlan = entries[len(entries)-1].Plan
+			}
 			source, preflight, e = d.checkMigrationOn(mc, c, p)
 			return e
 		}); err != nil {
@@ -92,6 +109,7 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 		if !proof.RestoreTested() || proof.Source() != p.data.Source.Metadata || proof.manifest.CatalogFingerprint != p.data.Source.Catalog {
 			return rejection("EDB_MIGRATION_BACKUP_SOURCE")
 		}
+		previousConfirmed := result.LastConfirmedPlan
 		executionStarted := time.Now()
 		execution, err := NewOperationID()
 		if err != nil {
@@ -160,12 +178,16 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 		result.Rows = preflight.Rows
 		if outcome == engine.Committed {
 			result.Committed = true
+			result.ConfirmedScopes = len(p.data.Steps)
+			result.LastConfirmedPlan = p.ID()
 			result.ReopenRequired = true
 			result.State = "AppliedReopenRequired"
 			d.engine.Withdraw()
 			if d.migrationFault != nil {
 				if fault := d.migrationFault("after-commit-before-ack"); fault != nil {
 					result.Committed = false
+					result.ConfirmedScopes = 0
+					result.LastConfirmedPlan = previousConfirmed
 					result.State = "OutcomeUnknown"
 					return rejection("EDB_COMMIT_OUTCOME_UNKNOWN")
 				}
@@ -179,6 +201,12 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 		}
 		return err
 	})
+	if ioerrors.CodeOf(e) == "EDB_MIGRATION_ALREADY_APPLIED" {
+		result.State = "AlreadyAppliedReconcileRequired"
+	}
+	if ioerrors.CodeOf(e) == "EDB_MIGRATION_ID_CONFLICT" {
+		result.State = "IdentityConflict"
+	}
 	if result.ReopenRequired {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
@@ -189,6 +217,9 @@ func (d *Database) ApplyMigration(ctx context.Context, p MigrationPlan, a Mainte
 	return result, e
 }
 func (d *Database) applyMigrationScope(ctx context.Context, c *sqlite3.Conn, p MigrationPlan, step MigrationStep, old, next catalogCollection) error {
+	if structural(old.Def) == structural(next.Def) && step.Transform == "" {
+		return writeMigrationMetadata(c, next)
+	}
 	shadow := "m_" + hex.EncodeToString(p.data.ID[:]) + "_" + old.Physical
 	if e := c.Exec(recordDDL(shadow)); e != nil {
 		return e
@@ -294,6 +325,31 @@ func (d *Database) applyMigrationScope(ctx context.Context, c *sqlite3.Conn, p M
 		return execBound(c, "INSERT INTO _ioedb_fields VALUES(?,?,?,?)", id[:], next.SchemaID[:], f.Path, f.Description)
 	}); e != nil {
 		return e
+	}
+	return writeMigrationMetadata(c, next)
+}
+func writeMigrationMetadata(c *sqlite3.Conn, next catalogCollection) error {
+	if e := execBound(c, "UPDATE _ioedb_collections SET description=? WHERE id=?", next.Def.Description, next.ID[:]); e != nil {
+		return e
+	}
+	if e := execBound(c, "UPDATE _ioedb_namespaces SET description=? WHERE id=?", next.Def.NamespaceDescription, next.NamespaceID[:]); e != nil {
+		return e
+	}
+	if e := visitFields(next.Def.Schema.Fields, func(f fieldDescriptor) error {
+		id := next.Fields[f.Path]
+		return execBound(c, "UPDATE _ioedb_fields SET description=? WHERE id=?", f.Description, id[:])
+	}); e != nil {
+		return e
+	}
+	for _, spec := range next.Def.Schema.Indexes {
+		raw, e := json.Marshal(spec)
+		if e != nil {
+			return e
+		}
+		id := next.Indexes[spec.Name].ID
+		if e = execBound(c, "UPDATE _ioedb_indexes SET descriptor=? WHERE id=?", string(raw), id[:]); e != nil {
+			return e
+		}
 	}
 	raw, e := json.Marshal(next.Def.Schema)
 	if e != nil {
