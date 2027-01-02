@@ -3,7 +3,7 @@
 Embedded document database for Go applications in DVUE / IOFabric.
 
 **Status:** Sprint 01 implementation complete (CORE-001–004, 95 step AC submitted);
-**Historical S-G1 FAIL; R1 OWNER AUTHORIZED / NOT STARTED; Owner Acceptance PENDING**. Experimental,
+**Historical S-G1 FAIL; R1 TECHNICAL PASS (G0–G5 / 18 AC); Owner Acceptance PENDING**. Experimental,
 no release, production readiness or complete P0 claim. Accepted FDN remains Owner Accepted.
 
 - Typed schema/manifest/catalog/codecs and explicit owned Create/Open/Inspect/Close.
@@ -27,10 +27,9 @@ step reports [001](docs/reports/EDB-CORE-001.md), [002](docs/reports/EDB-CORE-00
 [FDN acceptance](docs/tasks/EDB-FDN-001.md#5-owner-acceptance) and
 [accepted documentation review](docs/reports/EDB-ARCH-REVIEW-001.md) retained.
 
-Four unresolved mandatory findings (2 HIGH, 2 MEDIUM): Tx reentry, Verify metadata,
-bulk preparation budgets and NUL prefix/suffix semantics. See the
-[final cumulative report](docs/reports/EDB-SPRINT-001.md). Next: [EDB-SPRINT-001-R1 targeted correction](docs/tasks/EDB-SPRINT-001-R1.md) (G0–G5 / 18 AC), authorized 2027-01-02; findings remain OPEN until verified. **Sprint02 / CORE-005,
-releases/tags and P1 not authorized.**
-
-R1 execution: G0 baseline/reproduction PASS, R-01–04 still OPEN; see
-[current corrective evidence](docs/reports/EDB-SPRINT-001-R1.md). Owner Acceptance PENDING.
+R1 closed all four mandatory findings (2 HIGH, 2 MEDIUM): Tx reentry, Verify metadata,
+bulk preparation budgets and NUL literal queries. Full regression and one independent
+corrective review PASS. [Current report and matrices](docs/reports/EDB-SPRINT-001-R1.md)
+supplement the unchanged [historical S-G1 FAIL](docs/reports/EDB-SPRINT-001.md).
+Sprint01/R1 eligible for Owner Acceptance; **Owner Acceptance PENDING**.
+**STOP. Sprint02 / CORE-005, releases/tags and P1 NOT AUTHORIZED.**

@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Date: 2027-01-02. Status: **G0–G4 PASS / G5 PENDING**. Owner accepts the findings as mandatory correction scope, not Sprint 01 as PASS. Follow-up to [EDB-SPRINT-001 S-G1 FAIL](../reports/EDB-SPRINT-001.md); no new functional stage, no ADR or architectural change. Owner Acceptance for Sprint 01 and R1 remains PENDING. Sprint 02 / CORE-005 NOT STARTED / LAUNCH NOT AUTHORIZED.
+Date: 2027-01-02. Status: **TECHNICAL PASS / G0–G5 / 18 AC**. Owner accepts the findings as mandatory correction scope, not Sprint 01 as PASS. Follow-up to [EDB-SPRINT-001 S-G1 FAIL](../reports/EDB-SPRINT-001.md); no new functional stage, no ADR or architectural change. Owner Acceptance for Sprint 01 and R1 remains PENDING. Sprint 02 / CORE-005 NOT STARTED / LAUNCH NOT AUTHORIZED.
 
 ## 1. Baseline, scope and invariants
 
@@ -87,3 +87,13 @@ Single mandatory report: `docs/reports/EDB-SPRINT-001-R1.md`. Record G0–G5 che
 ## 5. Owner authorization
 
 2027-01-02: Owner explicitly authorizes EDB-SPRINT-001-R1 with 6 checkpoints and 18 AC, correction R-01–04 only. Initial S-G1 FAIL is retained, Owner Acceptance PENDING. Sprint02 launch hold unchanged. This TZ publication is not implementation or a technical result.
+
+
+## 6. Technical execution result 2027-01-02
+
+**TECHNICAL PASS**, [complete evidence](../reports/EDB-SPRINT-001-R1.md): 6 checkpoints,
+18 R1 AC, R-01–04 CLOSED, nine reopened step AC and all eight current S01 AC PASS.
+Frozen source `80030c14d135359d5eac0d339f6ab3e445acf563`, single cumulative regression
+matrix and single independent corrective review PASS. Final publication/readback
+confirmed by executor handoff. Native arm64 NOT_RUN per accepted limitation/QA-003.
+Owner Acceptance Sprint01/R1 **PENDING**. STOP; Sprint02 / CORE005 NOT AUTHORIZED.

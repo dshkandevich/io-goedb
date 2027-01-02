@@ -72,4 +72,4 @@ Report: `docs/reports/EDB-CORE-003.md` (to be created by executor, not a pre-exi
 
 Owner launched Sprint 01; predecessor published PASS at `ed3a6bc`. [Evidence](../reports/EDB-CORE-003.md).
 
-Current cumulative status: **requirements reopened / batch FAIL**. R-02/R-03 reopen C003-AC-01/04/13/14/15. See [final sprint report](../reports/EDB-SPRINT-001.md). Owner Acceptance PENDING AT SPRINT LEVEL; STOP for Owner decision, no source corrections or next sprint launch.
+Current cumulative status (R1 2027-01-02): **technical requirements reconciled / Owner Acceptance PENDING AT SPRINT LEVEL**. Historical step report and original Sprint01 FAIL remain unchanged. [R1 report](../reports/EDB-SPRINT-001-R1.md) closes R-01–04, nine reopened AC and all8 current S01 AC on source80030c14d135359d5eac0d339f6ab3e445acf563 with single corrective reviewer PASS. STOP for Owner Acceptance; Sprint02/CORE005 NOT AUTHORIZED.

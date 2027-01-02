@@ -5,7 +5,7 @@ GetMany/RecheckStorage bypass scoped reentry detection; Verify omits current dat
 metadata/format validation; Many helpers enforce limits after preparing the input;
 literal prefix/suffix comparison mishandles accepted strings containing NUL.
 These findings describe the historical source. R1 G1–G4 implement targeted corrections;
-final cumulative regression and independent review remain pending. See the historical
+final cumulative regression and the single independent corrective review PASS. See the historical
 [R-01–04 and dispositions](reports/EDB-SPRINT-001.md) and current R1 evidence.
 Original reviewed source: `63bde7fc66ce3f2ca79e1db923a30023aabfc859`. Owner authorized
 [EDB-SPRINT-001-R1](tasks/EDB-SPRINT-001-R1.md) only on 2027-01-02 (G0–G5 / 18 AC).
@@ -244,7 +244,7 @@ Security005/backup006/migration007/adapters008/QA/CLI/P1/release remain later sc
 STOP before Sprint02/Core005; Owner Acceptance PENDING.
 
 
-## R1 corrective behavior (G5 verification pending)
+## R1 corrective behavior (G5 PASS; Owner Acceptance PENDING)
 
 Scoped same-DB contexts are rejected with EDB_TX_REENTRY before ordinary GetMany,
 RecheckStorage, bulk/single-record preparation or Close admission/drain; use supported
@@ -258,5 +258,5 @@ They stop before the remaining input on budget/error/cancellation; application c
 must still be bounded and cooperative within one Encode. Limits are unchanged.
 Literal prefix/suffix/contains operate on full UTF-8 bytes, including embedded NUL,
 with parameterized BLOB expressions. Missing/null/case/wildcard semantics are unchanged.
-No database format/index change or migration is required. Final R1 status and evidence
+No database format/index change or migration is required. R1 TECHNICAL PASS, frozen source `80030c14d135359d5eac0d339f6ab3e445acf563`. Final status and evidence
 are in [the corrective report](reports/EDB-SPRINT-001-R1.md); Owner Acceptance PENDING.

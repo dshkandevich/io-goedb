@@ -50,7 +50,7 @@ Sprint 02: CORE-005 protected/encrypted values, CORE-006 full root Backup/Verify
 
 ## 7. Handoff
 
-Once separately authorized, Codex executes the entire Sprint 01 in order on current main, following all four step TZ and writing four independent implementation reports plus one sprint report. No per-step owner acceptance; stop only at real blocker or at final sprint gate for owner. **Current execution: Owner launched Sprint01; CORE-001–004 historical self-verified PASS reports published. S-G1 FAIL: four unresolved mandatory findings. Owner Acceptance PENDING.** STOP before Sprint02/Core005.
+Once separately authorized, Codex executes the entire Sprint 01 in order on current main, following all four step TZ and writing four independent implementation reports plus one sprint report. No per-step owner acceptance; stop only at real blocker or at final sprint gate for owner. **Historical execution 2026-12-31: Owner launched Sprint01; CORE-001–004 historical self-verified PASS reports published. S-G1 FAIL: four unresolved mandatory findings. Owner Acceptance PENDING.** STOP before Sprint02/Core005.
 
 Execution update 2026-12-31: Owner launched all of Sprint01; all 20 checkpoints and four separate reports published. One final regression matrix PASS; one independent cumulative review FAIL (2 HIGH / 2 MEDIUM mandatory OPEN). No source corrections after review. Earlier launch/progress text is historical. Owner Acceptance PENDING; STOP for separate Owner decision.
 
@@ -59,3 +59,12 @@ Final matrix: 5 PASS / 3 FAIL subject to confirmed publication/readback; [review
 ## 8. Owner decision 2027-01-02 — R1
 
 Owner authorizes [EDB-SPRINT-001-R1](EDB-SPRINT-001-R1.md) only: G0–G5 / 18 AC, targeted correction R-01–04, one final full regression and one independent corrective-diff review. Original S-G1 FAIL, original five reports and original AC remain unchanged. R1 report reconciles nine reopened step AC and eight S01 AC on corrected candidate. Technical PASS and separate Owner Acceptance required before any next sprint authorization. Sprint02 / CORE-005 NOT STARTED / NOT AUTHORIZED. No automatic R2, FDN/PoC rerun, ADR/pin change or release.
+
+
+## 9. R1 technical result 2027-01-02
+
+[EDB-SPRINT-001-R1 report](../reports/EDB-SPRINT-001-R1.md): G0–G5 /18 AC TECHNICAL
+PASS, four findings CLOSED, nine reopened step AC and all eight current S01 AC PASS
+on source80030c14d135359d5eac0d339f6ab3e445acf563. Historical five reports/FAIL unchanged.
+One corrective independent reviewer PASS; no further source changes or review loop.
+Sprint01/R1 eligible for Owner Acceptance, **PENDING**. STOP before Sprint02/CORE005.
