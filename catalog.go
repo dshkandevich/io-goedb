@@ -472,7 +472,14 @@ func loadCatalog(c *sqlite3.Conn) (map[string]catalogCollection, error) {
 			indexNames[name] = true
 		}
 	}
+	_, hasLedger, ledgerErr := loadMigrationLedger(c)
+	if ledgerErr != nil {
+		return nil, ledgerErr
+	}
 	allowed := map[string]bool{"_ioedb_indexes": true, "_ioedb_database": true, "_ioedb_namespaces": true, "_ioedb_collections": true, "_ioedb_schemas": true, "_ioedb_fields": true}
+	if hasLedger {
+		allowed["_ioedb_migrations"] = true
+	}
 	for _, x := range out {
 		allowed[x.Physical] = true
 	}

@@ -116,7 +116,15 @@ func createImportDatabase(ctx context.Context, stage string, o Options, m Export
 			if e := initializeRecoveryCatalog(c, m.Contracts); e != nil {
 				return e
 			}
-			return execBound(c, "UPDATE _ioedb_database SET database_id=?,generation_id=?,created_at=? WHERE singleton=1", m.Source.DatabaseID[:], generation[:], m.Source.CreatedAt)
+			if e := execBound(c, "UPDATE _ioedb_database SET database_id=?,generation_id=?,created_at=?,catalog_revision=? WHERE singleton=1", m.Source.DatabaseID[:], generation[:], m.Source.CreatedAt, m.Source.CatalogRevision); e != nil {
+				return e
+			}
+			for _, entry := range m.Ledger {
+				if e := insertAppliedMigration(c, entry); e != nil {
+					return e
+				}
+			}
+			return nil
 		}
 	}
 	eng, e := engine.Create(ctx, stage, eo)
@@ -151,6 +159,13 @@ func createImportDatabase(ctx context.Context, stage string, o Options, m Export
 // constrained insert. Preserved historical metadata never goes through ordinary
 // Insert's new-record timestamp/default-TTL semantics.
 func (d *Database) insertImported(c *sqlite3.Conn, b catalogCollection, r PortableRecord) error {
+	token, e := NewRecordID()
+	if e != nil {
+		return e
+	}
+	return d.insertControlledRecord(c, b, r, token)
+}
+func (d *Database) insertControlledRecord(c *sqlite3.Conn, b catalogCollection, r PortableRecord, token RecordID) error {
 	if e := validatePortableEnvelope(b, r); e != nil {
 		return e
 	}
@@ -170,9 +185,8 @@ func (d *Database) insertImported(c *sqlite3.Conn, b catalogCollection, r Portab
 	if e = d.growthPreflight(c, len(raw)); e != nil {
 		return e
 	}
-	token, e := NewRecordID()
-	if e != nil {
-		return e
+	if !token.Valid() {
+		return rejection("EDB_INVALID_REVISION")
 	}
 	if e = execBound(c, "INSERT INTO "+b.Physical+"(id,revision,created_at,updated_at,schema_version,expires_at,payload) VALUES(?,?,?,?,?,?,?)", r.ID[:], token[:], r.CreatedAt, r.UpdatedAt, int64(r.SchemaVersion), expiryBind(r.ExpiresAt), string(raw)); e != nil {
 		return e
@@ -260,7 +274,7 @@ func stageLogical(ctx context.Context, proof VerifiedExport, stage string, o Imp
 	if !recovery && o.RecordIdentity != "Preserve" && o.RecordIdentity != "Generate" {
 		return nil, result, rejection("EDB_IMPORT_MAPPING")
 	}
-	if !recovery && m.RecoveryComplete && len(m.RequiredKeys) > 0 && !o.AllowProtectedReseal {
+	if !recovery && m.ProtectedPolicy == "ciphertext" && len(m.RequiredKeys) > 0 && !o.AllowProtectedReseal {
 		return nil, result, rejection("EDB_IMPORT_RESEAL_APPROVAL")
 	}
 	if !recovery && m.RedactedFields > 0 && o.Reprovision == nil {
@@ -484,6 +498,9 @@ func ImportClone(ctx context.Context, proof VerifiedExport, target string, o Imp
 // artifact, not a writable recovery destination. The returned full rehearsed proof
 // must pass normal PlanRestore/ApproveRestore/RestoreToNewPath identity fencing.
 func PrepareLogicalRecovery(ctx context.Context, proof VerifiedExport, workspace string, t ExportTrust) (out VerifiedBackup, policy ArtifactTrust, retErr error) {
+	if !proof.manifest.RecoveryComplete {
+		return out, policy, rejection("EDB_EXPORT_INCOMPLETE")
+	}
 	if !filepath.IsAbs(workspace) || filepath.Clean(workspace) != workspace || pathWithin(proof.path, workspace) {
 		return out, policy, rejection("EDB_UNSAFE_PATH")
 	}

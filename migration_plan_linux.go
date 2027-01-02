@@ -287,6 +287,7 @@ func (d *Database) ApplyProvision(ctx context.Context, p ProvisionPlan, a Mainte
 }
 
 type MigrationStep struct {
+	UpdatedAtPolicy                  string // Logical (default) or explicit Mechanical; domain semantics application-owned
 	Namespace, Collection, Transform string
 	TransformVersion                 uint32
 	FieldMapping                     map[string]string
@@ -297,6 +298,7 @@ type TransformReference struct {
 	Parameters, Source, Target string
 }
 type migrationPlanData struct {
+	Indexes     map[string]map[string]IndexID
 	UniqueKeys  int
 	Workspace   int64
 	Transforms  []TransformReference
@@ -321,6 +323,7 @@ type MigrationPlan struct {
 }
 
 func (p MigrationPlan) ID() MigrationPlanID { return p.data.ID }
+func (p MigrationPlan) Fingerprint() string { return p.fingerprint }
 func (MigrationPlan) String() string {
 	return "MigrationPlan[explicit generation-bound approval required]"
 }
@@ -378,6 +381,9 @@ func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []M
 			return err
 		}
 		strictClock := false
+		for _, next := range out.target.collections {
+			strictClock = strictClock || next.Schema.TTL.Strict
+		}
 		for _, b := range actual {
 			strictClock = strictClock || b.Def.Schema.TTL.Strict
 		}
@@ -394,6 +400,9 @@ func (d *Database) PlanMigration(ctx context.Context, target Manifest, steps []M
 			return rejection("EDB_MIGRATION_SCOPE")
 		}
 		for _, step := range out.data.Steps {
+			if step.UpdatedAtPolicy != "" && step.UpdatedAtPolicy != "Logical" && step.UpdatedAtPolicy != "Mechanical" {
+				return rejection("EDB_MIGRATION_TIMESTAMP_POLICY")
+			}
 			name := step.Namespace + "/" + step.Collection
 			if declared[name] {
 				return rejection("EDB_MIGRATION_STEPS")

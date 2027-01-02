@@ -24,6 +24,7 @@ func (p MigrationPlan) Preflight() MigrationPreflight {
 func prepareMigrationBindings(actual map[string]catalogCollection, p *MigrationPlan, registry Registry) (map[string]catalogCollection, error) {
 	targets := map[string]catalogCollection{}
 	p.data.Fields = map[string]map[string]FieldID{}
+	p.data.Indexes = map[string]map[string]IndexID{}
 	for _, next := range p.target.collections {
 		name := next.Namespace + "/" + next.Name
 		old, ok := actual[name]
@@ -83,6 +84,19 @@ func prepareMigrationBindings(actual map[string]catalogCollection, p *MigrationP
 				return nil, rejection("EDB_MIGRATION_FIELD_MAPPING")
 			}
 		}
+		indexes := map[string]IndexID{}
+		for _, spec := range next.Schema.Indexes {
+			id := old.Indexes[spec.Name].ID
+			if !id.Valid() {
+				var e error
+				id, e = NewIndexID()
+				if e != nil {
+					return nil, e
+				}
+			}
+			indexes[spec.Name] = id
+		}
+		p.data.Indexes[name] = indexes
 		p.data.Fields[name] = b.Fields
 		targets[name] = b
 	}
@@ -103,6 +117,14 @@ func migrationTargets(actual map[string]catalogCollection, p MigrationPlan, regi
 		next.Schema = bound
 		b.Def = next
 		b.Fields = p.data.Fields[name]
+		b.Indexes = map[string]catalogIndex{}
+		for _, spec := range next.Schema.Indexes {
+			id := p.data.Indexes[name][spec.Name]
+			if !id.Valid() {
+				return nil, rejection("EDB_MIGRATION_INDEX_ID")
+			}
+			b.Indexes[spec.Name] = catalogIndex{ID: id, Spec: spec, Physical: "i_" + hex.EncodeToString(id[:])}
+		}
 		out[name] = b
 	}
 	return out, nil
@@ -135,7 +157,7 @@ func migrationRow(p MigrationPlan, step MigrationStep, source, target catalogCol
 		return out, e
 	}
 	out.Payload = raw
-	if !bytes.Equal(raw, r.raw) {
+	if !bytes.Equal(raw, r.raw) && step.UpdatedAtPolicy != "Mechanical" {
 		if p.data.Time.UnixMicro() < r.updated {
 			return out, rejection("EDB_MIGRATION_TIME_STALE")
 		}
@@ -232,7 +254,13 @@ func (d *Database) preflightMigrationOn(ctx context.Context, c *sqlite3.Conn, p 
 			return out, e
 		}
 	}
-	out.EstimatedWorkspace = out.Bytes*4 + int64(out.UniqueKeys)*192
+	maxIndexes := 0
+	for _, b := range targets {
+		if len(b.Def.Schema.Indexes) > maxIndexes {
+			maxIndexes = len(b.Def.Schema.Indexes)
+		}
+	}
+	out.EstimatedWorkspace = out.Bytes*int64(5+2*maxIndexes) + int64(out.UniqueKeys)*192 + int64(len(p.data.Steps))*(1<<20)
 	return out, nil
 }
 

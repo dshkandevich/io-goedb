@@ -34,6 +34,8 @@ type ExportOptions struct {
 	Timeout                            time.Duration
 }
 type ExportManifest struct {
+	Ledger                                                                  []AppliedMigration `json:",omitempty"`
+	OmittedCatalog                                                          []string           `json:",omitempty"`
 	Version                                                                 uint32
 	ID                                                                      ExportID
 	Kind                                                                    string
@@ -154,7 +156,7 @@ func (d *Database) Export(ctx context.Context, target string, o ExportOptions) (
 	h := sha256.New()
 	w := &exportWriter{w: io.MultiWriter(f, h), limit: budget.MaxBytes}
 	encoder := json.NewEncoder(w)
-	manifest := ExportManifest{Version: 1, ID: id, Kind: "ioedb-logical", Complete: true, RecoveryComplete: o.Recovery, Source: d.Metadata(), Namespace: o.Namespace, Collection: o.Collection, Description: o.Description, ProtectedPolicy: "redacted", OrdinaryDataPolicy: "private-local-cleartext"}
+	manifest := ExportManifest{Version: 1, ID: id, Kind: "ioedb-logical", Complete: true, RecoveryComplete: o.Recovery && o.Namespace == "" && o.Collection == "", Source: d.Metadata(), Namespace: o.Namespace, Collection: o.Collection, Description: o.Description, ProtectedPolicy: "redacted", OrdinaryDataPolicy: "private-local-cleartext"}
 	if o.Recovery {
 		manifest.ProtectedPolicy = "ciphertext"
 	}
@@ -163,6 +165,19 @@ func (d *Database) Export(ctx context.Context, target string, o ExportOptions) (
 		if e := d.engine.ValidateMetadata(c); e != nil {
 			return e
 		}
+		ledger, hasLedger, e := loadMigrationLedger(c)
+		if e != nil {
+			return e
+		}
+		if o.Recovery && manifest.RecoveryComplete {
+			manifest.Ledger = ledger
+		} else if hasLedger {
+			manifest.OmittedCatalog = append(manifest.OmittedCatalog, "migration-ledger")
+		}
+		if o.Namespace != "" || o.Collection != "" {
+			manifest.OmittedCatalog = append(manifest.OmittedCatalog, "unselected-scopes")
+		}
+
 		strict := false
 		for _, b := range d.catalog {
 			strict = strict || b.Def.Schema.TTL.Strict
@@ -268,6 +283,11 @@ func (d *Database) Export(ctx context.Context, target string, o ExportOptions) (
 	raw, e := json.Marshal(manifest)
 	if e != nil || len(raw) > 1<<20 {
 		return out, rejection("EDB_ARTIFACT_LIMIT")
+	}
+	shape := json.NewDecoder(bytes.NewReader(raw))
+	shape.UseNumber()
+	if _, e = parseJSON(shape, 0); e != nil {
+		return out, e
 	}
 	if e = writeArtifactFile(a, "manifest.json", raw); e != nil {
 		return out, e
@@ -450,11 +470,35 @@ func VerifyExport(ctx context.Context, path string, t ExportTrust) (out Verified
 	if _, e := decoder.Token(); e != io.EOF {
 		return out, rejection("EDB_EXPORT_MANIFEST")
 	}
-	if m.Source.CreatedAt <= 0 || len(m.Source.Name) < 1 || len(m.Source.Name) > 128 || !utf8.ValidString(m.Source.Name) || m.Source.CreatedBy != "core-004" || m.Source.CatalogRevision < 1 || m.Source.RequiredCapabilities != `["core.v1","indexes.v1","ttl.v1"]` || !descriptionOK(m.Source.Description) || !descriptionOK(m.Description) || m.OmittedExpired < 0 || m.OmittedExpired > t.MaxRecords-m.Records || m.RedactedFields < 0 || m.RecoveryComplete && (m.OmittedExpired != 0 || m.RedactedFields != 0) {
+	if m.Source.CreatedAt <= 0 || len(m.Source.Name) < 1 || len(m.Source.Name) > 128 || !utf8.ValidString(m.Source.Name) || m.Source.CreatedBy != "core-004" || m.Source.CatalogRevision < 1 || (m.Source.RequiredCapabilities != `["core.v1","indexes.v1","ttl.v1"]` && m.Source.RequiredCapabilities != migrationCapabilities) || !descriptionOK(m.Source.Description) || !descriptionOK(m.Description) || m.OmittedExpired < 0 || m.OmittedExpired > t.MaxRecords-m.Records || m.RedactedFields < 0 || m.ProtectedPolicy == "ciphertext" && (m.OmittedExpired != 0 || m.RedactedFields != 0) {
 		return out, rejection("EDB_EXPORT_MANIFEST")
 	}
-	if m.Version != 1 || m.ID != t.ExpectedID || m.Kind != "ioedb-logical" || !m.Complete || !m.Source.DatabaseID.Valid() || !m.Source.GenerationID.Valid() || m.Source.FormatVersion != 4 || m.Reference.IsZero() || m.Records < 0 || m.Records > t.MaxRecords || m.Bytes < 0 || m.Bytes > t.MaxBytes || m.OrdinaryDataPolicy != "private-local-cleartext" || m.RecoveryComplete != (m.ProtectedPolicy == "ciphertext") || m.ProtectedPolicy != "redacted" && m.ProtectedPolicy != "ciphertext" || len(m.Contracts) < 1 || len(m.Contracts) > 128 {
+	if m.Version != 1 || m.ID != t.ExpectedID || m.Kind != "ioedb-logical" || !m.Complete || !m.Source.DatabaseID.Valid() || !m.Source.GenerationID.Valid() || m.Source.FormatVersion != 4 || m.Reference.IsZero() || m.Records < 0 || m.Records > t.MaxRecords || m.Bytes < 0 || m.Bytes > t.MaxBytes || m.OrdinaryDataPolicy != "private-local-cleartext" || m.RecoveryComplete && (m.ProtectedPolicy != "ciphertext" || m.Namespace != "" || m.Collection != "" || len(m.OmittedCatalog) > 0) || m.ProtectedPolicy != "redacted" && m.ProtectedPolicy != "ciphertext" || len(m.Contracts) < 1 || len(m.Contracts) > 128 {
 		return out, rejection("EDB_EXPORT_MANIFEST")
+	}
+	omissions := map[string]bool{}
+	for _, name := range m.OmittedCatalog {
+		if omissions[name] || name != "migration-ledger" && name != "unselected-scopes" {
+			return out, rejection("EDB_EXPORT_MANIFEST")
+		}
+		omissions[name] = true
+	}
+	if omissions["unselected-scopes"] != (m.Namespace != "" || m.Collection != "") || omissions["migration-ledger"] != (m.Source.RequiredCapabilities == migrationCapabilities && !m.RecoveryComplete) || len(m.Ledger) > 0 && !m.RecoveryComplete {
+		return out, rejection("EDB_EXPORT_MANIFEST")
+	}
+	if m.RecoveryComplete != (m.ProtectedPolicy == "ciphertext" && m.Namespace == "" && m.Collection == "" && len(m.OmittedCatalog) == 0) {
+		return out, rejection("EDB_EXPORT_INCOMPLETE")
+	}
+	if len(m.Ledger) > maxMigrationEntries {
+		return out, rejection("EDB_MIGRATION_LEDGER_LIMIT")
+	}
+	if m.RecoveryComplete && (m.Source.RequiredCapabilities == migrationCapabilities) != (len(m.Ledger) > 0) {
+		return out, rejection("EDB_EXPORT_INCOMPLETE")
+	}
+	for _, entry := range m.Ledger {
+		if e := validateAppliedMigration(entry, m.Source.DatabaseID); e != nil {
+			return out, e
+		}
 	}
 	f, e := a.OpenReadFile("records.ndjson")
 	if e != nil {
@@ -522,7 +566,7 @@ func VerifyExport(ctx context.Context, path string, t ExportTrust) (out Verified
 	}
 	required := protectedPurposes(contracts)
 	snapshot := KeySnapshot{}
-	if m.RecoveryComplete && len(required) > 0 {
+	if m.ProtectedPolicy == "ciphertext" && len(required) > 0 {
 		if t.Options.KeyProvider == nil {
 			return out, rejection("EDB_KEY_UNAVAILABLE")
 		}
@@ -559,7 +603,7 @@ func VerifyExport(ctx context.Context, path string, t ExportTrust) (out Verified
 		if !ok {
 			return rejection("EDB_EXPORT_RECORD")
 		}
-		if m.RecoveryComplete {
+		if m.ProtectedPolicy == "ciphertext" {
 			if len(r.Redacted) > 0 {
 				return rejection("EDB_EXPORT_RECORD")
 			}

@@ -427,3 +427,32 @@ func TestLogicalSelectionBoundsAndCancellation(t *testing.T) {
 		t.Fatal("selection", e)
 	}
 }
+
+func TestLogicalPartialRecoveryScopeNeverWholeDatabaseReady(t *testing.T) {
+	ctx := context.Background()
+	d, c, _, _ := basicDatabase(t)
+	if _, e := c.Insert(ctx, basicModel{Name: "selected"}, InsertOptions{}); e != nil {
+		t.Fatal(e)
+	}
+	path := filepath.Join(t.TempDir(), "partial")
+	capture, e := d.Export(ctx, path, ExportOptions{Namespace: "one", Collection: "items", Recovery: true, AllowOrdinaryCleartext: true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	m, _ := basicSchema(t).Manifest("one", "items")
+	trust := ExportTrust{ExpectedID: capture.ID, ExpectedManifestSHA256: capture.ManifestSHA256, AllowOrdinaryCleartext: true, Options: Options{Name: "scope", Manifest: m}}
+	proof, e := VerifyExport(ctx, path, trust)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if proof.manifest.RecoveryComplete || proof.manifest.ProtectedPolicy != "ciphertext" {
+		t.Fatal("partial scope claimed whole database recovery")
+	}
+	workspace := filepath.Join(t.TempDir(), "refused")
+	if _, _, e = PrepareLogicalRecovery(ctx, proof, workspace, trust); e == nil {
+		t.Fatal("incomplete database activated for recovery")
+	}
+	if _, e = os.Stat(workspace); !os.IsNotExist(e) {
+		t.Fatal("partial recovery staged before completeness guard")
+	}
+}

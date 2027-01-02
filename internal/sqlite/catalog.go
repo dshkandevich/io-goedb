@@ -97,7 +97,7 @@ func readMetadata(c *sqlite3.Conn) (m Metadata, err error) {
 	if s.Step() || s.Err() != nil || !validName(m.Name) || (m.FormatVersion < 1 || m.FormatVersion > 4) || m.CreatedAt <= 0 || m.CreatedBy != map[int]string{1: "fdn-001", 2: "core-001", 3: "core-002", 4: "core-004"}[m.FormatVersion] || m.CatalogRevision < 1 || !validDescription(m.Description) {
 		return Metadata{}, fail("EDB_INVALID_CATALOG")
 	}
-	if version != strconv.Itoa(m.FormatVersion) || m.RequiredCapabilities != map[int]string{1: capability, 2: `["core.v1"]`, 3: `["core.v1","indexes.v1"]`, 4: `["core.v1","indexes.v1","ttl.v1"]`}[m.FormatVersion] {
+	if version != strconv.Itoa(m.FormatVersion) || (m.RequiredCapabilities != map[int]string{1: capability, 2: `["core.v1"]`, 3: `["core.v1","indexes.v1"]`, 4: `["core.v1","indexes.v1","ttl.v1"]`}[m.FormatVersion] && !(m.FormatVersion == 4 && m.RequiredCapabilities == `["core.v1","indexes.v1","ttl.v1","migrations.v1"]`)) {
 		return Metadata{}, fail("EDB_UNSUPPORTED_CAPABILITY")
 	}
 

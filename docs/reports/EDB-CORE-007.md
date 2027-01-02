@@ -1,6 +1,6 @@
 # EDB-CORE-007 — Provision, Migration & Compatibility
 
-2027-01-02. **IN PROGRESS /G0–G1 provisioning, immutable plans and approval**.
+2027-01-02. **IN PROGRESS /G0–G2 atomic bounded apply and exact-source recovery**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Prerequisite CORE006 TECHNICAL PASS,6 gates/
 29 AC, source3a7802628b54ec79a5114d68b3659c46db328775, complete report/readback commit
 `ecf5149728179d88ff71f89bc3677506db997ded` (step starting SHA).
@@ -46,11 +46,11 @@ duplicate registry and panic sanitation. No full suite/reviewer. gofmt/diff PASS
 | C007-AC-07 | PASS | G1 actual additive apply/reopen, read-only bounded preflight and generation guard fixtures; migration apply integration G2 |
 | C007-AC-08 | PASS | G1 actual additive apply/reopen, read-only bounded preflight and generation guard fixtures; migration apply integration G2 |
 | C007-AC-09 | PASS | G1 actual additive apply/reopen, read-only bounded preflight and generation guard fixtures; migration apply integration G2 |
-| C007-AC-10 | NOT_RUN | G1–G5 pending |
-| C007-AC-11 | NOT_RUN | G1–G5 pending |
-| C007-AC-12 | NOT_RUN | G1–G5 pending |
-| C007-AC-13 | NOT_RUN | G1–G5 pending |
-| C007-AC-14 | NOT_RUN | G1–G5 pending |
+| C007-AC-10 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
+| C007-AC-11 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
+| C007-AC-12 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
+| C007-AC-13 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
+| C007-AC-14 | PASS | G2 real exact-source native capture/rehearsal, atomic schema/index/codec/ledger, rollback and stale generation tests |
 | C007-AC-15 | NOT_RUN | G1–G5 pending |
 | C007-AC-16 | NOT_RUN | G1–G5 pending |
 | C007-AC-17 | NOT_RUN | G1–G5 pending |
@@ -134,3 +134,81 @@ fixed before behavioural checks. No full suite/reviewer. No applied migration le
 new format/automatic upgrade yet; G2/G3 implement/qualify actual atomic version switch.
 
 Final G1 estimate/fingerprint fields rerun, same targeted CGO0 selector: PASS root0.234s/engine0.002s.
+
+## G2 — exact-source recovery и atomic bounded migration
+
+G1 опубликован/readback `47baf27c3289309a976a92643ea288aee9df55f4`.
+ApplyMigration выполняет явно составленные ordered scopes как один ограниченный
+логический atomic step, до16 разных коллекций; скрытых chunk commits нет. После
+exclusive admission: точные source bindings и current-data preflight, пространство/
+WAL/resource bounds, native backup всей БД и full verification + копированная rehearsal
+CORE006. Сверяются точные source metadata/catalog, а не произвольный старый artifact.
+Тот же guard/preflight повторяется в authoritative write Tx перед изменениями.
+Устаревший generation/неподходящие данные отказывают до создания backup.
+
+В одном managed SQLite Tx: ограниченный обход всех retained rows, strict typed
+transform/validation/crypto, shadow table, native constrained copy/rebuilt indexes,
+DDL/catalog/schema/FieldID switch и applied ledger. Source table сохраняется до
+transactional cutover. Используется повторное создание точного canonical DDL и
+INSERT SELECT внутри того же Tx; ALTER RENAME меняет текст DDL кавычками и здесь
+не нужен. FK/STRICT/native unique не отключаются. Любая ошибка возвращает прежние
+records/catalog/indexes/ledger вместе. Native stats и инженерная консервативная
+оценка workspace/WAL ограничивают операцию; измерения footprint/performance — QA003.
+Превышение лимита не превращается в chunking или ослабление durability.
+
+ID/CreatedAt/абсолютный ExpiresAt сохраняются, expired rows физически преобразуются,
+но не оживают. Переписанный payload/schema envelope получает свежий opaque Revision;
+чистый index-only переход сохраняет токены. UpdatedAtPolicy Logical (default) применяет
+фиксированное migration UTC time к реальным изменениям; явный Mechanical сохраняет
+business UpdatedAt для codec/layout преобразования. Смысл mechanical — приложение,
+не доказательство эквивалентности произвольной Go-функции. После commit старый handle
+withdrawn/closed, target открывается явно; прежние typed handles/cursors/CAS не обходят
+новый контракт. StorageGeneration не меняется обычной миграцией.
+
+Applied ledger v1 вводится только явной успешной миграцией и атомарно с target:
+MigrationPlanID/fingerprint/execution, source generation/contracts, target refs,
+transform contracts, backup ID/digest/required key refs, время/duration/count/result,
+bounded optional description; никаких records/plaintext/raw keys. Append-only API,
+не более1024 entries/8MiB, entry≤64KiB; отказ вместо pruning. Exact DDL/strict JSON/
+identities/native refs проверяются при Open/Verify. Capability migrations.v1 вводится
+в том же commit, older readers без неё fail closed до writable Open. Format4, pins
+и принятые ADR не меняются; source без ledger открывается без upgrade. Outcome/status
+и отдельное reconciliation API квалифицируются G3.
+
+Связанный corrective finding G2: CORE006 ciphertext export выбранного namespace/
+collection ранее ошибочно получал whole-DB RecoveryComplete. Исправлен без изменения
+контракта: completeness привязана к целой БД, omissions явные, partial cipher export
+по-прежнему требует auth/reseal, PrepareLogicalRecovery отказывает до workspace.
+TestLogicalPartialRecoveryScopeNeverWholeDatabaseReady закрепляет негативный сценарий.
+Исторический CORE006 отчёт не переписан; correction фиксируется здесь и в итоговой QA.
+При introduced ledger native recovery сохраняет его как SQLite data; полный logical
+recovery включает immutable ledger, default/partial явно помечают omission. Clone
+новой identity не выдаёт чужую applied history за свою. Metadata bounds проверяются
+до publication, self-generated неподдерживаемый manifest не публикуется complete.
+
+Permanent tests:
+- TestMigrationAtomicSchemaIndexLedgerAndStaleAccess: реальный typed transform,
+new schema/unique index/envelope/ledger, oracle значений/IDs/time/expiry, stale access,
+FullVerify target и сохранный точный pre-migration artifact.
+- TestMigrationRollbackCatalogRecordsIndexesAndLedger: ошибки after-shadow/before-ledger/
+before-commit, реальная SQLite DDL error в owned fixture, cancellation; полный rollback,
+источник Ready и проверенный preimage остаётся.
+- TestMigrationApplyRepeatsDriftAndGenerationBeforeBackup: новые unique collisions и
+реальный restore в новый generation отказывают до backup/apply.
+- TestMigrationStampAndIndexOnlyPreserveMetadata: retained expired, чистый stamping/
+index-only, корректные revision/time/deadline и cursor guards.
+- TestMigrationActualCodecWireTransition: реальный codec v1 string -> v2 integer,
+тот же domain value, explicit Mechanical, свежий Revision/сохранный UpdatedAt.
+- TestMigrationExclusiveAdmissionDuringQualifiedBackup: канал barrier после rehearsal,
+обычные чтения/bind отклонены, другая независимая БД работает, затем atomic commit.
+- TestMigrationLedgerSurvivesNativeAndLogicalRecovery: реальные native и logical
+restore, immutable history/IDs/данные сохранены без fabricated new execution.
+
+Pinned CGO0 `go test . ./internal/sqlite -run 'TestMigration|TestProvision|TestLogical|TestRestore|TestR1Verify' -count=1 -timeout 60s`:
+exit0 PASS root0.771s/engine0.002s.
+CGO1 `go test -race . -run 'TestMigrationAtomic|TestMigrationRollback|TestMigrationExclusive|TestMigrationApplyRepeats|TestLogicalPartialRecovery' -count=1 -timeout 60s`:
+exit0 PASS2.529s. Дополнительный targeted race ledger/recovery/codec ниже.
+Никакой полной suite, FDN rerun, independent reviewer, releases, P1 или физического
+power-loss claim. Bounded fault seams приватны тестам, не public SQL/callback API.
+
+CGO1 `go test -race . -run 'TestMigrationLedgerSurvivesNativeAndLogicalRecovery|TestMigrationActualCodecWireTransition' -count=1 -timeout 60s`: exit0 PASS1.869s.

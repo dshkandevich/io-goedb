@@ -410,3 +410,18 @@ current-data dry-run under maintenance before backup/apply; compatible ordinary 
 allowed, restore generation always invalidates. Pure transform callbacks must be bounded
 and side-effect free; two calls detect obvious nondeterminism, not arbitrary Go purity.
 Potentially lossy transforms require destructive acknowledgement. No implicit upgrade.
+
+CORE007 G2: `ApplyMigration` uses one explicitly composed atomic step of up to16
+collection scopes. Exact approved source is revalidated under exclusive admission
+before native Backup/Verify/copied Rehearse; target data/DDL/index/catalog/ledger commit
+together with WAL/FULL. No hidden chunking, row drop, constraint disable or auto retry.
+Committed transition closes old handle; explicitly Open target Options. Logical timestamp
+policy is default, explicit Mechanical preserves UpdatedAt for declared codec/layout
+rewrites; rewritten envelopes get fresh Revision. Storage generation unchanged.
+Ledger v1 is bounded1024 entries/8MiB (entry64KiB), append-only, capability migrations.v1
+introduced explicitly with first migration; normal Open never upgrades old catalog.
+Full native/logical recovery retains immutable ledger; independent clone gets new history.
+Whole-DB logical RecoveryComplete requires unselected complete scope. Selected ciphertext
+exports carry explicit omissions and cannot be activated as full same-identity recovery.
+All payloads remain stream/budget bounded, only key-ref/structural metadata in ledger;
+unknown external backup/key dependencies still require application/Owner decisions.

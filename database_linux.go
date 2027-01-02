@@ -28,21 +28,23 @@ type Options struct {
 // Database owns a private directory and bounded connections until Close drains.
 // It must not be copied. Lifecycle errors never authorize automatic write replay.
 type Database struct {
-	backupFault     func(string) error // bounded test-only phase fault seam; never a public callback
-	keys            keyPolicyState
-	cleanup         cleanupState
-	cleanupOptions  CleanupOptions
-	clock           clockState
-	storageFull     atomic.Bool
-	maintenance     maintenanceState
-	resources       ResourceOptions
-	readers         int
-	observer        chan<- CommitMetadata
-	observerDropped atomic.Uint64
-	engine          *engine.DB
-	catalog         map[string]catalogCollection
-	differences     []Difference
-	registry        Registry
+	migrationNativeFault func(*sqlite3.Conn, string) error // private native DDL failure seam for bounded tests
+	migrationFault       func(string) error                // bounded test-only phase seam; no application callback
+	backupFault          func(string) error                // bounded test-only phase fault seam; never a public callback
+	keys                 keyPolicyState
+	cleanup              cleanupState
+	cleanupOptions       CleanupOptions
+	clock                clockState
+	storageFull          atomic.Bool
+	maintenance          maintenanceState
+	resources            ResourceOptions
+	readers              int
+	observer             chan<- CommitMetadata
+	observerDropped      atomic.Uint64
+	engine               *engine.DB
+	catalog              map[string]catalogCollection
+	differences          []Difference
+	registry             Registry
 }
 
 // Metadata is a detached, non-secret format and identity snapshot.
