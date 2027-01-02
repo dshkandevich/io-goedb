@@ -1,13 +1,17 @@
 # Developer guide — experimental Sprint 01 candidate
 
-Sprint01 S-G1 **FAIL / STOP**, Owner Acceptance **PENDING**. Current mandatory gaps:
+Sprint01 historical S-G1 **FAIL**, Owner Acceptance **PENDING**. The original reviewed candidate had four mandatory gaps:
 GetMany/RecheckStorage bypass scoped reentry detection; Verify omits current database
 metadata/format validation; Many helpers enforce limits after preparing the input;
 literal prefix/suffix comparison mishandles accepted strings containing NUL.
 These paths do not fully satisfy their contracts. See [R-01–04 and dispositions](reports/EDB-SPRINT-001.md).
-Source is frozen at `63bde7fc66ce3f2ca79e1db923a30023aabfc859`; no correction or next
-sprint is authorized by this report. Details below describe the candidate and
-intended contracts subject to these explicit gaps.
+Original reviewed source: `63bde7fc66ce3f2ca79e1db923a30023aabfc859`. Owner authorized
+[EDB-SPRINT-001-R1](tasks/EDB-SPRINT-001-R1.md) only on 2027-01-02 (G0–G5 / 18 AC).
+Refer to its [execution report](reports/EDB-SPRINT-001-R1.md) and [roadmap](ROADMAP.md)
+for current progress and closure evidence. Historical findings remain recorded;
+this guide describes the intended contracts, not a new verification or acceptance.
+Sprint02 / CORE-005 remains NOT AUTHORIZED, including after a technical R1 PASS
+until separate Owner Acceptance and launch.
 
 ## Module and toolchain decision (FDN G0)
 
