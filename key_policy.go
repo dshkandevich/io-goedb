@@ -1,10 +1,13 @@
 package ioedb
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/dshkandevich/io-goedb/internal/identity"
+	"github.com/ncruces/go-sqlite3"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -62,6 +65,7 @@ const MaxKeySealAttempts uint64 = 1 << 24
 const MaxKeySealBytes uint64 = 1 << 34
 
 type keyPolicyState struct {
+	blocked  atomic.Bool
 	mu       sync.RWMutex
 	provider KeyProvider
 	snapshot KeySnapshot
@@ -141,8 +145,104 @@ func (d *Database) initKeys(ctx context.Context, p KeyProvider) error {
 	}
 	d.keys.provider = p
 	d.keys.snapshot = s
-	return nil
+	return d.checkProtectedKeys(ctx)
 }
 
 // Avoid accidentally exposing provider errors through ordinary JSON projections.
 var _ json.Marshaler = KeySnapshot{}
+
+// RefreshKeys resolves externally before admission coordination, then drains old
+// leases. Revocation becomes known at this explicit fence; no instantaneous
+// revocation of already revealed application plaintext is promised.
+func (d *Database) RefreshKeys(ctx context.Context) error {
+	if e := rejectReentry(ctx, d); e != nil {
+		return e
+	}
+	if len(d.keys.required) == 0 {
+		return nil
+	}
+	d.keys.blocked.Store(true)
+	bounded, cancel := context.WithTimeout(ctx, d.transactionTimeout())
+	defer cancel()
+	s, e := providerSnapshot(bounded, d.keys.provider)
+	if e != nil {
+		return e
+	}
+	s, e = freezeKeys(s, d.keys.required)
+	if e != nil {
+		return e
+	}
+	for !d.keys.mu.TryLock() {
+		select {
+		case <-bounded.Done():
+			return bounded.Err()
+		case <-time.After(time.Millisecond):
+		}
+	}
+	defer d.keys.mu.Unlock()
+	if e := bounded.Err(); e != nil {
+		return e
+	}
+	for _, next := range s.Keys {
+		for _, old := range d.keys.snapshot.Keys {
+			if next.ID == old.ID && (next.Purpose != old.Purpose || !bytes.Equal(next.Bytes, old.Bytes)) {
+				return rejection("EDB_KEY_ID_REUSED")
+			}
+		}
+	}
+	prior := d.keys.snapshot
+	d.keys.snapshot = s
+	if e = d.checkProtectedKeys(bounded); e != nil {
+		d.keys.snapshot = prior
+		return e
+	}
+	d.keys.blocked.Store(false)
+	return nil
+}
+
+// Caller holds the key policy lease or exclusive refresh fence. All physical rows,
+// including retained expired ciphertext, are checked. No provider IO under reader.
+func (d *Database) checkProtectedKeys(ctx context.Context) error {
+	if len(d.keys.required) == 0 {
+		return nil
+	}
+	return d.engine.Read(ctx, func(conn *sqlite3.Conn) error {
+		checked := 0
+		for _, b := range d.catalog {
+			if len(protectedPurposes(map[string]catalogCollection{"scope": b})) == 0 {
+				continue
+			}
+			s, _, e := conn.Prepare("SELECT id,payload FROM " + b.Physical)
+			if e != nil {
+				return e
+			}
+			for s.Step() {
+				if e = ctx.Err(); e != nil {
+					s.Close()
+					return e
+				}
+				checked++
+				if checked > 100000 {
+					s.Close()
+					return rejection("EDB_KEY_SCAN_LIMIT")
+				}
+				var id RecordID
+				if id.UnmarshalBinary(s.ColumnBlob(0, nil)) != nil {
+					s.Close()
+					return rejection("EDB_INVALID_RECORD")
+				}
+				raw := []byte(s.ColumnText(1))
+				if e = d.authenticateProtected(b, id, raw, raw); e != nil {
+					s.Close()
+					return e
+				}
+			}
+			e = s.Err()
+			s.Close()
+			if e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+}

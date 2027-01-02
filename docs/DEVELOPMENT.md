@@ -278,3 +278,16 @@ returns plaintext only deliberately; application authorizes access. AES-256-GCM 
 standard random-nonce API, bounded v1 envelope and stable ID/type/key AAD. Seal spends
 external reservation before SQLite admission, even on later rollback/no-op. Providers
 must be qualified separately (G2 pending); in-memory fixtures are not durable budgets.
+
+
+CORE-005 G2 key policy: provider snapshots are immutable copied material, leased at
+most one hour. Active/DecryptOnly keys, stable UUIDv7 version IDs, no byte reassignment.
+Reserve must durably spend across all writers/clones/restart/rollback before returning,
+including attempted seals not committed. Root rejects unknown accounting and totals
+above2^24 seals/2^34 plaintext bytes per key. A DB counter is insufficient. Test-only
+external file accounting is not a production provider. RefreshKeys resolves externally,
+fences/drains old leases and validates retained ciphertext, including expired rows;
+failed refresh blocks new protected operations until successful explicit refresh.
+Open scan budget100000 protected physical records; over-budget fails, never partial Ready.
+Revocation is known at explicit refresh/lease expiry; already revealed plaintext or
+uncooperative user code cannot be forcibly revoked. No automatic key deletion.

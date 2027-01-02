@@ -154,6 +154,9 @@ func Seal[V, T any](ctx context.Context, c *Collection[T], id RecordID, path str
 	d := c.db
 	d.keys.mu.RLock()
 	defer d.keys.mu.RUnlock()
+	if d.keys.blocked.Load() {
+		return zero, rejection("EDB_KEY_POLICY")
+	}
 	s := d.keys.snapshot
 	k, e := keyFor(s, f.Protection.Purpose, KeyID{}, true)
 	if e != nil {
@@ -168,7 +171,7 @@ func Seal[V, T any](ctx context.Context, c *Collection[T], id RecordID, path str
 	if e = ctx.Err(); e != nil {
 		return zero, e
 	}
-	if !s.ExpiresAt.After(time.Now()) {
+	if d.keys.blocked.Load() || !s.ExpiresAt.After(time.Now()) {
 		return zero, rejection("EDB_KEY_POLICY")
 	}
 	aead, e := keyAEAD(k)
@@ -240,6 +243,9 @@ func Reveal[V, T any](ctx context.Context, c *Collection[T], id RecordID, path s
 	}
 	c.db.keys.mu.RLock()
 	defer c.db.keys.mu.RUnlock()
+	if c.db.keys.blocked.Load() {
+		return zero, rejection("EDB_KEY_POLICY")
+	}
 	raw, e := c.db.openProtected(c.binding, id, f, value.wire, c.db.keys.snapshot)
 	if e != nil {
 		return zero, e
@@ -330,12 +336,21 @@ func (d *Database) writerKeyPolicy(ctx context.Context) (func(), error) {
 	if len(d.keys.required) == 0 {
 		return func() {}, nil
 	}
-	d.keys.mu.RLock()
+	bounded, cancel := context.WithTimeout(ctx, d.transactionTimeout())
+	for !d.keys.mu.TryRLock() {
+		select {
+		case <-bounded.Done():
+			cancel()
+			return nil, bounded.Err()
+		case <-time.After(time.Millisecond):
+		}
+	}
+	cancel()
 	if e := ctx.Err(); e != nil {
 		d.keys.mu.RUnlock()
 		return nil, e
 	}
-	if !d.keys.snapshot.ExpiresAt.After(time.Now()) {
+	if d.keys.blocked.Load() || !d.keys.snapshot.ExpiresAt.After(time.Now()) {
 		d.keys.mu.RUnlock()
 		return nil, rejection("EDB_KEY_POLICY")
 	}

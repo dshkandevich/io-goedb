@@ -279,7 +279,7 @@ func compileType(t reflect.Type, path string, opts map[string]FieldOptions, used
 		}
 		var nested bool
 		_ = visitFields([]fieldDescriptor{logical}, func(x fieldDescriptor) error {
-			if x.Kind == "protected" {
+			if x.Kind == "protected" || len(x.Default) > 0 {
 				nested = true
 			}
 			return nil

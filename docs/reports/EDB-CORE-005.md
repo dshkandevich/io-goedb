@@ -1,6 +1,6 @@
 # EDB-CORE-005 — Security, Protected Fields & Key Policy
 
-2027-01-02. **IN PROGRESS — G0/G1 implemented**.
+2027-01-02. **IN PROGRESS — G0–G2 implemented**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Никакого security certification/release.
 
 ## Baseline / contracts
@@ -62,11 +62,11 @@ or NOT_RUN and whole step NOT PASS. No full suite/reviewer at this checkpoint.
 | C005-AC-08 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
 | C005-AC-09 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
 | C005-AC-10 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
-| C005-AC-11 | NOT_RUN | G2 pending |
-| C005-AC-12 | NOT_RUN | G2 pending |
-| C005-AC-13 | NOT_RUN | G2 pending |
-| C005-AC-14 | NOT_RUN | G2 pending |
-| C005-AC-15 | NOT_RUN | G2 pending |
+| C005-AC-11 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
+| C005-AC-12 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
+| C005-AC-13 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
+| C005-AC-14 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
+| C005-AC-15 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
 | C005-AC-16 | NOT_RUN | G3 pending |
 | C005-AC-17 | NOT_RUN | G3 pending |
 | C005-AC-18 | NOT_RUN | G3 pending |
@@ -104,3 +104,40 @@ RAM zeroization/hostile memory inspection not promised; owned buffers best effor
 Pinned CGO0 `go test . -run 'TestProtected|TestCASNoop|TestBulk|TestTransactions' -count=1 -timeout 30s`: exit0 PASS0.031s.
 First test compile failed because one-line test provider struct lacked test counters;
 fixed only fixture, subsequent targeted runs PASS. No full suite/reviewer.
+
+## G2 — independent key policy / usage accounting
+
+G1 published/readback `cb73ae516a2141e13b46683da83a63107e1906fe`.
+Immutable copied leased snapshot (max64 keys, lease≤1hour), active purpose and historical
+DecryptOnly; unknown/disabled material not authorization. Stable KeyID/version may
+never refer to different bytes; refresh detects local identity reuse, provider owns
+cross-process/restart immutability. Required unprotected DB remains provider-independent.
+Refresh resolves outside writer, blocks new protected admissions, context-bounded old
+lease drain, validates all retained ciphertext (including expired), then publishes.
+Failure retains fail-closed state; successful explicit refresh required, not stale
+policy fallback. Initial protected Open performs bounded≤100000 physical-row key/
+authentication preflight before Ready; otherwise typed limit/unavailable, no repair.
+
+Seal requests independently durable one-use reservation before encrypt; UUID request,
+epoch/key, monotonic attempted seals/bytes and durable flag validated. Engineering
+ceiling2^24 attempted seals /2^34 canonical plaintext bytes per key, lower test-provider
+budgets, no DB counter/row count/in-memory production budget. Attempt stays spent if
+never inserted, rolled back, unknown or DB restarted. Key-wide across isolated writers.
+No external IO/callback under managed writer; one codec/provider call remains cooperative.
+
+Synthetic fileUsageProvider is test-only external accounting, separate from DB, flock
+serialization and fsync-before-ack, no create-zero on missing/corrupt state. Controlled
+same-key two DB writers, rollback, native CommitHook unknown and close/reopen demonstrate
+attempts persist. Test re-instantiates provider against existing external file: neither
+DB restart nor rollback owns/resets it. Not a production provider or physical power test.
+Invalid reservation IDs/epoch/key/durable/counts/error reject before any seal/mutation.
+Missing historical key rejects Open even for retained expired ciphertext.
+
+Pinned CGO0 `go test . -run 'TestProtectedExternal|TestProtectedUsage|TestProtectedPolicy|TestProtectedInvalidReservations' -count=1 -timeout 30s`: exit0 PASS0.042s.
+Focused CGO1 `go test -race . -run 'TestProtectedExternal|TestProtectedPolicy' -count=1 -timeout 60s`: exit0 PASS1.132s.
+Local diagnosis corrected failed-refresh fallback to old usable policy; final regression
+proves blocked until successful explicit refresh. gofmt/diff PASS; no full suite/reviewer.
+
+G2 publication preflight found owner docs-only commit5e55e4c (Sprint03 specifications),
+no staged overlap/source drift. Inspected diff/AGENTS updates, safe FF preserved G2.
+No reset/stash/rebase/force; this does not authorize Sprint03/QA003/releases.
