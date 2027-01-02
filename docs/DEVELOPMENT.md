@@ -291,3 +291,13 @@ failed refresh blocks new protected operations until successful explicit refresh
 Open scan budget100000 protected physical records; over-budget fails, never partial Ready.
 Revocation is known at explicit refresh/lease expiry; already revealed plaintext or
 uncooperative user code cannot be forcibly revoked. No automatic key deletion.
+
+
+CORE-005 G3: KeyUsage(ctx, limit) reports live/retained-expired ciphertext references
+on a bounded snapshot, including format/generation; external backup/export/staging
+knowledge remains explicitly unknown, not permission to retire keys. Quick Verify
+performs bounded protected authentication on its same snapshot; Full also validates
+all actual records. Missing history/corruption/budget does not become a full PASS.
+RefreshKeys is explicit active-version transition, no lazy rewrite or key deletion.
+Authorized old decrypt-only ciphertext remains usable; new seals use the active key.
+Database/Collection/Options diagnostics and ordinary Options JSON are redacted.

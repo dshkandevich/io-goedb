@@ -206,43 +206,44 @@ func (d *Database) checkProtectedKeys(ctx context.Context) error {
 	if len(d.keys.required) == 0 {
 		return nil
 	}
-	return d.engine.Read(ctx, func(conn *sqlite3.Conn) error {
-		checked := 0
-		for _, b := range d.catalog {
-			if len(protectedPurposes(map[string]catalogCollection{"scope": b})) == 0 {
-				continue
-			}
-			s, _, e := conn.Prepare("SELECT id,payload FROM " + b.Physical)
-			if e != nil {
+	return d.engine.Read(ctx, func(conn *sqlite3.Conn) error { return d.checkProtectedKeysOn(ctx, conn, d.catalog, 100000) })
+}
+func (d *Database) checkProtectedKeysOn(ctx context.Context, conn *sqlite3.Conn, catalog map[string]catalogCollection, limit int) error {
+	checked := 0
+	for _, b := range catalog {
+		if len(protectedPurposes(map[string]catalogCollection{"scope": b})) == 0 {
+			continue
+		}
+		s, _, e := conn.Prepare("SELECT id,payload FROM " + b.Physical)
+		if e != nil {
+			return e
+		}
+		for s.Step() {
+			if e = ctx.Err(); e != nil {
+				s.Close()
 				return e
 			}
-			for s.Step() {
-				if e = ctx.Err(); e != nil {
-					s.Close()
-					return e
-				}
-				checked++
-				if checked > 100000 {
-					s.Close()
-					return rejection("EDB_KEY_SCAN_LIMIT")
-				}
-				var id RecordID
-				if id.UnmarshalBinary(s.ColumnBlob(0, nil)) != nil {
-					s.Close()
-					return rejection("EDB_INVALID_RECORD")
-				}
-				raw := []byte(s.ColumnText(1))
-				if e = d.authenticateProtected(b, id, raw, raw); e != nil {
-					s.Close()
-					return e
-				}
+			checked++
+			if checked > limit {
+				s.Close()
+				return rejection("EDB_KEY_SCAN_LIMIT")
 			}
-			e = s.Err()
-			s.Close()
-			if e != nil {
+			var id RecordID
+			if id.UnmarshalBinary(s.ColumnBlob(0, nil)) != nil {
+				s.Close()
+				return rejection("EDB_INVALID_RECORD")
+			}
+			raw := []byte(s.ColumnText(1))
+			if e = d.authenticateProtected(b, id, raw, raw); e != nil {
+				s.Close()
 				return e
 			}
 		}
-		return nil
-	})
+		e = s.Err()
+		s.Close()
+		if e != nil {
+			return e
+		}
+	}
+	return nil
 }

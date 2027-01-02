@@ -34,8 +34,14 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 	if e := rejectReentry(ctx, d); e != nil {
 		return out, e
 	}
+	unlock, e := d.writerKeyPolicy(ctx)
+	if e != nil {
+		return out, e
+	}
+	defer unlock()
 	catalogOK := false
-	e := d.engine.Read(ctx, func(c *sqlite3.Conn) error {
+	protectedOK := false
+	e = d.engine.Read(ctx, func(c *sqlite3.Conn) error {
 		if e := d.engine.ValidateMetadata(c); e != nil {
 			out.Checks = append(out.Checks, CheckResult{"DatabaseMetadata", "FAIL", "format/capabilities/identity validation"})
 			return nil
@@ -88,6 +94,11 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 		}
 		out.Checks = append(out.Checks, CheckResult{"RuntimeContracts", "PASS", "required named versions/capabilities"})
 		if mode == Quick {
+			if e := d.checkProtectedKeysOn(ctx, c, actual, maxRecords); e != nil {
+				out.Checks = append(out.Checks, CheckResult{"ProtectedKeys", "FAIL", "bounded protected authentication incomplete"})
+				return nil
+			}
+			protectedOK = true
 			out.Checks = append(out.Checks, CheckResult{"Records", "NOT_CHECKED", "Quick does not scan payloads"})
 			return nil
 		}
@@ -112,7 +123,11 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 					recordFailed = true
 					break
 				}
-				if _, e = readStored(c, b, id, d.Metadata().GenerationID); e != nil {
+				record, err := readStored(c, b, id, d.Metadata().GenerationID)
+				if err == nil {
+					err = d.authenticateProtected(b, id, record.raw, record.raw)
+				}
+				if err != nil {
 					recordFailed = true
 					break
 				}
@@ -128,6 +143,7 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 				return nil
 			}
 		}
+		protectedOK = true
 		out.Checks = append(out.Checks, CheckResult{"Records", "PASS", "all actual records in snapshot validated"})
 		return nil
 	})
@@ -138,7 +154,11 @@ func (d *Database) Verify(ctx context.Context, mode VerifyMode, maxRecords int) 
 	if catalogOK {
 		ttl = CheckResult{"TTL", "PASS", "policy/system index; Full also validates record envelope"}
 	}
-	out.Checks = append(out.Checks, ttl, CheckResult{"ProtectedKeys", "NOT_CHECKED", "CORE-005 deferred"})
+	keys := CheckResult{"ProtectedKeys", "NOT_CHECKED", "metadata/catalog/record validation incomplete"}
+	if protectedOK {
+		keys = CheckResult{"ProtectedKeys", "PASS", "applicable ciphertext authenticated in snapshot"}
+	}
+	out.Checks = append(out.Checks, ttl, keys)
 	out.Passed = true
 	for _, c := range out.Checks {
 		if c.Status == "FAIL" || mode == FullVerify && c.Name == "Records" && c.Status != "PASS" {

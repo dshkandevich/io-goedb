@@ -1,6 +1,6 @@
 # EDB-CORE-005 — Security, Protected Fields & Key Policy
 
-2027-01-02. **IN PROGRESS — G0–G2 implemented**.
+2027-01-02. **IN PROGRESS — G0–G3 implemented**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Никакого security certification/release.
 
 ## Baseline / contracts
@@ -67,11 +67,11 @@ or NOT_RUN and whole step NOT PASS. No full suite/reviewer at this checkpoint.
 | C005-AC-13 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
 | C005-AC-14 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
 | C005-AC-15 | PASS | G2 immutable leases / external durable usage / fail-closed policy+Open tests |
-| C005-AC-16 | NOT_RUN | G3 pending |
-| C005-AC-17 | NOT_RUN | G3 pending |
-| C005-AC-18 | NOT_RUN | G3 pending |
-| C005-AC-19 | NOT_RUN | G3 pending |
-| C005-AC-20 | NOT_RUN | G3 pending |
+| C005-AC-16 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
+| C005-AC-17 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
+| C005-AC-18 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
+| C005-AC-19 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
+| C005-AC-20 | PASS | G3 rotation fence / retained usage / key-aware Verify / safe diagnostics and marker tests |
 | C005-AC-21 | NOT_RUN | G4 pending |
 | C005-AC-22 | NOT_RUN | G4 pending |
 | C005-AC-23 | NOT_RUN | G4 pending |
@@ -141,3 +141,34 @@ proves blocked until successful explicit refresh. gofmt/diff PASS; no full suite
 G2 publication preflight found owner docs-only commit5e55e4c (Sprint03 specifications),
 no staged overlap/source drift. Inspected diff/AGENTS updates, safe FF preserved G2.
 No reset/stash/rebase/force; this does not authorize Sprint03/QA003/releases.
+
+## G3 — rotation primitive, key-use facts, verification and redaction
+
+G2 published/readback `d2854282bb1df1158739c6e8bbf5b0b39b227566`, owner docs-only
+parent `5e55e4cb03262501025cd23007bb5098c02c11d5` preserved. Rotation via explicit
+RefreshKeys: new active write version, old authorized decrypt-only values retained,
+no lazy rewrite/key deletion. Controlled old writer lease held while refresh starts;
+new Seal blocked, old in-flight completes, refresh then publishes; new Seal uses new
+KeyID, old ciphertext still readable. Focused race confirms this boundary.
+
+KeyUsage bounded snapshot includes live and physically retained expired counts,
+format/generation and explicit ExternalDependenciesKnown=false. Zero current rows is
+not retirement approval; backups/staging/retention must be reconciled in006/007 and by
+Owner. No destructive retirement API. Quick now authenticates bounded protected rows
+in the SAME Verify connection/snapshot, Full authenticates actual record checks;
+missing key, corruption or exhausted scan never full PASS. No separate callback IO.
+
+Public Database/Collection/Options formatting and Options JSON redacted, key material/
+snapshots and Protected formatting remain safe. Metadata-only observer no values/keys.
+Synthetic marker absent tested ordinary output/main/WAL/SHM/lock; not arbitrary RAM,
+OS snapshots/secure erase. Exact key IDs in authorized KeyUsage local inspection are
+not metric labels; derived ciphertext/hash not diagnostics. Buffers best-effort only.
+
+`TestProtectedRotationFenceUsageAndVerification`: controlled leases, historical auth,
+old live1/expired1, new active key, no historical removal, Quick/Full auth then real
+retained ciphertext tag corruption → both non-PASS. `TestProtectedSafePublicFormatting`
+plus G1 marker path prove tested public projections. No process/power crash claim.
+
+Pinned CGO0 `go test . -run 'TestProtectedRotation|TestProtectedSafe|TestVerifyActualRecords|TestR1Verify' -count=1 -timeout 30s`: exit0 PASS0.118s.
+CGO1 `go test -race . -run 'TestProtectedRotation' -count=1 -timeout 60s`: exit0 PASS1.061s.
+gofmt/diff PASS; no full suite/independent reviewer.
