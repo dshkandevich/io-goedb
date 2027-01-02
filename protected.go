@@ -54,7 +54,7 @@ func protectedEnvelope(wire any) ([]byte, error) {
 		return nil, rejection("EDB_PROTECTED_ENVELOPE")
 	}
 	b, e := base64.StdEncoding.Strict().DecodeString(s)
-	if e != nil || len(b) < 1+12+16 || len(b) > MaxDocumentBytes || b[0] != 1 {
+	if e != nil || base64.StdEncoding.EncodeToString(b) != s || len(b) < 1+16+12+16 || len(b) > MaxDocumentBytes || b[0] != 1 {
 		return nil, rejection("EDB_PROTECTED_ENVELOPE")
 	}
 	return b, nil

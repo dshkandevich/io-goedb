@@ -1,6 +1,6 @@
 # EDB-CORE-005 — Security, Protected Fields & Key Policy
 
-2027-01-02. **IN PROGRESS — G0 schema/security baseline implemented**.
+2027-01-02. **IN PROGRESS — G0/G1 implemented**.
 Owner Acceptance PENDING AT SPRINT LEVEL. Никакого security certification/release.
 
 ## Baseline / contracts
@@ -55,13 +55,13 @@ or NOT_RUN and whole step NOT PASS. No full suite/reviewer at this checkpoint.
 | C005-AC-01 | PASS | pre-sync/accepted prerequisite/threat model above |
 | C005-AC-02 | PASS | retained engine/config/ownership + targeted native lifecycle tests |
 | C005-AC-03 | PASS | protected schema/FieldID/descriptors/capability binding + reopen |
-| C005-AC-04 | PARTIAL | opaque representation tested G0; deliberate reveal G1 pending |
+| C005-AC-04 | PASS | G0 opaque + G1 explicit typed Reveal under supplied key policy |
 | C005-AC-05 | PASS | actual protected predicates/index/sort/inner paths/dynamic positions reject |
-| C005-AC-06 | NOT_RUN | G1 pending |
-| C005-AC-07 | NOT_RUN | G1 pending |
-| C005-AC-08 | NOT_RUN | G1 pending |
-| C005-AC-09 | NOT_RUN | G1 pending |
-| C005-AC-10 | NOT_RUN | G1 pending |
+| C005-AC-06 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
+| C005-AC-07 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
+| C005-AC-08 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
+| C005-AC-09 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
+| C005-AC-10 | PASS | G1 TestProtectedAEADAndMutation + common executor / bounded envelope / typed AAD |
 | C005-AC-11 | NOT_RUN | G2 pending |
 | C005-AC-12 | NOT_RUN | G2 pending |
 | C005-AC-13 | NOT_RUN | G2 pending |
@@ -76,3 +76,31 @@ or NOT_RUN and whole step NOT PASS. No full suite/reviewer at this checkpoint.
 | C005-AC-22 | NOT_RUN | G4 pending |
 | C005-AC-23 | NOT_RUN | G4 pending |
 | C005-AC-24 | NOT_RUN | G4 pending |
+
+## G1 — standard AEAD / canonical binding / mutation
+
+G0 published/readback `e4b394534254555b12ea4c2f1dd53de11fe7fdd9`.
+Standard crypto/aes AES256 + cipher.NewGCMWithRandomNonce, random96-bit nonce/tag128
+embedded by standard AEAD, bounded canonical base64 envelope [v1,KeyID16,nonce+ciphertext+tag].
+AAD length-delimited domain/version/algorithm + stable DB/Namespace/Collection/
+Record/Field IDs + logical codec/type contract and key identity; no revision/TTL/name.
+Explicit Seal(ctx,collection,preassignedID,path,value) validates typed plaintext before
+SQLite admission; Reveal explicit. Protected wrapper contains ciphertext only.
+Common single/Tx/Batch executor authenticates all candidate protected values in Go,
+validates plaintext, writes ciphertext only. In-flight writer key lease is held across
+managed admission/commit; no provider callback under writer. Failed mutation poison
+and unknown/no-replay semantics inherited. Fresh authenticated equal logical value
+retains original wire/revision (reservation remains spent), metadata/TTL unchanged.
+Key-wide independent usage contract is declared, qualification/lifecycle G2 pending;
+G1 in-memory test provider is NOT durable/provider-production evidence.
+
+TestProtectedAEADAndMutation: actual Seal/Reveal/persisted CRUD, tested main/WAL/SHM/
+lock marker absent, ordinary JSON/formatting opaque; wrong key/tag/nonce/version/
+truncation/context/record/field/DB reject; actual wrong-context Insert rejects;
+Touch and equal-value no-op preserve ciphertext; ignored failure rolls back prior
+Tx insertion. No plaintext bind/temp/index creation path. Uncooperative user code,
+RAM zeroization/hostile memory inspection not promised; owned buffers best effort.
+
+Pinned CGO0 `go test . -run 'TestProtected|TestCASNoop|TestBulk|TestTransactions' -count=1 -timeout 30s`: exit0 PASS0.031s.
+First test compile failed because one-line test provider struct lacked test counters;
+fixed only fixture, subsequent targeted runs PASS. No full suite/reviewer.

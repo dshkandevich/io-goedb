@@ -135,6 +135,11 @@ func (d *Database) WriteTx(ctx context.Context, mc MutationContext, fn func(cont
 	if e := rejectReentry(ctx, d); e != nil {
 		return NotApplied, e
 	}
+	unlock, e := d.writerKeyPolicy(ctx)
+	if e != nil {
+		return NotApplied, e
+	}
+	defer unlock()
 	frozen, e := freezeMutationContext(mc)
 	if e != nil {
 		return NotApplied, e

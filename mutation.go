@@ -363,6 +363,10 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 		return zero, e
 	}
 	if q.kind == replaceMutation {
+		raw, e = d.retainProtectedWire(q.binding, q.id, raw, current.raw)
+		if e != nil {
+			return zero, e
+		}
 		old, err := strictJSON(current.raw)
 		if err != nil {
 			return zero, rejection("EDB_INVALID_RECORD")
@@ -374,6 +378,9 @@ func (d *Database) applyMutation(conn *sqlite3.Conn, q mutationRequest) (storedR
 		if err = checkImmutable(old, candidate, q.binding.Def.Schema.Fields); err != nil {
 			return zero, err
 		}
+	}
+	if e = d.authenticateProtected(q.binding, q.id, raw, current.raw); e != nil {
+		return zero, e
 	}
 	var expiry *int64
 	if q.kind == insertMutation {
@@ -424,6 +431,11 @@ func (d *Database) executeMutation(ctx context.Context, q mutationRequest, mc Mu
 	if e := rejectReentry(ctx, d); e != nil {
 		return storedRecord{}, e
 	}
+	unlock, e := d.writerKeyPolicy(ctx)
+	if e != nil {
+		return storedRecord{}, e
+	}
+	defer unlock()
 	frozen, e := freezeMutationContext(mc)
 	if e != nil {
 		return storedRecord{}, e

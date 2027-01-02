@@ -270,3 +270,11 @@ No protected write/reveal qualification or production claim from G0; follow the
 [CORE-005 evidence](reports/EDB-CORE-005.md). Existing experimental format4 and pins
 remain, no implicit upgrade. Same-UID/root/app compromise and DB rollback are outside
 the field-encryption guarantee. Whole step Owner Acceptance PENDING AT SPRINT LEVEL.
+
+
+CORE-005 G1: preassign RecordID, call Seal(ctx, collection, id, fieldPath, typedValue),
+then insert Protected[T] with that ID. Reveal(ctx, collection, id, fieldPath, value)
+returns plaintext only deliberately; application authorizes access. AES-256-GCM via
+standard random-nonce API, bounded v1 envelope and stable ID/type/key AAD. Seal spends
+external reservation before SQLite admission, even on later rollback/no-op. Providers
+must be qualified separately (G2 pending); in-memory fixtures are not durable budgets.
