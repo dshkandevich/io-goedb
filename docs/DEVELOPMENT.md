@@ -4,7 +4,9 @@ Sprint01 historical S-G1 **FAIL**, Owner Acceptance **PENDING**. The original re
 GetMany/RecheckStorage bypass scoped reentry detection; Verify omits current database
 metadata/format validation; Many helpers enforce limits after preparing the input;
 literal prefix/suffix comparison mishandles accepted strings containing NUL.
-These paths do not fully satisfy their contracts. See [R-01–04 and dispositions](reports/EDB-SPRINT-001.md).
+These findings describe the historical source. R1 G1–G4 implement targeted corrections;
+final cumulative regression and independent review remain pending. See the historical
+[R-01–04 and dispositions](reports/EDB-SPRINT-001.md) and current R1 evidence.
 Original reviewed source: `63bde7fc66ce3f2ca79e1db923a30023aabfc859`. Owner authorized
 [EDB-SPRINT-001-R1](tasks/EDB-SPRINT-001-R1.md) only on 2027-01-02 (G0–G5 / 18 AC).
 Refer to its [execution report](reports/EDB-SPRINT-001-R1.md) and [roadmap](ROADMAP.md)
@@ -240,3 +242,21 @@ performance/production SLA proof. tmpfs not reboot durable. Native internal FDN
 Snapshot is not full public Backup/Verify-artifact/Restore activation/Manager.
 Security005/backup006/migration007/adapters008/QA/CLI/P1/release remain later scope.
 STOP before Sprint02/Core005; Owner Acceptance PENDING.
+
+
+## R1 corrective behavior (G5 verification pending)
+
+Scoped same-DB contexts are rejected with EDB_TX_REENTRY before ordinary GetMany,
+RecheckStorage, bulk/single-record preparation or Close admission/drain; use supported
+Tx-bound handles. Existing callbacks remain cooperative; no goroutine-local detection.
+Verify shares Open metadata validation within its one read snapshot, fences actual
+identity/generation/format against the bound handle and reports DatabaseMetadata
+explicitly. It never repairs; early metadata/catalog failure leaves TTL NOT_CHECKED.
+Many helpers reject context/count before library-owned proportional allocation and
+encode one item at a time with overflow-safe cumulative raw-payload byte accounting.
+They stop before the remaining input on budget/error/cancellation; application codecs
+must still be bounded and cooperative within one Encode. Limits are unchanged.
+Literal prefix/suffix/contains operate on full UTF-8 bytes, including embedded NUL,
+with parameterized BLOB expressions. Missing/null/case/wildcard semantics are unchanged.
+No database format/index change or migration is required. Final R1 status and evidence
+are in [the corrective report](reports/EDB-SPRINT-001-R1.md); Owner Acceptance PENDING.

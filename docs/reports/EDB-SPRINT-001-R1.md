@@ -1,6 +1,6 @@
 # EDB-SPRINT-001-R1 — Targeted Findings Closure
 
-Дата: 2027-01-02. **IN PROGRESS — G3 PASS**. Owner Acceptance **PENDING**.
+Дата: 2027-01-02. **IN PROGRESS — G4 PASS / G5 PENDING**. Owner Acceptance **PENDING**.
 SPRINT-002 / CORE-005 NOT STARTED / NOT AUTHORIZED. STOP после G5.
 Основное [ТЗ](../tasks/EDB-SPRINT-001-R1.md); исторический
 [FAIL](EDB-SPRINT-001.md) не переписывается. Scope только R-01–04, без изменения
@@ -51,9 +51,9 @@ intentionally failing commits не создаются. Fixtures synthetic/privat
 | R1-AC-09 | PASS | G3 TestR1BulkPreflight/CountCancellationAndReentry/IncrementalPreparation/BoundariesAndAtomicity |
 | R1-AC-10 | PASS | G3 TestR1BulkPreflight/CountCancellationAndReentry/IncrementalPreparation/BoundariesAndAtomicity |
 | R1-AC-11 | PASS | G3 TestR1BulkPreflight/CountCancellationAndReentry/IncrementalPreparation/BoundariesAndAtomicity |
-| R1-AC-12 | NOT_RUN | G4 |
-| R1-AC-13 | NOT_RUN | G4 |
-| R1-AC-14 | NOT_RUN | G4 |
+| R1-AC-12 | PASS | G4 TestR1QueryNUL/LiteralOracle + shared query oracle/index tests |
+| R1-AC-13 | PASS | G4 TestR1QueryNUL/LiteralOracle + shared query oracle/index tests |
+| R1-AC-14 | PASS | G4 TestR1QueryNUL/LiteralOracle + shared query oracle/index tests |
 | R1-AC-15 | NOT_RUN | G5 |
 | R1-AC-16 | NOT_RUN | G5 |
 | R1-AC-17 | NOT_RUN | G5 |
@@ -155,3 +155,27 @@ rollback сохраняется. R-03 MEDIUM implementation/test closure, final 
 Pinned CGO0 `go test . -run 'TestR1Bulk|TestBulk|TestResourceOptions|TestR1OtherScoped' -count=1 -timeout 30s`: exit0 PASS0.035s.
 Первый test compile выявил различие ioerrors.Code/string в assertion; исправлен
 только cast в test, повторный запуск выше PASS. gofmt/diff PASS; no full suite/reviewer.
+
+## G4 — R-04 correction / PASS; source freeze boundary
+
+G3 published/readback `32477f599d110b01259d05e0f9b9b43377ec4e36`.
+StartsWith/EndsWith используют byte-oriented BLOB substr/length с CAST bound operands;
+Contains использует согласованный BLOB instr. Без wildcard grammar/case folding,
+с прежним presence/type guard, parameterization, AST/scan bounds. Пустой suffix
+сохраняет прежнюю true-for-present-string семантику. JSON extraction и binding
+проверены actual pinned SQLite, CAST сохраняет accepted NUL bytes.
+
+TestR1QueryNUL сохраняет три baseline failures теперь PASS. Новый shared-style
+Go reference oracle: 14 persisted states (missing/null и12 строк), 14 literals ×
+3 predicates, direct/composed/Not, Find и Count; includes NUL start/middle/end/after
+NUL, repeated NUL, empty, Unicode, case, literal wildcard/escape/injection. Get
+подтверждает полное сохранение NUL/string domain. Existing TestQueryIndependentOracle
+дополнен empty literal cases; старые null/missing/array/type/injection/index/format
+checks остаются. Публичный API/format/native index DDL не менялись.
+R-04 MEDIUM implementation/test closure, окончательный CLOSED только после G5.
+C002-AC-10/11 новые реальные oracle/query evidence.
+
+Pinned CGO0 `go test . -run 'TestR1Query|TestQuery|TestNativeIndexes|TestIndexDrift' -count=1 -timeout 30s`: exit0 PASS0.054s.
+gofmt/diff PASS. Полная suite/reviewer не запускались до G5.
+G4 containing commit — единый corrected source candidate для G5; exact SHA записывается
+после commit/readback. После freeze исходники/тесты больше не изменять.

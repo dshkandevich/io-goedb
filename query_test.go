@@ -111,6 +111,9 @@ func TestQueryIndependentOracle(t *testing.T) {
 		{NotIn("x"), present}, {In("x"), func(queryModel) bool { return false }}, {And(), func(queryModel) bool { return true }}, {Or(), func(queryModel) bool { return false }},
 		{And(Gt("x", int64(0)), Lt("x", int64(7))), func(v queryModel) bool { return present(v) && v.X.Value > 0 && v.X.Value < 7 }},
 		{Or(Eq("enabled", false), Eq("x", int64(7))), func(v queryModel) bool { return !v.Enabled || present(v) && v.X.Value == 7 }},
+		{StartsWith("text", ""), func(v queryModel) bool { return strings.HasPrefix(v.Text, "") }},
+		{Contains("text", ""), func(v queryModel) bool { return strings.Contains(v.Text, "") }},
+		{EndsWith("text", ""), func(v queryModel) bool { return strings.HasSuffix(v.Text, "") }},
 		{StartsWith("text", "%_"), func(v queryModel) bool { return strings.HasPrefix(v.Text, "%_") }}, {Contains("text", "');DROP"), func(v queryModel) bool { return strings.Contains(v.Text, "');DROP") }}, {EndsWith("text", "tail"), func(v queryModel) bool { return strings.HasSuffix(v.Text, "tail") }},
 		{ContainsElement("tags", "a"), func(v queryModel) bool {
 			for _, x := range v.Tags {

@@ -241,19 +241,21 @@ func compileNode(filter Filter, fields []fieldDescriptor, source string, depth i
 			}
 			literal := values[0].(string)
 			out.args = nil
-			// Literal matching through instr/substr, no wildcard grammar or LIKE folding.
+			// Compare UTF-8 bytes literally. SQLite TEXT length/substr stop at NUL;
+			// BLOB operations preserve the full extracted value and bound operand.
+			bytes := "CAST(" + expr + " AS BLOB)"
 			switch n.op {
 			case "StartsWith":
-				out.sql = "substr(" + expr + ",1,length(?))=?"
+				out.sql = "substr(" + bytes + ",1,length(CAST(? AS BLOB)))=CAST(? AS BLOB)"
 				out.args = []any{literal, literal}
 			case "Contains":
-				out.sql = "instr(" + expr + ",?)>0"
+				out.sql = "instr(" + bytes + ",CAST(? AS BLOB))>0"
 				out.args = []any{literal}
 			case "EndsWith":
 				if literal == "" {
 					out.sql = "1"
 				} else {
-					out.sql = "substr(" + expr + ",-length(?))=?"
+					out.sql = "substr(" + bytes + ",-length(CAST(? AS BLOB)))=CAST(? AS BLOB)"
 					out.args = []any{literal, literal}
 				}
 			}
