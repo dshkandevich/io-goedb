@@ -450,7 +450,7 @@ func VerifyExport(ctx context.Context, path string, t ExportTrust) (out Verified
 	if _, e := decoder.Token(); e != io.EOF {
 		return out, rejection("EDB_EXPORT_MANIFEST")
 	}
-	if m.Source.CreatedAt <= 0 || len(m.Source.Name) < 1 || len(m.Source.Name) > 128 || !utf8.ValidString(m.Source.Name) || m.Source.CreatedBy != "core-004" || m.Source.CatalogRevision != 1 || m.Source.RequiredCapabilities != `["core.v1","indexes.v1","ttl.v1"]` || !descriptionOK(m.Source.Description) || !descriptionOK(m.Description) || m.OmittedExpired < 0 || m.OmittedExpired > t.MaxRecords-m.Records || m.RedactedFields < 0 || m.RecoveryComplete && (m.OmittedExpired != 0 || m.RedactedFields != 0) {
+	if m.Source.CreatedAt <= 0 || len(m.Source.Name) < 1 || len(m.Source.Name) > 128 || !utf8.ValidString(m.Source.Name) || m.Source.CreatedBy != "core-004" || m.Source.CatalogRevision < 1 || m.Source.RequiredCapabilities != `["core.v1","indexes.v1","ttl.v1"]` || !descriptionOK(m.Source.Description) || !descriptionOK(m.Description) || m.OmittedExpired < 0 || m.OmittedExpired > t.MaxRecords-m.Records || m.RedactedFields < 0 || m.RecoveryComplete && (m.OmittedExpired != 0 || m.RedactedFields != 0) {
 		return out, rejection("EDB_EXPORT_MANIFEST")
 	}
 	if m.Version != 1 || m.ID != t.ExpectedID || m.Kind != "ioedb-logical" || !m.Complete || !m.Source.DatabaseID.Valid() || !m.Source.GenerationID.Valid() || m.Source.FormatVersion != 4 || m.Reference.IsZero() || m.Records < 0 || m.Records > t.MaxRecords || m.Bytes < 0 || m.Bytes > t.MaxBytes || m.OrdinaryDataPolicy != "private-local-cleartext" || m.RecoveryComplete != (m.ProtectedPolicy == "ciphertext") || m.ProtectedPolicy != "redacted" && m.ProtectedPolicy != "ciphertext" || len(m.Contracts) < 1 || len(m.Contracts) > 128 {

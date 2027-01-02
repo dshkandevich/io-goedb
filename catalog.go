@@ -238,7 +238,27 @@ func initializeCatalog(c *sqlite3.Conn, m Manifest) error {
 			return e
 		}
 	}
+	return initializeCatalogEntries(c, m)
+}
+func initializeCatalogEntries(c *sqlite3.Conn, m Manifest) error {
 	ns := map[string]NamespaceID{}
+	s, _, e := c.Prepare("SELECT id,name FROM _ioedb_namespaces")
+	if e != nil {
+		return e
+	}
+	for s.Step() {
+		var id NamespaceID
+		if id.UnmarshalBinary(s.ColumnBlob(0, nil)) != nil {
+			s.Close()
+			return rejection("EDB_INVALID_CATALOG")
+		}
+		ns[s.ColumnText(1)] = id
+	}
+	e = s.Err()
+	s.Close()
+	if e != nil {
+		return e
+	}
 	for _, d := range m.collections {
 		n, ok := ns[d.Namespace]
 		if !ok {

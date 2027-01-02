@@ -134,6 +134,7 @@ func providerSnapshot(ctx context.Context, p KeyProvider) (out KeySnapshot, err 
 func (d *Database) initKeys(ctx context.Context, p KeyProvider) error {
 	required := protectedPurposes(d.catalog)
 	d.keys.required = required
+	d.keys.provider = p
 	if len(required) == 0 {
 		return nil
 	}

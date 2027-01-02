@@ -94,7 +94,7 @@ func readMetadata(c *sqlite3.Conn) (m Metadata, err error) {
 	m.CatalogRevision = s.ColumnInt64(6)
 	m.RequiredCapabilities = s.ColumnText(7)
 	m.Description = s.ColumnText(8)
-	if s.Step() || s.Err() != nil || !validName(m.Name) || (m.FormatVersion < 1 || m.FormatVersion > 4) || m.CreatedAt <= 0 || m.CreatedBy != map[int]string{1: "fdn-001", 2: "core-001", 3: "core-002", 4: "core-004"}[m.FormatVersion] || m.CatalogRevision != 1 || !validDescription(m.Description) {
+	if s.Step() || s.Err() != nil || !validName(m.Name) || (m.FormatVersion < 1 || m.FormatVersion > 4) || m.CreatedAt <= 0 || m.CreatedBy != map[int]string{1: "fdn-001", 2: "core-001", 3: "core-002", 4: "core-004"}[m.FormatVersion] || m.CatalogRevision < 1 || !validDescription(m.Description) {
 		return Metadata{}, fail("EDB_INVALID_CATALOG")
 	}
 	if version != strconv.Itoa(m.FormatVersion) || m.RequiredCapabilities != map[int]string{1: capability, 2: `["core.v1"]`, 3: `["core.v1","indexes.v1"]`, 4: `["core.v1","indexes.v1","ttl.v1"]`}[m.FormatVersion] {
@@ -112,8 +112,11 @@ func (d *DB) ValidateMetadata(c *sqlite3.Conn) error {
 	if err != nil {
 		return err
 	}
-	if actual.DatabaseID != d.meta.DatabaseID || actual.GenerationID != d.meta.GenerationID || actual.FormatVersion != d.meta.FormatVersion || actual.RequiredCapabilities != d.meta.RequiredCapabilities {
+	if actual.DatabaseID != d.meta.DatabaseID || actual.GenerationID != d.meta.GenerationID || actual.FormatVersion != d.meta.FormatVersion || actual.CatalogRevision != d.meta.CatalogRevision || actual.RequiredCapabilities != d.meta.RequiredCapabilities {
 		return fail("EDB_METADATA_MISMATCH")
 	}
 	return nil
 }
+
+// MetadataOn reads actual native metadata under caller managed ownership/snapshot.
+func MetadataOn(c *sqlite3.Conn) (Metadata, error) { return readMetadata(c) }

@@ -394,3 +394,19 @@ semantics. `RegisterTransform[S,T]` + `NewMigrationRegistry` binds declared pure
 to source/target schema/name/version/canonical parameters; caller must ensure bounded
 pure deterministic code, no external IO. Candidate supports current format4; historical
 experimental1–3 have no qualified migration path, no silent upgrade/downgrade.
+
+CORE007 G1 `PlanProvision`/`ApproveProvision`/`ApplyProvision` are explicit additive empty
+catalog changes only. MaintenanceOptions requires new private local backup/rehearsal
+paths and cleartext acknowledgement, bounds default10000 rows/64MiB/5s (also clamped
+by configured DB admission timeout); both native verified backup and copied rehearsal
+occur under quiesce before atomic catalog change. Existing namespaces/objects/data IDs
+remain. Successful transition withdraws/closes old handle: explicitly Open with target
+manifest; old handles reject. Positive CatalogRevision increments only explicitly,
+actual Verify fences cached vs native revision; no Open mutation. Earlier binaries
+expecting revision1 reject later catalogs. No parent directory/owner.lock replacement.
+`PlanMigration` + `ApproveMigration` bind actual source generation/contracts, ordered
+scope/resolved IDs/transform parameters and hard budgets. CheckMigrationApproval repeats
+current-data dry-run under maintenance before backup/apply; compatible ordinary drift
+allowed, restore generation always invalidates. Pure transform callbacks must be bounded
+and side-effect free; two calls detect obvious nondeterminism, not arbitrary Go purity.
+Potentially lossy transforms require destructive acknowledgement. No implicit upgrade.

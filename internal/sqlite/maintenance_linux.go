@@ -53,3 +53,6 @@ func (d *DB) Exclusive(ctx context.Context, fn func(context.Context) error) erro
 	}
 	return safeError(fn(context.WithValue(ctx, exclusiveContext{}, d)))
 }
+
+// Withdraw keeps a committed incompatible transition unavailable until explicit Close/Open.
+func (d *DB) Withdraw() { d.markUnavailable() }
